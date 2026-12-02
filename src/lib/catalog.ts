@@ -2,6 +2,17 @@ import { McpCatalogTemplate } from "@/types/mcp";
 
 export const MCP_CATALOG: McpCatalogTemplate[] = [
   {
+    slug: "bluesky-mcp",
+    name: "Bluesky MCP",
+    category: "Social",
+    description:
+      "Search Bluesky posts, read feeds, inspect profiles, and publish posts via AT Protocol / Bluesky MCP.",
+    defaultUrl: "https://bluesky-mcp.vercel.app/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Optional Bluesky App Password / Bearer token if required by your server",
+  },
+  {
     slug: "composio-mcp",
     name: "Composio MCP",
     category: "Aggregator",
@@ -28,8 +39,8 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     name: "Vercel Hosted MCP",
     category: "Custom / Edge",
     description:
-      "Any Next.js / TypeScript MCP server deployed on Vercel (/api/mcp).",
-    defaultUrl: "https://your-app.vercel.app/api/mcp",
+      "Any Next.js / TypeScript MCP server deployed on Vercel (/mcp or /api/mcp).",
+    defaultUrl: "https://your-app.vercel.app/mcp",
     transport: "streamable-http",
     authType: "none",
     authHint: "Add Bearer token or custom headers if protected",
