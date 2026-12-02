@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { MCP_CATALOG } from "@/lib/catalog";
 import { callMcpTool, connectMcpServer } from "@/lib/mcp-client";
+import { getOrigin, verifyPayload } from "@/lib/oauth";
 
 interface JsonRpcRequest {
   jsonrpc: string;
@@ -14,10 +15,7 @@ const HUB_TOOLS = [
     name: "hub_list_catalog",
     description:
       "List available MCP integration templates in the MCP Hub (including Bluesky MCP, Composio, GitHub, Linear, Notion).",
-    inputSchema: {
-      type: "object",
-      properties: {},
-    },
+    inputSchema: { type: "object", properties: {} },
   },
   {
     name: "hub_connect_and_list_tools",
@@ -46,18 +44,9 @@ const HUB_TOOLS = [
       type: "object",
       required: ["url", "toolName"],
       properties: {
-        url: {
-          type: "string",
-          description: "Remote MCP endpoint URL",
-        },
-        toolName: {
-          type: "string",
-          description: "Name of the tool to invoke",
-        },
-        arguments: {
-          type: "object",
-          description: "JSON arguments for the tool",
-        },
+        url: { type: "string", description: "Remote MCP endpoint URL" },
+        toolName: { type: "string", description: "Name of the tool to invoke" },
+        arguments: { type: "object", description: "JSON arguments for the tool" },
         bearerToken: {
           type: "string",
           description: "Optional Bearer token for authentication",
@@ -67,12 +56,29 @@ const HUB_TOOLS = [
   },
 ];
 
+function unauthorizedResponse(req: NextRequest) {
+  const origin = getOrigin(req);
+  return NextResponse.json(
+    { error: "unauthorized", error_description: "OAuth Bearer token required" },
+    {
+      status: 401,
+      headers: {
+        "WWW-Authenticate": `Bearer realm="mcp-hub", resource_metadata="${origin}/.well-known/oauth-protected-resource"`,
+      },
+    }
+  );
+}
+
+function isAuthorized(req: NextRequest): boolean {
+  const auth = req.headers.get("authorization") || "";
+  if (!auth.startsWith("Bearer ")) return false;
+  const token = auth.slice(7).trim();
+  const payload = verifyPayload<{ type?: string; exp?: number }>(token);
+  return Boolean(payload && payload.type === "access_token");
+}
+
 function jsonRpcSuccess(id: string | number | null | undefined, result: unknown) {
-  return NextResponse.json({
-    jsonrpc: "2.0",
-    id: id ?? null,
-    result,
-  });
+  return NextResponse.json({ jsonrpc: "2.0", id: id ?? null, result });
 }
 
 function jsonRpcError(
@@ -82,16 +88,15 @@ function jsonRpcError(
   status = 400
 ) {
   return NextResponse.json(
-    {
-      jsonrpc: "2.0",
-      id: id ?? null,
-      error: { code, message },
-    },
+    { jsonrpc: "2.0", id: id ?? null, error: { code, message } },
     { status }
   );
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!isAuthorized(req)) {
+    return unauthorizedResponse(req);
+  }
   return NextResponse.json({
     name: "mcp-hub-vercel",
     protocol: "MCP Streamable HTTP (JSON-RPC 2.0)",
@@ -101,6 +106,10 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  if (!isAuthorized(req)) {
+    return unauthorizedResponse(req);
+  }
+
   try {
     const body = (await req.json()) as JsonRpcRequest;
     const { id, method, params } = body;
@@ -108,20 +117,16 @@ export async function POST(req: NextRequest) {
     if (method === "initialize") {
       return jsonRpcSuccess(id, {
         protocolVersion: "2025-03-26",
-        capabilities: {
-          tools: { listChanged: false },
-        },
-        serverInfo: {
-          name: "mcp-hub-vercel",
-          version: "0.1.0",
-        },
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: "mcp-hub-vercel", version: "0.1.0" },
       });
     }
 
-    if (method === "notifications/initialized" || method === "ping") {
-      if (method === "notifications/initialized") {
-        return new NextResponse(null, { status: 202 });
-      }
+    if (method === "notifications/initialized") {
+      return new NextResponse(null, { status: 202 });
+    }
+
+    if (method === "ping") {
       return jsonRpcSuccess(id, {});
     }
 
@@ -135,20 +140,13 @@ export async function POST(req: NextRequest) {
 
       if (toolName === "hub_list_catalog") {
         return jsonRpcSuccess(id, {
-          content: [
-            {
-              type: "text",
-              text: JSON.stringify(MCP_CATALOG, null, 2),
-            },
-          ],
+          content: [{ type: "text", text: JSON.stringify(MCP_CATALOG, null, 2) }],
         });
       }
 
       if (toolName === "hub_connect_and_list_tools") {
         const url = String(args.url ?? "");
-        const bearerToken = args.bearerToken
-          ? String(args.bearerToken)
-          : undefined;
+        const bearerToken = args.bearerToken ? String(args.bearerToken) : undefined;
         const info = await connectMcpServer({
           url,
           transport: "streamable-http",
@@ -164,9 +162,7 @@ export async function POST(req: NextRequest) {
         const url = String(args.url ?? "");
         const remoteTool = String(args.toolName ?? "");
         const remoteArgs = (args.arguments ?? {}) as Record<string, unknown>;
-        const bearerToken = args.bearerToken
-          ? String(args.bearerToken)
-          : undefined;
+        const bearerToken = args.bearerToken ? String(args.bearerToken) : undefined;
         const res = await callMcpTool(
           {
             url,
@@ -187,8 +183,12 @@ export async function POST(req: NextRequest) {
 
     return jsonRpcError(id, -32601, `Method not found: ${method}`, 404);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Internal MCP error";
-    return jsonRpcError(null, -32603, message, 500);
+    return jsonRpcError(
+      null,
+      -32603,
+      err instanceof Error ? err.message : "Internal MCP error",
+      500
+    );
   }
 }
 
