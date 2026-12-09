@@ -186,6 +186,47 @@ async function verifyPkceS256(verifier, challenge) {
   return b64urlEncode(new Uint8Array(digest)) === challenge;
 }
 
+async function getSigningSecret(env) {
+  const base = (env?.GOOGLE_CLIENT_SECRET || env?.GOOGLE_CLIENT_ID || "vidhak-yantra-fallback-key").trim();
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`yantra-oauth:${base}`));
+  return b64urlEncode(new Uint8Array(digest));
+}
+
+function getCookie(request, name) {
+  const cookieHeader = request.headers.get("Cookie") || "";
+  for (const part of cookieHeader.split(";")) {
+    const [k, ...rest] = part.trim().split("=");
+    if (k === name) return decodeURIComponent(rest.join("="));
+  }
+  return "";
+}
+
+function makeSessionCookie(token, maxAgeSeconds = 604800) {
+  return `yantra_session=${encodeURIComponent(token)}; Path=/yantra; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAgeSeconds}`;
+}
+
+async function getAuthenticatedUser(request, env) {
+  const cookieToken = getCookie(request, "yantra_session");
+  if (!cookieToken) return null;
+  const secret = await getSigningSecret(env);
+  const payload = await verifyPayload(cookieToken, secret);
+  if (!payload || payload.type !== "user_session") return null;
+  return {
+    sub: payload.sub,
+    email: payload.email,
+    name: payload.name,
+    picture: payload.picture,
+  };
+}
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 async function isAuthorized(request, env) {
   const staticKey = (env?.MCP_HUB_ACCESS_KEY || "").trim();
   const auth = request.headers.get("Authorization") || "";
@@ -195,7 +236,7 @@ async function isAuthorized(request, env) {
   if (staticKey && token === staticKey) return true;
 
   if (token) {
-    const secret = env?.OAUTH_SECRET || "mcp-hub-yantra-oauth-secret-v1";
+    const secret = await getSigningSecret(env);
     const payload = await verifyPayload(token, secret);
     if (payload && payload.type === "access_token") return true;
   }
@@ -223,7 +264,8 @@ function buildRemoteHeaders(opts, extraHeaders = {}) {
 }
 
 function parseSsePayloads(rawText) {
-  const lines = rawText.split(/?
+  const lines = rawText.split(/
+?
 /);
   const buf = [];
   let lastParsed = null;
@@ -517,6 +559,133 @@ export default {
     }
 
     const baseOrigin = `${url.origin}/yantra`;
+    const secret = await getSigningSecret(env);
+    const googleClientId = (env?.GOOGLE_CLIENT_ID || "").trim();
+    const googleClientSecret = (env?.GOOGLE_CLIENT_SECRET || "").trim();
+    const googleConfigured = Boolean(googleClientId && googleClientSecret);
+
+    if (subPath === "/api/oauth/me") {
+      const user = await getAuthenticatedUser(request, env);
+      return jsonResponse(
+        {
+          authenticated: Boolean(user),
+          googleConfigured,
+          user,
+        },
+        200,
+        { "Cache-Control": "no-store" }
+      );
+    }
+
+    if (subPath === "/api/oauth/logout") {
+      if (request.method === "POST") {
+        return jsonResponse(
+          { ok: true },
+          200,
+          {
+            "Cache-Control": "no-store",
+            "Set-Cookie": makeSessionCookie("", 0),
+          }
+        );
+      }
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: `${baseOrigin}`,
+          "Set-Cookie": makeSessionCookie("", 0),
+        },
+      });
+    }
+
+    if (subPath === "/api/oauth/google/login") {
+      if (!googleConfigured) {
+        return jsonResponse(
+          {
+            error: "google_oauth_not_configured",
+            error_description: "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on vidhak-yantra-proxy.",
+          },
+          500
+        );
+      }
+      const rawReturnTo = url.searchParams.get("return_to") || "/yantra";
+      const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra";
+      const state = await signPayload(
+        {
+          type: "google_oauth_state",
+          returnTo,
+          nonce: crypto.randomUUID(),
+          exp: Date.now() + 10 * 60 * 1000,
+        },
+        secret
+      );
+      const googleAuthUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+      googleAuthUrl.searchParams.set("client_id", googleClientId);
+      googleAuthUrl.searchParams.set("redirect_uri", `${baseOrigin}/api/oauth/google/callback`);
+      googleAuthUrl.searchParams.set("response_type", "code");
+      googleAuthUrl.searchParams.set("scope", "openid email profile");
+      googleAuthUrl.searchParams.set("state", state);
+      googleAuthUrl.searchParams.set("prompt", "select_account");
+      return Response.redirect(googleAuthUrl.toString(), 302);
+    }
+
+    if (subPath === "/api/oauth/google/callback") {
+      if (!googleConfigured) {
+        return jsonResponse({ error: "google_oauth_not_configured" }, 500);
+      }
+      const oauthError = url.searchParams.get("error");
+      if (oauthError) {
+        return Response.redirect(`${baseOrigin}?auth_error=${encodeURIComponent(oauthError)}`, 302);
+      }
+      const code = url.searchParams.get("code") || "";
+      const stateToken = url.searchParams.get("state") || "";
+      const statePayload = stateToken ? await verifyPayload(stateToken, secret) : null;
+      if (!code || !statePayload || statePayload.type !== "google_oauth_state") {
+        return Response.redirect(`${baseOrigin}?auth_error=invalid_state`, 302);
+      }
+
+      const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code,
+          client_id: googleClientId,
+          client_secret: googleClientSecret,
+          redirect_uri: `${baseOrigin}/api/oauth/google/callback`,
+          grant_type: "authorization_code",
+        }),
+      });
+      if (!tokenRes.ok) {
+        return Response.redirect(`${baseOrigin}?auth_error=token_exchange_failed`, 302);
+      }
+      const tokenData = await tokenRes.json();
+      const userRes = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      });
+      if (!userRes.ok) {
+        return Response.redirect(`${baseOrigin}?auth_error=userinfo_failed`, 302);
+      }
+      const profile = await userRes.json();
+      const sessionToken = await signPayload(
+        {
+          type: "user_session",
+          sub: profile.sub || "",
+          email: profile.email || "",
+          name: profile.name || profile.email || "Google User",
+          picture: profile.picture || "",
+          exp: Date.now() + 7 * 86400000,
+        },
+        secret
+      );
+      const destination = new URL(statePayload.returnTo || "/yantra", url.origin);
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: destination.toString(),
+          "Set-Cookie": makeSessionCookie(sessionToken, 604800),
+        },
+      });
+    }
+
     if (subPath === "/.well-known/oauth-protected-resource" || subPath === "/.well-known/oauth-protected-resource/mcp") {
       return jsonResponse(
         {
@@ -569,20 +738,32 @@ export default {
     }
 
     if (subPath === "/api/oauth/authorize") {
-      const secret = env?.OAUTH_SECRET || "mcp-hub-yantra-oauth-secret-v1";
+      const user = await getAuthenticatedUser(request, env);
       if (request.method === "GET") {
         const sp = url.searchParams;
         const redirectUri = sp.get("redirect_uri") || "";
         if (!redirectUri) return jsonResponse({ error: "invalid_request", error_description: "Missing redirect_uri" }, 400);
+
+        if (googleConfigured && !user) {
+          const returnTo = `${pathname}${url.search}`;
+          return Response.redirect(`${baseOrigin}/api/oauth/google/login?return_to=${encodeURIComponent(returnTo)}`, 302);
+        }
+
         const clientId = sp.get("client_id") || "unknown_client";
         const state = sp.get("state") || "";
         const codeChallenge = sp.get("code_challenge") || "";
         const codeChallengeMethod = sp.get("code_challenge_method") || "S256";
         const scope = sp.get("scope") || "mcp:tools";
-        const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Authorize Yantra MCP Hub</title><style>body{font-family:system-ui,sans-serif;background:#09090b;color:#f4f4f5;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{background:#18181b;border:1px solid #27272a;border-radius:16px;max-width:420px;width:100%;padding:28px}button{width:100%;background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;cursor:pointer}</style></head><body><div class="card"><h2>Connect to Yantra MCP Hub</h2><p style="color:#a1a1aa;font-size:14px">Allow this client to access your MCP Hub tools and catalog.</p><form method="POST" action="${baseOrigin}/api/oauth/authorize"><input type="hidden" name="client_id" value="${clientId.replace(/"/g, "&quot;")}"/><input type="hidden" name="redirect_uri" value="${redirectUri.replace(/"/g, "&quot;")}"/><input type="hidden" name="state" value="${state.replace(/"/g, "&quot;")}"/><input type="hidden" name="code_challenge" value="${codeChallenge.replace(/"/g, "&quot;")}"/><input type="hidden" name="code_challenge_method" value="${codeChallengeMethod.replace(/"/g, "&quot;")}"/><input type="hidden" name="scope" value="${scope.replace(/"/g, "&quot;")}"/><button type="submit">Approve &amp; Connect</button></form></div></body></html>`;
+        const userBadge = user
+          ? `<div style="display:flex;align-items:center;gap:10px;background:#09090b;border:1px solid #27272a;border-radius:10px;padding:10px 12px;margin-bottom:16px;font-size:13px">${user.picture ? `<img src="${escapeHtml(user.picture)}" alt="" style="width:28px;height:28px;border-radius:9999px"/>` : ""}<div><div style="font-weight:600;color:#f4f4f5">${escapeHtml(user.name)}</div><div style="color:#a1a1aa;font-size:12px">${escapeHtml(user.email)}</div></div></div>`
+          : "";
+        const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Authorize Yantra MCP Hub</title><style>body{font-family:system-ui,sans-serif;background:#09090b;color:#f4f4f5;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{background:#18181b;border:1px solid #27272a;border-radius:16px;max-width:420px;width:100%;padding:28px}button{width:100%;background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;cursor:pointer}</style></head><body><div class="card"><h2>Connect to Yantra MCP Hub</h2><p style="color:#a1a1aa;font-size:14px">Allow this client to access your MCP Hub tools and catalog.</p>${userBadge}<form method="POST" action="${baseOrigin}/api/oauth/authorize"><input type="hidden" name="client_id" value="${escapeHtml(clientId)}"/><input type="hidden" name="redirect_uri" value="${escapeHtml(redirectUri)}"/><input type="hidden" name="state" value="${escapeHtml(state)}"/><input type="hidden" name="code_challenge" value="${escapeHtml(codeChallenge)}"/><input type="hidden" name="code_challenge_method" value="${escapeHtml(codeChallengeMethod)}"/><input type="hidden" name="scope" value="${escapeHtml(scope)}"/><button type="submit">Approve &amp; Connect</button></form></div></body></html>`;
         return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
       }
       if (request.method === "POST") {
+        if (googleConfigured && !user) {
+          return jsonResponse({ error: "unauthorized", error_description: "Google Sign-In required" }, 401);
+        }
         const fd = await request.formData();
         const redirectUri = String(fd.get("redirect_uri") || "");
         if (!redirectUri) return jsonResponse({ error: "invalid_request" }, 400);
@@ -594,6 +775,8 @@ export default {
             codeChallenge: String(fd.get("code_challenge") || ""),
             codeChallengeMethod: String(fd.get("code_challenge_method") || "S256"),
             scope: String(fd.get("scope") || "mcp:tools"),
+            sub: user?.sub || "",
+            email: user?.email || "",
             exp: Date.now() + 5 * 60 * 1000,
           },
           secret
@@ -607,7 +790,6 @@ export default {
     }
 
     if (subPath === "/api/oauth/token" && request.method === "POST") {
-      const secret = env?.OAUTH_SECRET || "mcp-hub-yantra-oauth-secret-v1";
       const ct = request.headers.get("content-type") || "";
       const body = ct.includes("application/json")
         ? await request.json().catch(() => ({}))
@@ -624,11 +806,25 @@ export default {
           }
         }
         const accessToken = await signPayload(
-          { type: "access_token", clientId: payload.clientId, scope: payload.scope, exp: Date.now() + 86400000 },
+          {
+            type: "access_token",
+            clientId: payload.clientId,
+            scope: payload.scope,
+            sub: payload.sub || "",
+            email: payload.email || "",
+            exp: Date.now() + 86400000,
+          },
           secret
         );
         const refreshToken = await signPayload(
-          { type: "refresh_token", clientId: payload.clientId, scope: payload.scope, exp: Date.now() + 30 * 86400000 },
+          {
+            type: "refresh_token",
+            clientId: payload.clientId,
+            scope: payload.scope,
+            sub: payload.sub || "",
+            email: payload.email || "",
+            exp: Date.now() + 30 * 86400000,
+          },
           secret
         );
         return jsonResponse(
@@ -637,6 +833,35 @@ export default {
             token_type: "Bearer",
             expires_in: 86400,
             refresh_token: refreshToken,
+            scope: payload.scope || "mcp:tools",
+          },
+          200,
+          { "Cache-Control": "no-store" }
+        );
+      }
+
+      if (body.grant_type === "refresh_token") {
+        const payload = body.refresh_token ? await verifyPayload(body.refresh_token, secret) : null;
+        if (!payload || payload.type !== "refresh_token") {
+          return jsonResponse({ error: "invalid_grant", error_description: "Invalid refresh token" }, 400);
+        }
+        const accessToken = await signPayload(
+          {
+            type: "access_token",
+            clientId: payload.clientId,
+            scope: payload.scope,
+            sub: payload.sub || "",
+            email: payload.email || "",
+            exp: Date.now() + 86400000,
+          },
+          secret
+        );
+        return jsonResponse(
+          {
+            access_token: accessToken,
+            token_type: "Bearer",
+            expires_in: 86400,
+            refresh_token: body.refresh_token,
             scope: payload.scope || "mcp:tools",
           },
           200,
