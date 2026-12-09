@@ -385,12 +385,18 @@ async function executeGithubTool(toolName, args, env, userSub) {
 
   if (toolName === "github_list_repos") {
     const perPage = Math.min(Number(args.perPage) || 30, 100);
-    const type = args.type ? `&type=${encodeURIComponent(String(args.type))}` : "";
-    const path = owner
-      ? `/users/${encodeURIComponent(owner)}/repos?per_page=${perPage}&sort=updated${type}`
-      : `/user/repos?per_page=${perPage}&sort=updated${type}`;
+    const filterType = String(args.type || "").trim().toLowerCase();
+    const useUserEndpoint = !owner || filterType === "private" || filterType === "all";
+    const typeQuery = filterType ? `&type=${encodeURIComponent(filterType)}` : "";
+    const path = useUserEndpoint
+      ? `/user/repos?per_page=${perPage}&sort=updated${typeQuery}`
+      : `/users/${encodeURIComponent(owner)}/repos?per_page=${perPage}&sort=updated${typeQuery}`;
     const r = await callGithubRest(token, "GET", path);
-    return (Array.isArray(r.data) ? r.data : []).map((x) => ({
+    const items = Array.isArray(r.data) ? r.data : [];
+    const filtered = owner
+      ? items.filter((x) => String(x.owner?.login || x.full_name?.split("/")[0] || "").toLowerCase() === owner.toLowerCase())
+      : items;
+    return filtered.map((x) => ({
       name: x.name,
       full_name: x.full_name,
       private: x.private,
@@ -1169,9 +1175,11 @@ async function handleMcpServer(request, env) {
     return jsonRpcError(null, -32601, "Method not allowed", 405);
   }
 
+  let lastId = null;
   try {
     const body = await request.json();
     const { id, method, params } = body;
+    lastId = id ?? null;
 
     if (method === "initialize") {
       const sessionId = request.headers.get("Mcp-Session-Id") || crypto.randomUUID();
@@ -1324,7 +1332,7 @@ async function handleMcpServer(request, env) {
 
     return jsonRpcError(id, -32601, `Method not found: ${method}`, 404);
   } catch (err) {
-    return jsonRpcError(null, -32603, err instanceof Error ? err.message : "Internal MCP error", 500);
+    return jsonRpcError(lastId, -32603, err instanceof Error ? err.message : "Internal MCP error", 500);
   }
 }
 
@@ -1685,7 +1693,9 @@ async function handleApiServers(request, env) {
             authType: "bearer",
             bearerToken: ghAccessToken,
           });
-        } catch {}
+        } catch (err) {
+          console.error("Failed to persist GitHub OAuth connection to TiDB:", err);
+        }
       }
 
       const headers = new Headers({
