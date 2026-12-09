@@ -191,6 +191,27 @@ async function runTests() {
     assert.equal(unauthRes.status, 401);
   }
 
+  // 7. github_connect_link returns connect URL when not connected and reports connected=true when token present
+  {
+    const { executeGithubTool } = loadWorkerHarness({ fetchImpl: async () => { throw new Error("no fetch"); } });
+    const disconnected = await executeGithubTool(
+      "github_connect_link",
+      { returnTo: "/yantra" },
+      { GITHUB_OAUTH_CLIENT_ID: "cid", GITHUB_OAUTH_CLIENT_SECRET: "csec" },
+      ""
+    );
+    assert.equal(disconnected.connected, false);
+    assert.ok(disconnected.connectUrl.includes("/api/oauth/github/login"));
+
+    const connected = await executeGithubTool(
+      "github_connect_link",
+      { token: "ghp_existing" },
+      {},
+      ""
+    );
+    assert.equal(connected.connected, true);
+  }
+
   console.log("All worker/test-github-tools.mjs tests passed.");
 }
 
