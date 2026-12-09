@@ -264,17 +264,14 @@ function buildRemoteHeaders(opts, extraHeaders = {}) {
 }
 
 function parseSsePayloads(rawText) {
-  const lines = rawText.split(/
-?
-/);
+  const lines = rawText.split(/\r?\n/);
   const buf = [];
   let lastParsed = null;
   for (const line of lines) {
     if (line.startsWith("data:")) {
       buf.push(line.slice(5).trimStart());
     } else if (line.trim() === "" && buf.length > 0) {
-      const payload = buf.join("
-").trim();
+      const payload = buf.join("\n").trim();
       buf.length = 0;
       if (payload && payload !== "[DONE]") {
         try { lastParsed = JSON.parse(payload); } catch {}
@@ -282,8 +279,7 @@ function parseSsePayloads(rawText) {
     }
   }
   if (buf.length > 0) {
-    const payload = buf.join("
-").trim();
+    const payload = buf.join("\n").trim();
     if (payload && payload !== "[DONE]") {
       try { lastParsed = JSON.parse(payload); } catch {}
     }
