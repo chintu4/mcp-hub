@@ -100,10 +100,11 @@ async function runTests() {
     });
 
     const res = await workerExport.fetch(rpcReq, {});
+    assert.equal(res.status, 200);
     const body = await res.json();
     assert.equal(body.id, reqId);
-    assert.ok(body.error);
-    assert.match(body.error.message, /GitHub API 404/);
+    assert.equal(body.result?.isError, true);
+    assert.match(body.result?.content?.[0]?.text || "", /GitHub API 404/);
   }
 
   // 3. No token with type=private throws clear actionable guidance
@@ -155,6 +156,39 @@ async function runTests() {
     assert.equal(body.id, reqId);
     assert.equal(body.result?.isError, true);
     assert.match(body.result?.content?.[0]?.text || "", /GitHub API 404/);
+  }
+
+  // 5. /api/mcp fails closed when MCP_HUB_ACCESS_KEY is unset
+  {
+    const { workerExport } = loadWorkerHarness({
+      fetchImpl: async () => {
+        throw new Error("outbound fetch must not happen when /api/mcp is unauthorized");
+      },
+    });
+
+    const req = new Request("https://example.invalid/yantra/api/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "connect", url: "https://mcp.example.com/mcp" }),
+    });
+
+    const res = await workerExport.fetch(req, {});
+    assert.equal(res.status, 401);
+  }
+
+  // 6. GET /api/servers rejects unauthenticated requests before returning saved servers
+  {
+    const { workerExport } = loadWorkerHarness({
+      fetchImpl: async () => {
+        throw new Error("TiDB should not be reached without session cookie");
+      },
+    });
+
+    const unauthRes = await workerExport.fetch(
+      new Request("https://example.invalid/yantra/api/servers", { method: "GET" }),
+      { TIDB_PASSWORD: "pw", GOOGLE_CLIENT_SECRET: "sec" }
+    );
+    assert.equal(unauthRes.status, 401);
   }
 
   console.log("All worker/test-github-tools.mjs tests passed.");
