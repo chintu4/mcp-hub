@@ -189,9 +189,21 @@
             </select>
           </div>
         </div>
-        <div id="fBearerWrap" class="hidden">
-          <label class="block text-xs text-zinc-400 mb-1">Bearer Token / API Key</label>
-          <input id="fBearer" type="password" placeholder="sk-..." class="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-indigo-500" />
+        <div id="fBearerWrap" class="hidden space-y-3">
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1">Bearer Token / API Key</label>
+            <input id="fBearer" type="password" placeholder="sk-... or Bearer token" class="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs text-zinc-400 mb-1">OAuth Client ID (optional)</label>
+              <input id="fClientId" type="text" placeholder="client_id" class="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-zinc-400 mb-1">OAuth Client Secret (optional)</label>
+              <input id="fClientSecret" type="password" placeholder="client_secret" class="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-indigo-500" />
+            </div>
+          </div>
         </div>
       </div>
       <div class="flex justify-end gap-2 pt-2">
@@ -313,12 +325,19 @@
       connBtn.textContent = s.status === 'connected' ? 'Reconnect' : 'Connect';
       connBtn.onclick = () => connectServer(s.id);
 
-      document.getElementById('inspDeleteBtn').onclick = () => {
-        servers = servers.filter(x => x.id !== s.id);
-        if (selectedServerId === s.id) selectedServerId = null;
+      document.getElementById('inspDeleteBtn').onclick = async () => {
+        const delId = s.id;
+        servers = servers.filter(x => x.id !== delId);
+        if (selectedServerId === delId) selectedServerId = null;
         selectedTool = null;
         saveState();
         render();
+        if (currentUser && dbConfigured) {
+          fetch(`/yantra/api/servers?id=${encodeURIComponent(delId)}`, {
+            method: 'DELETE',
+            credentials: 'same-origin',
+          }).catch(() => {});
+        }
       };
 
       const errEl = document.getElementById('inspError');
@@ -482,7 +501,7 @@
       document.getElementById('fUrl').value = '';
       document.getElementById('fTransport').value = 'streamable-http';
       document.getElementById('fAuthType').value = 'none';
-      document.getElementById('fBearer').value = '';
+      document.getElementById('fBearer').value = ''; document.getElementById('fClientId').value = ''; document.getElementById('fClientSecret').value = '';
       toggleBearerInput();
       document.getElementById('serverModal').classList.remove('hidden');
     }
@@ -494,7 +513,7 @@
       document.getElementById('fUrl').value = tpl.defaultUrl;
       document.getElementById('fTransport').value = tpl.transport;
       document.getElementById('fAuthType').value = tpl.authType;
-      document.getElementById('fBearer').value = '';
+      document.getElementById('fBearer').value = ''; document.getElementById('fClientId').value = ''; document.getElementById('fClientSecret').value = '';
       toggleBearerInput();
       document.getElementById('serverModal').classList.remove('hidden');
     }
@@ -519,6 +538,8 @@
         transport: document.getElementById('fTransport').value,
         authType: document.getElementById('fAuthType').value,
         bearerToken: document.getElementById('fBearer').value.trim(),
+        clientId: document.getElementById('fClientId').value.trim(),
+        clientSecret: document.getElementById('fClientSecret').value.trim(),
         status: 'disconnected',
         tools: [],
         resources: [],
@@ -526,6 +547,14 @@
       };
       servers.push(newSrv);
       saveState();
+      if (currentUser && dbConfigured) {
+        fetch('/yantra/api/servers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify(newSrv),
+        }).catch(() => {});
+      }
       closeModal();
       await connectServer(newSrv.id);
     }
@@ -587,11 +616,12 @@
     }
 
     let currentUser = null;
+    let dbConfigured = false;
 
     function getStorageKey() {
       return currentUser && currentUser.email
-        ? `mcp_hub_servers_v1_${currentUser.email.toLowerCase()}`
-        : 'mcp_hub_servers_v1';
+        ? `yantra_mcp_servers_v1_${currentUser.email.toLowerCase()}`
+        : 'yantra_mcp_servers_v1';
     }
 
     async function logoutGoogle() {
@@ -599,27 +629,57 @@
       window.location.reload();
     }
 
+    async function syncCloudServers() {
+      if (!currentUser || !dbConfigured) return false;
+      try {
+        const res = await fetch('/yantra/api/servers', { credentials: 'same-origin' });
+        const data = await res.json();
+        if (!res.ok || !data.ok) return false;
+        if (Array.isArray(data.servers) && data.servers.length > 0) {
+          servers = data.servers;
+          saveState();
+          return true;
+        }
+        loadState();
+        if (servers.length > 0) {
+          await fetch('/yantra/api/servers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ servers }),
+          });
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
     async function initGoogleAuth() {
       try {
         const res = await fetch('/yantra/api/oauth/me', { credentials: 'same-origin' });
         const data = await res.json();
+        dbConfigured = Boolean(data.dbConfigured);
         const authArea = document.getElementById('authArea');
         if (data.authenticated && data.user) {
           currentUser = data.user;
+          const syncBadge = dbConfigured
+            ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[10px]">TiDB Sync</span>'
+            : '';
           const avatarHtml = data.user.picture
             ? `<img src="${escapeHtml(data.user.picture)}" alt="" class="w-6 h-6 rounded-full border border-zinc-700" referrerpolicy="no-referrer" />`
             : `<span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">${escapeHtml((data.user.name || 'G')[0].toUpperCase())}</span>`;
           authArea.innerHTML = `
             <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-zinc-200">
               ${avatarHtml}
-              <span class="max-w-[160px] truncate" title="${escapeHtml(data.user.email)}">${escapeHtml(data.user.email || data.user.name)}</span>
+              <span class="max-w-[150px] truncate" title="${escapeHtml(data.user.email)}">${escapeHtml(data.user.email || data.user.name)}</span>
+              ${syncBadge}
               <button onclick="logoutGoogle()" class="ml-1 text-zinc-400 hover:text-white underline">Sign out</button>
             </div>
           `;
-          // Migrate guest servers to user-scoped key if user storage is empty
           const userKey = getStorageKey();
-          if (!localStorage.getItem(userKey) && localStorage.getItem('mcp_hub_servers_v1')) {
-            localStorage.setItem(userKey, localStorage.getItem('mcp_hub_servers_v1'));
+          if (!localStorage.getItem(userKey) && localStorage.getItem('yantra_mcp_servers_v1')) {
+            localStorage.setItem(userKey, localStorage.getItem('yantra_mcp_servers_v1'));
           }
         }
       } catch {}
@@ -627,7 +687,8 @@
 
     (async () => {
       await initGoogleAuth();
-      loadState();
+      const loadedFromCloud = await syncCloudServers();
+      if (!loadedFromCloud) loadState();
       renderCatalog();
       render();
     })();
