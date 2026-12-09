@@ -1011,6 +1011,7 @@ function buildRemoteHeaders(opts, extraHeaders = {}) {
   const headers = {
     "Content-Type": "application/json",
     Accept: "application/json, text/event-stream",
+    "User-Agent": "vidhak-yantra-mcp-hub",
     ...extraHeaders,
   };
   if (opts.sessionId) {
@@ -1061,7 +1062,10 @@ async function sendRemoteJsonRpc(opts, method, params, isNotification = false) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 25000);
   try {
-    const res = await fetch(opts.url, {
+    const targetUrl = /^https:\/\/api\.github\.com\/?$/i.test(String(opts.url || "").trim())
+      ? "https://api.githubcopilot.com/mcp/"
+      : opts.url;
+    const res = await fetch(targetUrl, {
       method: "POST",
       headers: buildRemoteHeaders(opts),
       body: JSON.stringify(body),
@@ -1676,7 +1680,7 @@ async function handleApiServers(request, env) {
             id: `srv-github-oauth-${effectiveUser.sub}`,
             slug: "github-mcp",
             name: `GitHub (@${ghLogin})`,
-            url: "https://api.github.com",
+            url: "https://api.githubcopilot.com/mcp/",
             transport: "streamable-http",
             authType: "bearer",
             bearerToken: ghAccessToken,
