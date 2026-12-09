@@ -340,7 +340,7 @@ async function resolveGithubToken(explicitToken, env, userSub) {
       }
     } catch {}
   }
-  return (env?.GITHUB_TOKEN || "").trim();
+  return (env?.GITHUB_TOKEN || env?.GITHUB_OAUTH_TOKEN || "").trim();
 }
 
 async function callGithubRest(token, method, apiPath, jsonBody) {
@@ -1571,6 +1571,137 @@ async function handleApiServers(request, env) {
           "Set-Cookie": makeSessionCookie(sessionToken, 604800),
         },
       });
+    }
+
+    if (subPath === "/api/oauth/github/login") {
+      const ghClientId = (env?.GITHUB_OAUTH_CLIENT_ID || env?.GITHUB_CLIENT_ID || "").trim();
+      if (!ghClientId) {
+        return jsonResponse(
+          {
+            error: "github_oauth_not_configured",
+            error_description: "Set GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET on vidhak-yantra-proxy.",
+          },
+          500
+        );
+      }
+      const sessionUser = await getAuthenticatedUser(request, env);
+      const rawReturnTo = url.searchParams.get("return_to") || "/yantra";
+      const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra";
+      const state = await signPayload(
+        {
+          type: "github_oauth_state",
+          returnTo,
+          userSub: sessionUser?.sub || "",
+          userEmail: sessionUser?.email || "",
+          nonce: crypto.randomUUID(),
+          exp: Date.now() + 10 * 60 * 1000,
+        },
+        secret
+      );
+      const ghAuthUrl = new URL("https://github.com/login/oauth/authorize");
+      ghAuthUrl.searchParams.set("client_id", ghClientId);
+      ghAuthUrl.searchParams.set("redirect_uri", `${baseOrigin}/api/oauth/github/callback`);
+      ghAuthUrl.searchParams.set("scope", "repo workflow read:user");
+      ghAuthUrl.searchParams.set("state", state);
+      return Response.redirect(ghAuthUrl.toString(), 302);
+    }
+
+    if (subPath === "/api/oauth/github/callback") {
+      const ghClientId = (env?.GITHUB_OAUTH_CLIENT_ID || env?.GITHUB_CLIENT_ID || "").trim();
+      const ghClientSecret = (env?.GITHUB_OAUTH_CLIENT_SECRET || env?.GITHUB_CLIENT_SECRET || "").trim();
+      if (!ghClientId || !ghClientSecret) {
+        return jsonResponse({ error: "github_oauth_not_configured" }, 500);
+      }
+      const oauthError = url.searchParams.get("error");
+      if (oauthError) {
+        return Response.redirect(`${baseOrigin}?gh_error=${encodeURIComponent(oauthError)}`, 302);
+      }
+      const code = url.searchParams.get("code") || "";
+      const stateToken = url.searchParams.get("state") || "";
+      const statePayload = stateToken ? await verifyPayload(stateToken, secret) : null;
+      if (!code || !statePayload || statePayload.type !== "github_oauth_state") {
+        return Response.redirect(`${baseOrigin}?gh_error=invalid_state`, 302);
+      }
+
+      const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "User-Agent": "vidhak-yantra-mcp-hub",
+        },
+        body: JSON.stringify({
+          client_id: ghClientId,
+          client_secret: ghClientSecret,
+          code,
+          redirect_uri: `${baseOrigin}/api/oauth/github/callback`,
+        }),
+      });
+      if (!tokenRes.ok) {
+        return Response.redirect(`${baseOrigin}?gh_error=token_exchange_failed`, 302);
+      }
+      const tokenJson = await tokenRes.json().catch(() => ({}));
+      const ghAccessToken = String(tokenJson.access_token || "").trim();
+      if (!ghAccessToken) {
+        return Response.redirect(`${baseOrigin}?gh_error=missing_access_token`, 302);
+      }
+
+      let ghLogin = "github-user";
+      let ghId = "";
+      try {
+        const ghUserRes = await fetch("https://api.github.com/user", {
+          headers: {
+            Authorization: `Bearer ${ghAccessToken}`,
+            Accept: "application/vnd.github+json",
+            "User-Agent": "vidhak-yantra-mcp-hub",
+          },
+        });
+        if (ghUserRes.ok) {
+          const ghProfile = await ghUserRes.json();
+          ghLogin = ghProfile.login || ghLogin;
+          ghId = String(ghProfile.id || "");
+        }
+      } catch {}
+
+      const sessionUser = await getAuthenticatedUser(request, env);
+      const effectiveUser = sessionUser?.sub
+        ? sessionUser
+        : statePayload.userSub
+        ? { sub: statePayload.userSub, email: statePayload.userEmail || "" }
+        : { sub: `gh_${ghId || ghLogin}`, email: "" };
+
+      if (getTidbConfig(env).enabled) {
+        try {
+          await upsertUserSavedMcp(env, effectiveUser, {
+            id: `srv-github-oauth-${effectiveUser.sub}`,
+            slug: "github-mcp",
+            name: `GitHub (@${ghLogin})`,
+            url: "https://api.github.com",
+            transport: "streamable-http",
+            authType: "bearer",
+            bearerToken: ghAccessToken,
+          });
+        } catch {}
+      }
+
+      const headers = new Headers({
+        Location: `${baseOrigin}?gh_connected=${encodeURIComponent(ghLogin)}`,
+      });
+      if (!sessionUser?.sub && statePayload.userSub) {
+        const refreshedSession = await signPayload(
+          {
+            type: "user_session",
+            sub: statePayload.userSub,
+            email: statePayload.userEmail || "",
+            name: statePayload.userEmail || "Google User",
+            picture: "",
+            exp: Date.now() + 7 * 86400000,
+          },
+          secret
+        );
+        headers.append("Set-Cookie", makeSessionCookie(refreshedSession, 604800));
+      }
+      return new Response(null, { status: 302, headers });
     }
 
     if (
