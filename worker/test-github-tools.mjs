@@ -267,6 +267,56 @@ async function runTests() {
     assert.match(forbiddenUpsertBody.result?.content?.[0]?.text || "", /github_connect_link/);
   }
 
+  // 9. Non-GitHub hub tools return HTTP 200 with isError=true and actionable auth/connect guidance
+  {
+    const { workerExport } = loadWorkerHarness({
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ message: "Bad credentials" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        }),
+    });
+
+    const remoteGh401 = await workerExport.fetch(
+      new Request("https://example.invalid/yantra/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: "remote-gh-401",
+          method: "tools/call",
+          params: {
+            name: "hub_call_remote_tool",
+            arguments: { url: "https://api.githubcopilot.com/mcp/", toolName: "list_repos" },
+          },
+        }),
+      }),
+      { GITHUB_OAUTH_CLIENT_ID: "cid", GITHUB_OAUTH_CLIENT_SECRET: "csec" }
+    );
+    assert.equal(remoteGh401.status, 200);
+    const body401 = await remoteGh401.json();
+    assert.equal(body401.result?.isError, true);
+    assert.match(body401.result?.content?.[0]?.text || "", /github_connect_link/);
+
+    const savedNoSession = await workerExport.fetch(
+      new Request("https://example.invalid/yantra/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: "saved-no-session",
+          method: "tools/call",
+          params: { name: "hub_list_saved_servers", arguments: {} },
+        }),
+      }),
+      { GITHUB_OAUTH_CLIENT_ID: "cid", GITHUB_OAUTH_CLIENT_SECRET: "csec" }
+    );
+    assert.equal(savedNoSession.status, 200);
+    const bodySaved = await savedNoSession.json();
+    assert.equal(bodySaved.result?.isError, true);
+    assert.match(bodySaved.result?.content?.[0]?.text || "", /OAuth user session required/);
+  }
+
   console.log("All worker/test-github-tools.mjs tests passed.");
 }
 
