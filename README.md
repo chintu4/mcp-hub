@@ -1,15 +1,15 @@
-# MCP Hub (Vercel-Ready)
+# Yantra MCP Hub (Cloudflare Pages + Workers)
 
-A centralized **Model Context Protocol (MCP)** dashboard built with Next.js App Router and TypeScript. Add all your remote MCP servers in one place, **connect** and **disconnect** on demand, inspect discovered **tools, resources, and prompts**, test tool calls live, and import/export standard `mcp.json` configs.
+Unified **Model Context Protocol (MCP)** dashboard and Streamable HTTP gateway deployed on **Cloudflare Pages** (`vidhak-yantra.pages.dev`) and **Cloudflare Workers** (`vidhak-yantra-proxy`), served at **`https://vidhak.com/yantra`** with the MCP gateway endpoint at **`https://vidhak.com/yantra/mcp`**.
+
+## Architecture
+
+- **MCP Streamable HTTP Gateway (`/yantra/mcp`)**: Edge Worker implementing JSON-RPC 2.0 (`initialize`, `tools/list`, `tools/call`) with `hub_list_catalog`, `hub_connect_and_list_tools`, and `hub_call_remote_tool`, CORS headers, and optional Bearer / OAuth 2.1 PKCE auth.
+- **Browser Proxy API (`/yantra/api/mcp`)**: Connects, disconnects, and invokes tools on remote Streamable HTTP or SSE MCP servers from the web dashboard.
+- **Static Dashboard (`public/index.html`)**: Hosted on Cloudflare Pages (`vidhak-yantra.pages.dev`) and routed under `vidhak.com/yantra*`.
 
 ## Local Development
 
 ```bash
-npm install
-npm run dev
+npx wrangler dev
 ```
-
-## Deploy to Vercel
-
-1. Push this repository to GitHub.
-2. Import it in [vercel.com/new](https://vercel.com/new) and click **Deploy**.
