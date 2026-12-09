@@ -711,12 +711,24 @@ async function signPayload(payload, secret) {
   return `${data}.${sig}`;
 }
 
+function timingSafeEqualStr(a, b) {
+  const ba = new TextEncoder().encode(String(a || ""));
+  const bb = new TextEncoder().encode(String(b || ""));
+  if (ba.length !== bb.length) return false;
+  if (typeof crypto.subtle.timingSafeEqual === "function") {
+    return crypto.subtle.timingSafeEqual(ba, bb);
+  }
+  let diff = 0;
+  for (let i = 0; i < ba.length; i++) diff |= ba[i] ^ bb[i];
+  return diff === 0;
+}
+
 async function verifyPayload(token, secret) {
   try {
     const [data, sig] = token.split(".");
     if (!data || !sig) return null;
     const expected = await hmacSha256(secret, data);
-    if (sig !== expected) return null;
+    if (!timingSafeEqualStr(sig, expected)) return null;
     const parsed = JSON.parse(new TextDecoder().decode(b64urlDecodeToBytes(data)));
     if (parsed.exp && Date.now() > parsed.exp) return null;
     return parsed;
@@ -727,17 +739,27 @@ async function verifyPayload(token, secret) {
 
 async function verifyPkceS256(verifier, challenge) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-  return b64urlEncode(new Uint8Array(digest)) === challenge;
+  const computed = b64urlEncode(new Uint8Array(digest));
+  return timingSafeEqualStr(computed, String(challenge || ""));
 }
 
 async function getSigningSecret(env) {
-  const base = (env?.GOOGLE_CLIENT_SECRET || env?.TIDB_PASSWORD || env?.GOOGLE_CLIENT_ID || "vidhak-yantra-fallback-key").trim();
+  const base = (env?.YANTRA_SIGNING_KEY || env?.GOOGLE_CLIENT_SECRET || env?.TIDB_PASSWORD || "").trim();
+  if (!base) {
+    throw new Error("Signing secret not configured (set YANTRA_SIGNING_KEY or GOOGLE_CLIENT_SECRET)");
+  }
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`yantra-oauth:${base}`));
   return b64urlEncode(new Uint8Array(digest));
 }
 
 async function getAesCryptoKey(env) {
-  const base = `${(env?.TIDB_PASSWORD || "").trim()}:${(env?.GOOGLE_CLIENT_SECRET || "").trim()}:yantra-aes-v1`;
+  const aesSecret = (env?.YANTRA_AES_KEY || "").trim();
+  const tidbPw = (env?.TIDB_PASSWORD || "").trim();
+  const googleSecret = (env?.GOOGLE_CLIENT_SECRET || "").trim();
+  const base = aesSecret || (tidbPw && googleSecret ? `${tidbPw}:${googleSecret}:yantra-aes-v1` : "");
+  if (!base) {
+    throw new Error("Encryption key not configured (set YANTRA_AES_KEY or TIDB_PASSWORD + GOOGLE_CLIENT_SECRET)");
+  }
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(base));
   return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
 }
@@ -912,6 +934,14 @@ async function upsertUserSavedMcp(env, user, srv) {
     },
     env
   );
+  const existingRows = await execTidbSql(
+    env,
+    `SELECT user_sub FROM \`${dbIdent}\`.user_mcp_connections WHERE id = ${sqlVal(id)} LIMIT 1`,
+    dbIdent
+  );
+  if (existingRows.rows.length > 0 && existingRows.rows[0].user_sub !== user.sub) {
+    throw new Error("Forbidden: saved MCP connection belongs to another user");
+  }
   const now = Date.now();
   await execTidbSql(
     env,
@@ -1361,11 +1391,9 @@ async function handleApiMcp(request, env) {
 
   try {
     const accessKey = (env?.MCP_HUB_ACCESS_KEY || "").trim();
-    if (accessKey) {
-      const provided = request.headers.get("x-hub-access-key") || "";
-      if (provided !== accessKey) {
-        return jsonResponse({ ok: false, error: "Unauthorized: invalid hub access key" }, 401);
-      }
+    const provided = request.headers.get("x-hub-access-key") || "";
+    if (!accessKey || !timingSafeEqualStr(provided, accessKey)) {
+      return jsonResponse({ ok: false, error: "Unauthorized: valid x-hub-access-key required" }, 401);
     }
 
     const body = await request.json();
@@ -1375,6 +1403,18 @@ async function handleApiMcp(request, env) {
     const parsed = new URL(body.url);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       return jsonResponse({ ok: false, error: "Only http:// and https:// MCP endpoints are supported." }, 400);
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "0.0.0.0" ||
+      host === "::1" ||
+      host.endsWith(".local") ||
+      host.endsWith(".internal") ||
+      /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
+    ) {
+      return jsonResponse({ ok: false, error: "Target host is not permitted" }, 403);
     }
 
     const opts = {
@@ -1431,7 +1471,20 @@ async function handleApiServers(request, env) {
   try {
     if (request.method === "GET") {
       const servers = await listUserSavedMcps(env, user.sub);
-      return jsonResponse({ ok: true, dbConfigured: true, servers }, 200, { "Cache-Control": "no-store" });
+      const sanitizedServers = servers.map(({ id: sid, slug, name, url, transport, authType, status, tools, resources, prompts, synced }) => ({
+        id: sid,
+        slug,
+        name,
+        url,
+        transport,
+        authType,
+        status,
+        tools,
+        resources,
+        prompts,
+        synced,
+      }));
+      return jsonResponse({ ok: true, dbConfigured: true, servers: sanitizedServers }, 200, { "Cache-Control": "no-store" });
     }
     if (request.method === "POST") {
       const body = await request.json();
