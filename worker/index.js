@@ -450,10 +450,15 @@ function escapeHtml(str) {
 
 async function getAuthContext(request, env) {
   const staticKey = (env?.MCP_HUB_ACCESS_KEY || "").trim();
+  const googleConfigured = Boolean(
+    (env?.GOOGLE_CLIENT_ID || "").trim() && (env?.GOOGLE_CLIENT_SECRET || "").trim()
+  );
+  const allowPublic = (env?.MCP_HUB_PUBLIC || "").trim().toLowerCase() === "true";
   const auth = request.headers.get("Authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
 
-  if (!staticKey && !token) return { authorized: true, userSub: "" };
+  if (!staticKey && !googleConfigured && !token) return { authorized: true, userSub: "" };
+  if (allowPublic && !token) return { authorized: true, userSub: "" };
   if (staticKey && token === staticKey) return { authorized: true, userSub: "" };
 
   if (token) {
@@ -1029,7 +1034,12 @@ async function handleApiServers(request, env) {
       });
     }
 
-    if (subPath === "/.well-known/oauth-protected-resource" || subPath === "/.well-known/oauth-protected-resource/mcp") {
+    if (
+      subPath === "/.well-known/oauth-protected-resource" ||
+      subPath === "/.well-known/oauth-protected-resource/mcp" ||
+      subPath === "/.well-known/oauth-protected-resource/yantra/mcp" ||
+      subPath === "/.well-known/oauth-protected-resource/yantra"
+    ) {
       return jsonResponse(
         {
           resource: `${baseOrigin}/mcp`,
@@ -1042,7 +1052,12 @@ async function handleApiServers(request, env) {
       );
     }
 
-    if (subPath === "/.well-known/oauth-authorization-server" || subPath === "/.well-known/openid-configuration") {
+    if (
+      subPath === "/.well-known/oauth-authorization-server" ||
+      subPath === "/.well-known/oauth-authorization-server/yantra" ||
+      subPath === "/.well-known/openid-configuration" ||
+      subPath === "/.well-known/openid-configuration/yantra"
+    ) {
       return jsonResponse(
         {
           issuer: baseOrigin,
