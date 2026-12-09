@@ -7,7 +7,7 @@ const source = fs.readFileSync(workerPath, "utf8");
 
 function loadWorkerHarness({ fetchImpl }) {
   const transformed = source
-    .replace(/^export default\s*\{/, "const workerExport = {")
+    .replace(/^export default\s*\{/m, "const workerExport = {")
     + "\nreturn { executeGithubTool, handleMcpServer, workerExport };";
 
   const sandbox = {
