@@ -10,6 +10,13 @@ interface JsonRpcRequest {
   params?: Record<string, unknown>;
 }
 
+const CORS_HEADERS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version",
+  "Access-Control-Expose-Headers": "Mcp-Session-Id",
+};
+
 const HUB_TOOLS = [
   {
     name: "hub_list_catalog",
@@ -59,10 +66,11 @@ const HUB_TOOLS = [
 function unauthorizedResponse(req: NextRequest) {
   const origin = getOrigin(req);
   return NextResponse.json(
-    { error: "unauthorized", error_description: "OAuth Bearer token required" },
+    { error: "unauthorized", error_description: "Valid Bearer token required" },
     {
       status: 401,
       headers: {
+        ...CORS_HEADERS,
         "WWW-Authenticate": `Bearer realm="mcp-hub", resource_metadata="${origin}/.well-known/oauth-protected-resource"`,
       },
     }
@@ -70,15 +78,29 @@ function unauthorizedResponse(req: NextRequest) {
 }
 
 function isAuthorized(req: NextRequest): boolean {
+  const staticKey = process.env.MCP_HUB_ACCESS_KEY?.trim();
   const auth = req.headers.get("authorization") || "";
-  if (!auth.startsWith("Bearer ")) return false;
-  const token = auth.slice(7).trim();
-  const payload = verifyPayload<{ type?: string; exp?: number }>(token);
-  return Boolean(payload && payload.type === "access_token");
+  const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+
+  if (!staticKey && !token) return true;
+  if (staticKey && token === staticKey) return true;
+
+  if (token) {
+    const payload = verifyPayload<{ type?: string; exp?: number }>(token);
+    if (payload && payload.type === "access_token") return true;
+  }
+  return false;
 }
 
-function jsonRpcSuccess(id: string | number | null | undefined, result: unknown) {
-  return NextResponse.json({ jsonrpc: "2.0", id: id ?? null, result });
+function jsonRpcSuccess(
+  id: string | number | null | undefined,
+  result: unknown,
+  extraHeaders: Record<string, string> = {}
+) {
+  return NextResponse.json(
+    { jsonrpc: "2.0", id: id ?? null, result },
+    { headers: { ...CORS_HEADERS, ...extraHeaders } }
+  );
 }
 
 function jsonRpcError(
@@ -89,41 +111,50 @@ function jsonRpcError(
 ) {
   return NextResponse.json(
     { jsonrpc: "2.0", id: id ?? null, error: { code, message } },
-    { status }
+    { status, headers: CORS_HEADERS }
   );
 }
 
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
 export async function GET(req: NextRequest) {
-  if (!isAuthorized(req)) {
-    return unauthorizedResponse(req);
-  }
-  return NextResponse.json({
-    name: "mcp-hub-vercel",
-    protocol: "MCP Streamable HTTP (JSON-RPC 2.0)",
-    endpoint: "/mcp",
-    status: "ready",
-  });
+  if (!isAuthorized(req)) return unauthorizedResponse(req);
+  return NextResponse.json(
+    {
+      name: "mcp-hub-vercel",
+      protocol: "MCP Streamable HTTP (JSON-RPC 2.0)",
+      endpoint: "/mcp",
+      status: "ready",
+    },
+    { headers: CORS_HEADERS }
+  );
 }
 
 export async function POST(req: NextRequest) {
-  if (!isAuthorized(req)) {
-    return unauthorizedResponse(req);
-  }
+  if (!isAuthorized(req)) return unauthorizedResponse(req);
 
   try {
     const body = (await req.json()) as JsonRpcRequest;
     const { id, method, params } = body;
 
     if (method === "initialize") {
-      return jsonRpcSuccess(id, {
-        protocolVersion: "2025-03-26",
-        capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "mcp-hub-vercel", version: "0.1.0" },
-      });
+      const sessionId =
+        req.headers.get("mcp-session-id") || crypto.randomUUID();
+      return jsonRpcSuccess(
+        id,
+        {
+          protocolVersion: "2025-03-26",
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: { name: "mcp-hub-vercel", version: "0.1.0" },
+        },
+        { "Mcp-Session-Id": sessionId }
+      );
     }
 
     if (method === "notifications/initialized") {
-      return new NextResponse(null, { status: 202 });
+      return new NextResponse(null, { status: 202, headers: CORS_HEADERS });
     }
 
     if (method === "ping") {
@@ -193,5 +224,5 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE() {
-  return new NextResponse(null, { status: 204 });
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
 }
