@@ -384,19 +384,25 @@ async function executeGithubTool(toolName, args, env, userSub) {
   const repo = String(args.repo || "").trim();
 
   if (toolName === "github_list_repos") {
-    const perPage = Math.min(Number(args.perPage) || 30, 100);
     const filterType = String(args.type || "").trim().toLowerCase();
+    if (!token && filterType === "private") {
+      throw new Error(
+        "github_list_repos with type=private needs a GitHub token: connect GitHub from the Yantra hub, pass `token`, or set GITHUB_TOKEN on vidhak-yantra-proxy."
+      );
+    }
+    const perPage = Math.min(Number(args.perPage) || 30, 100);
+    const fetchPerPage = owner ? 100 : perPage;
     const useUserEndpoint = !owner || filterType === "private" || filterType === "all";
     const typeQuery = filterType ? `&type=${encodeURIComponent(filterType)}` : "";
     const path = useUserEndpoint
-      ? `/user/repos?per_page=${perPage}&sort=updated${typeQuery}`
-      : `/users/${encodeURIComponent(owner)}/repos?per_page=${perPage}&sort=updated${typeQuery}`;
+      ? `/user/repos?per_page=${fetchPerPage}&sort=updated${typeQuery}`
+      : `/users/${encodeURIComponent(owner)}/repos?per_page=${fetchPerPage}&sort=updated${typeQuery}`;
     const r = await callGithubRest(token, "GET", path);
     const items = Array.isArray(r.data) ? r.data : [];
     const filtered = owner
       ? items.filter((x) => String(x.owner?.login || x.full_name?.split("/")[0] || "").toLowerCase() === owner.toLowerCase())
       : items;
-    return filtered.map((x) => ({
+    return filtered.slice(0, perPage).map((x) => ({
       name: x.name,
       full_name: x.full_name,
       private: x.private,
