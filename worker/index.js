@@ -81,27 +81,224 @@ const MCP_CATALOG = [
   },
 ];
 
+const GITHUB_TOOLS = [
+  {
+    name: "github_list_repos",
+    description: "List GitHub repositories for a user, organization, or the authenticated token owner.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        token: { type: "string", description: "GitHub Personal Access Token (optional if saved in Yantra or env GITHUB_TOKEN)" },
+        owner: { type: "string", description: "GitHub username or org (omit to list authenticated user's repos)" },
+        type: { type: "string", description: "Repository filter: all, owner, public, private, member" },
+        perPage: { type: "number", description: "Results per page (default 30, max 100)" },
+      },
+    },
+  },
+  {
+    name: "github_get_repo",
+    description: "Get metadata, branches, visibility, and settings for a GitHub repository.",
+    inputSchema: {
+      type: "object",
+      required: ["owner", "repo"],
+      properties: {
+        token: { type: "string", description: "GitHub token (optional)" },
+        owner: { type: "string", description: "Repository owner" },
+        repo: { type: "string", description: "Repository name" },
+      },
+    },
+  },
+  {
+    name: "github_get_file",
+    description: "Read a file or directory listing in a GitHub repository.",
+    inputSchema: {
+      type: "object",
+      required: ["owner", "repo", "path"],
+      properties: {
+        token: { type: "string", description: "GitHub token (optional)" },
+        owner: { type: "string", description: "Repository owner" },
+        repo: { type: "string", description: "Repository name" },
+        path: { type: "string", description: "File or directory path (use '' for root)" },
+        ref: { type: "string", description: "Branch, tag, or commit SHA" },
+      },
+    },
+  },
+  {
+    name: "github_upsert_file",
+    description: "Create or update a file (including .github/workflows/*.yml) in a GitHub repository.",
+    inputSchema: {
+      type: "object",
+      required: ["owner", "repo", "path", "content", "message"],
+      properties: {
+        token: { type: "string", description: "GitHub token (optional)" },
+        owner: { type: "string", description: "Repository owner" },
+        repo: { type: "string", description: "Repository name" },
+        path: { type: "string", description: "File path in repo" },
+        content: { type: "string", description: "Plain text or base64 content" },
+        base64: { type: "boolean", description: "Set true if content is already base64-encoded" },
+        message: { type: "string", description: "Commit message" },
+        branch: { type: "string", description: "Target branch (defaults to repo default branch)" },
+        sha: { type: "string", description: "Existing file blob SHA (auto-fetched if omitted)" },
+      },
+    },
+  },
+  {
+    name: "github_list_workflows",
+    description: "List all GitHub Actions workflows in a repository.",
+    inputSchema: {
+      type: "object",
+      required: ["owner", "repo"],
+      properties: {
+        token: { type: "string", description: "GitHub token (optional)" },
+        owner: { type: "string", description: "Repository owner" },
+        repo: { type: "string", description: "Repository name" },
+      },
+    },
+  },
+  {
+    name: "github_trigger_workflow",
+    description: "Dispatch/trigger a GitHub Actions workflow_dispatch event on a branch or ref.",
+    inputSchema: {
+      type: "object",
+      required: ["owner", "repo", "workflowId", "ref"],
+      properties: {
+        token: { type: "string", description: "GitHub token (optional)" },
+        owner: { type: "string", description: "Repository owner" },
+        repo: { type: "string", description: "Repository name" },
+        workflowId: { type: "string", description: "Workflow ID or filename (e.g. deploy.yml)" },
+        ref: { type: "string", description: "Branch or tag ref (e.g. main)" },
+        inputs: { type: "object", description: "Workflow dispatch input key-value pairs" },
+      },
+    },
+  },
+  {
+    name: "github_list_workflow_runs",
+    description: "List GitHub Actions workflow runs for a repository or specific workflow.",
+    inputSchema: {
+      type: "object",
+      required: ["owner", "repo"],
+      properties: {
+        token: { type: "string", description: "GitHub token (optional)" },
+        owner: { type: "string", description: "Repository owner" },
+        repo: { type: "string", description: "Repository name" },
+        workflowId: { type: "string", description: "Optional workflow ID or filename" },
+        branch: { type: "string", description: "Optional branch filter" },
+        status: { type: "string", description: "Optional status filter (queued, in_progress, completed)" },
+        perPage: { type: "number", description: "Results per page (default 20)" },
+      },
+    },
+  },
+  {
+    name: "github_get_run_jobs_and_logs",
+    description: "Get jobs, steps, status, and logs for a specific GitHub Actions workflow run ID.",
+    inputSchema: {
+      type: "object",
+      required: ["owner", "repo", "runId"],
+      properties: {
+        token: { type: "string", description: "GitHub token (optional)" },
+        owner: { type: "string", description: "Repository owner" },
+        repo: { type: "string", description: "Repository name" },
+        runId: { type: "string", description: "Workflow run ID" },
+        includeLogs: { type: "boolean", description: "Fetch run logs archive/text if true" },
+      },
+    },
+  },
+  {
+    name: "github_cancel_or_rerun_workflow",
+    description: "Cancel, re-run, or re-run failed jobs for a GitHub Actions workflow run.",
+    inputSchema: {
+      type: "object",
+      required: ["owner", "repo", "runId", "action"],
+      properties: {
+        token: { type: "string", description: "GitHub token (optional)" },
+        owner: { type: "string", description: "Repository owner" },
+        repo: { type: "string", description: "Repository name" },
+        runId: { type: "string", description: "Workflow run ID" },
+        action: { type: "string", description: "cancel | rerun | rerun-failed-jobs" },
+      },
+    },
+  },
+  {
+    name: "github_list_prs_and_issues",
+    description: "List pull requests or issues for a GitHub repository.",
+    inputSchema: {
+      type: "object",
+      required: ["owner", "repo"],
+      properties: {
+        token: { type: "string", description: "GitHub token (optional)" },
+        owner: { type: "string", description: "Repository owner" },
+        repo: { type: "string", description: "Repository name" },
+        kind: { type: "string", description: "pulls or issues (default pulls)" },
+        state: { type: "string", description: "open, closed, or all (default open)" },
+        perPage: { type: "number", description: "Results per page (default 20)" },
+      },
+    },
+  },
+  {
+    name: "github_create_issue_or_pr",
+    description: "Create a new GitHub issue or pull request in a repository.",
+    inputSchema: {
+      type: "object",
+      required: ["owner", "repo", "kind", "title"],
+      properties: {
+        token: { type: "string", description: "GitHub token (optional)" },
+        owner: { type: "string", description: "Repository owner" },
+        repo: { type: "string", description: "Repository name" },
+        kind: { type: "string", description: "issue or pr" },
+        title: { type: "string", description: "Title" },
+        body: { type: "string", description: "Markdown body" },
+        head: { type: "string", description: "Head branch (required for kind=pr)" },
+        base: { type: "string", description: "Base branch (required for kind=pr, e.g. main)" },
+        labels: { type: "array", description: "Label names for issues" },
+      },
+    },
+  },
+  {
+    name: "github_api_request",
+    description: "Call any GitHub REST API v3 endpoint (repos, workflows, secrets, branches, commits, releases, actions, etc.).",
+    inputSchema: {
+      type: "object",
+      required: ["path"],
+      properties: {
+        token: { type: "string", description: "GitHub token (optional)" },
+        method: { type: "string", description: "GET, POST, PUT, PATCH, DELETE (default GET)" },
+        path: { type: "string", description: "REST path starting with / (e.g. /repos/owner/repo/actions/runs)" },
+        body: { type: "object", description: "JSON payload for POST/PUT/PATCH" },
+      },
+    },
+  },
+];
+
 const HUB_TOOLS = [
   {
     name: "hub_list_catalog",
-    description: "List available MCP integration templates in the MCP Hub (including Bluesky MCP, Composio, GitHub, Linear, Notion).",
+    description:
+      "List available MCP integration templates in the MCP Hub (including Bluesky MCP, Composio, GitHub, Linear, Notion).",
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "hub_connect_and_list_tools",
-    description: "Connect to a remote MCP server URL and return its server info, tools, resources, and prompts.",
+    description:
+      "Connect to a remote MCP server URL and return its server info, tools, resources, and prompts.",
     inputSchema: {
       type: "object",
       required: ["url"],
       properties: {
-        url: { type: "string", description: "Remote MCP endpoint URL (http:// or https://)" },
-        bearerToken: { type: "string", description: "Optional Bearer token for authentication" },
+        url: {
+          type: "string",
+          description: "Remote MCP endpoint URL (http:// or https://)",
+        },
+        bearerToken: {
+          type: "string",
+          description: "Optional Bearer token for authentication",
+        },
       },
     },
   },
   {
     name: "hub_call_remote_tool",
-    description: "Invoke a tool on a remote MCP server through the MCP Hub gateway.",
+    description:
+      "Invoke a tool on a remote MCP server through the MCP Hub gateway.",
     inputSchema: {
       type: "object",
       required: ["url", "toolName"],
@@ -109,11 +306,346 @@ const HUB_TOOLS = [
         url: { type: "string", description: "Remote MCP endpoint URL" },
         toolName: { type: "string", description: "Name of the tool to invoke" },
         arguments: { type: "object", description: "JSON arguments for the tool" },
-        bearerToken: { type: "string", description: "Optional Bearer token for authentication" },
+        bearerToken: {
+          type: "string",
+          description: "Optional Bearer token for authentication",
+        },
       },
     },
   },
+  ...GITHUB_TOOLS,
 ];
+
+function toBase64Utf8(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+async function resolveGithubToken(explicitToken, env, userSub) {
+  const direct = String(explicitToken || "").trim();
+  if (direct) return direct;
+  if (userSub && getTidbConfig(env).enabled) {
+    try {
+      const saved = await listUserSavedMcps(env, userSub);
+      const ghSrv = saved.find(
+        (s) =>
+          (s.slug && s.slug.includes("github")) ||
+          (s.name && s.name.toLowerCase().includes("github")) ||
+          (s.url && s.url.includes("github"))
+      );
+      if (ghSrv?.bearerToken && ghSrv.bearerToken.trim()) {
+        return ghSrv.bearerToken.trim();
+      }
+    } catch {}
+  }
+  return (env?.GITHUB_TOKEN || "").trim();
+}
+
+async function callGithubRest(token, method, apiPath, jsonBody) {
+  const cleanPath = apiPath.startsWith("/") ? apiPath : `/${apiPath}`;
+  const url = `https://api.github.com${cleanPath}`;
+  const headers = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "vidhak-yantra-mcp-hub",
+    "X-GitHub-Api-Version": "2022-11-28",
+  };
+  if (token) {
+    headers.Authorization = token.startsWith("Bearer ") || token.startsWith("token ") ? token : `Bearer ${token}`;
+  }
+  const init = { method: (method || "GET").toUpperCase(), headers };
+  if (jsonBody !== undefined && init.method !== "GET" && init.method !== "HEAD") {
+    headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(jsonBody);
+  }
+  const res = await fetch(url, init);
+  const ct = res.headers.get("content-type") || "";
+  if (res.status === 204) {
+    return { ok: true, status: 204, data: { status: "no_content" } };
+  }
+  if (ct.includes("application/json")) {
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(`GitHub API ${res.status}: ${data.message || JSON.stringify(data).slice(0, 300)}`);
+    }
+    return { ok: true, status: res.status, data };
+  }
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`GitHub API ${res.status}: ${text.slice(0, 300)}`);
+  }
+  return { ok: true, status: res.status, text: text.slice(0, 12000) };
+}
+
+async function executeGithubTool(toolName, args, env, userSub) {
+  const token = await resolveGithubToken(args.token, env, userSub);
+  const owner = String(args.owner || "").trim();
+  const repo = String(args.repo || "").trim();
+
+  if (toolName === "github_list_repos") {
+    const perPage = Math.min(Number(args.perPage) || 30, 100);
+    const type = args.type ? `&type=${encodeURIComponent(String(args.type))}` : "";
+    const path = owner
+      ? `/users/${encodeURIComponent(owner)}/repos?per_page=${perPage}&sort=updated${type}`
+      : `/user/repos?per_page=${perPage}&sort=updated${type}`;
+    const r = await callGithubRest(token, "GET", path);
+    return (Array.isArray(r.data) ? r.data : []).map((x) => ({
+      name: x.name,
+      full_name: x.full_name,
+      private: x.private,
+      default_branch: x.default_branch,
+      html_url: x.html_url,
+      description: x.description,
+      updated_at: x.updated_at,
+    }));
+  }
+
+  if (toolName === "github_get_repo") {
+    if (!owner || !repo) throw new Error("owner and repo are required");
+    const [repoRes, branchesRes, workflowsRes] = await Promise.all([
+      callGithubRest(token, "GET", `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`),
+      callGithubRest(token, "GET", `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches?per_page=50`).catch(() => ({ data: [] })),
+      callGithubRest(token, "GET", `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows?per_page=50`).catch(() => ({ data: { workflows: [] } })),
+    ]);
+    return {
+      repo: repoRes.data,
+      branches: (Array.isArray(branchesRes.data) ? branchesRes.data : []).map((b) => b.name),
+      workflows: workflowsRes.data?.workflows || [],
+    };
+  }
+
+  if (toolName === "github_get_file") {
+    if (!owner || !repo || args.path === undefined) throw new Error("owner, repo, and path are required");
+    const cleanPath = String(args.path).replace(/^\/+/, "");
+    const refQuery = args.ref ? `?ref=${encodeURIComponent(String(args.ref))}` : "";
+    const r = await callGithubRest(
+      token,
+      "GET",
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${cleanPath}${refQuery}`
+    );
+    if (r.data && !Array.isArray(r.data) && r.data.encoding === "base64" && r.data.content) {
+      const b64 = String(r.data.content).replace(/\s+/g, "");
+      const decoded = new TextDecoder().decode(b64urlDecodeToBytes(b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")));
+      return {
+        path: r.data.path,
+        sha: r.data.sha,
+        size: r.data.size,
+        content: decoded,
+      };
+    }
+    return r.data;
+  }
+
+  if (toolName === "github_upsert_file") {
+    if (!owner || !repo || !args.path || args.content === undefined || !args.message) {
+      throw new Error("owner, repo, path, content, and message are required");
+    }
+    const cleanPath = String(args.path).replace(/^\/+/, "");
+    let sha = args.sha ? String(args.sha) : undefined;
+    if (!sha) {
+      const refQuery = args.branch ? `?ref=${encodeURIComponent(String(args.branch))}` : "";
+      const existing = await callGithubRest(
+        token,
+        "GET",
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${cleanPath}${refQuery}`
+      ).catch(() => null);
+      if (existing?.data?.sha) sha = existing.data.sha;
+    }
+    const payload = {
+      message: String(args.message),
+      content: args.base64 ? String(args.content) : toBase64Utf8(String(args.content)),
+    };
+    if (args.branch) payload.branch = String(args.branch);
+    if (sha) payload.sha = sha;
+    const r = await callGithubRest(
+      token,
+      "PUT",
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${cleanPath}`,
+      payload
+    );
+    return {
+      path: r.data?.content?.path || cleanPath,
+      sha: r.data?.content?.sha,
+      commit_sha: r.data?.commit?.sha,
+      commit_url: r.data?.commit?.html_url,
+    };
+  }
+
+  if (toolName === "github_list_workflows") {
+    if (!owner || !repo) throw new Error("owner and repo are required");
+    const r = await callGithubRest(
+      token,
+      "GET",
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows?per_page=100`
+    );
+    return r.data;
+  }
+
+  if (toolName === "github_trigger_workflow") {
+    if (!owner || !repo || !args.workflowId || !args.ref) {
+      throw new Error("owner, repo, workflowId, and ref are required");
+    }
+    const wf = encodeURIComponent(String(args.workflowId));
+    const body = { ref: String(args.ref) };
+    if (args.inputs && typeof args.inputs === "object") body.inputs = args.inputs;
+    await callGithubRest(
+      token,
+      "POST",
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${wf}/dispatches`,
+      body
+    );
+    return { triggered: true, owner, repo, workflowId: args.workflowId, ref: args.ref };
+  }
+
+  if (toolName === "github_list_workflow_runs") {
+    if (!owner || !repo) throw new Error("owner and repo are required");
+    const perPage = Math.min(Number(args.perPage) || 20, 100);
+    const qs = new URLSearchParams({ per_page: String(perPage) });
+    if (args.branch) qs.set("branch", String(args.branch));
+    if (args.status) qs.set("status", String(args.status));
+    const basePath = args.workflowId
+      ? `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(String(args.workflowId))}/runs`
+      : `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/runs`;
+    const r = await callGithubRest(token, "GET", `${basePath}?${qs.toString()}`);
+    return {
+      total_count: r.data?.total_count ?? 0,
+      workflow_runs: (r.data?.workflow_runs || []).map((run) => ({
+        id: run.id,
+        name: run.name,
+        display_title: run.display_title,
+        event: run.event,
+        status: run.status,
+        conclusion: run.conclusion,
+        head_branch: run.head_branch,
+        head_sha: run.head_sha?.slice(0, 8),
+        html_url: run.html_url,
+        created_at: run.created_at,
+      })),
+    };
+  }
+
+  if (toolName === "github_get_run_jobs_and_logs") {
+    if (!owner || !repo || !args.runId) throw new Error("owner, repo, and runId are required");
+    const runId = encodeURIComponent(String(args.runId));
+    const [runRes, jobsRes] = await Promise.all([
+      callGithubRest(token, "GET", `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/runs/${runId}`),
+      callGithubRest(token, "GET", `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/runs/${runId}/jobs?per_page=100`),
+    ]);
+    const out = {
+      run: {
+        id: runRes.data?.id,
+        name: runRes.data?.name,
+        status: runRes.data?.status,
+        conclusion: runRes.data?.conclusion,
+        html_url: runRes.data?.html_url,
+      },
+      jobs: (jobsRes.data?.jobs || []).map((j) => ({
+        id: j.id,
+        name: j.name,
+        status: j.status,
+        conclusion: j.conclusion,
+        steps: (j.steps || []).map((st) => ({
+          number: st.number,
+          name: st.name,
+          status: st.status,
+          conclusion: st.conclusion,
+        })),
+      })),
+    };
+    if (args.includeLogs) {
+      const logsRes = await callGithubRest(
+        token,
+        "GET",
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/runs/${runId}/logs`
+      ).catch((e) => ({ error: e.message }));
+      out.logs = logsRes.text || logsRes.data || logsRes;
+    }
+    return out;
+  }
+
+  if (toolName === "github_cancel_or_rerun_workflow") {
+    if (!owner || !repo || !args.runId || !args.action) {
+      throw new Error("owner, repo, runId, and action are required");
+    }
+    const runId = encodeURIComponent(String(args.runId));
+    const act = String(args.action).trim();
+    const suffix =
+      act === "cancel"
+        ? "cancel"
+        : act === "rerun-failed-jobs"
+        ? "rerun-failed-jobs"
+        : "rerun";
+    await callGithubRest(
+      token,
+      "POST",
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/runs/${runId}/${suffix}`
+    );
+    return { ok: true, runId: args.runId, action: suffix };
+  }
+
+  if (toolName === "github_list_prs_and_issues") {
+    if (!owner || !repo) throw new Error("owner and repo are required");
+    const kind = args.kind === "issues" ? "issues" : "pulls";
+    const state = args.state || "open";
+    const perPage = Math.min(Number(args.perPage) || 20, 100);
+    const r = await callGithubRest(
+      token,
+      "GET",
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${kind}?state=${encodeURIComponent(String(state))}&per_page=${perPage}`
+    );
+    return (Array.isArray(r.data) ? r.data : []).map((item) => ({
+      number: item.number,
+      title: item.title,
+      state: item.state,
+      user: item.user?.login,
+      html_url: item.html_url,
+      head: item.head?.ref,
+      base: item.base?.ref,
+      created_at: item.created_at,
+    }));
+  }
+
+  if (toolName === "github_create_issue_or_pr") {
+    if (!owner || !repo || !args.kind || !args.title) {
+      throw new Error("owner, repo, kind, and title are required");
+    }
+    if (args.kind === "pr") {
+      if (!args.head || !args.base) throw new Error("head and base branches are required for PR");
+      const r = await callGithubRest(
+        token,
+        "POST",
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls`,
+        {
+          title: String(args.title),
+          body: args.body ? String(args.body) : "",
+          head: String(args.head),
+          base: String(args.base),
+        }
+      );
+      return { number: r.data?.number, html_url: r.data?.html_url, state: r.data?.state };
+    }
+    const payload = { title: String(args.title) };
+    if (args.body) payload.body = String(args.body);
+    if (Array.isArray(args.labels)) payload.labels = args.labels;
+    const r = await callGithubRest(
+      token,
+      "POST",
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues`,
+      payload
+    );
+    return { number: r.data?.number, html_url: r.data?.html_url, state: r.data?.state };
+  }
+
+  if (toolName === "github_api_request") {
+    if (!args.path) throw new Error("path is required");
+    const r = await callGithubRest(token, args.method || "GET", String(args.path), args.body);
+    return r.data ?? r.text;
+  }
+
+  throw new Error(`Unknown GitHub tool: ${toolName}`);
+}
+
 
 function jsonResponse(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
@@ -773,6 +1305,13 @@ async function handleMcpServer(request, env) {
         );
         return jsonRpcSuccess(id, {
           content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
+        });
+      }
+
+      if (toolName.startsWith("github_")) {
+        const ghResult = await executeGithubTool(toolName, args, env, authCtx.userSub);
+        return jsonRpcSuccess(id, {
+          content: [{ type: "text", text: JSON.stringify(ghResult, null, 2) }],
         });
       }
 
