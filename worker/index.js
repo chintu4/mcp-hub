@@ -267,6 +267,17 @@ const GITHUB_TOOLS = [
       },
     },
   },
+  {
+    name: "github_connect_link",
+    description: "Check GitHub connection status and return the authorization/portal link to connect GitHub if not already connected.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        token: { type: "string", description: "Optional GitHub token to check" },
+        returnTo: { type: "string", description: "Optional /yantra return path after OAuth (default /yantra)" },
+      },
+    },
+  },
 ];
 
 const HUB_TOOLS = [
@@ -386,8 +397,14 @@ async function executeGithubTool(toolName, args, env, userSub) {
   if (toolName === "github_list_repos") {
     const filterType = String(args.type || "").trim().toLowerCase();
     if (!token && filterType === "private") {
+      const origin = (env?.YANTRA_BASE_ORIGIN || "https://vidhak.com/yantra").replace(/\/+$/, "");
+      const ghOauthConfigured = Boolean(
+        (env?.GITHUB_OAUTH_CLIENT_ID || env?.GITHUB_CLIENT_ID || "").trim() &&
+        (env?.GITHUB_OAUTH_CLIENT_SECRET || env?.GITHUB_CLIENT_SECRET || "").trim()
+      );
+      const link = ghOauthConfigured ? `${origin}/api/oauth/github/login?return_to=%2Fyantra` : origin;
       throw new Error(
-        "github_list_repos with type=private needs a GitHub token: connect GitHub from the Yantra hub, pass `token`, or set GITHUB_TOKEN on vidhak-yantra-proxy."
+        `github_list_repos with type=private needs a GitHub token: connect GitHub at ${link}, pass \`token\`, or set GITHUB_TOKEN on vidhak-yantra-proxy.`
       );
     }
     const perPage = Math.min(Number(args.perPage) || 30, 100);
@@ -653,6 +670,31 @@ async function executeGithubTool(toolName, args, env, userSub) {
     if (!args.path) throw new Error("path is required");
     const r = await callGithubRest(token, args.method || "GET", String(args.path), args.body);
     return r.data ?? r.text;
+  }
+
+  if (toolName === "github_connect_link") {
+    const connected = Boolean(token);
+    const origin = (env?.YANTRA_BASE_ORIGIN || "https://vidhak.com/yantra").replace(/\/+$/, "");
+    const rawReturn = String(args.returnTo || "/yantra").trim();
+    const safeReturn = rawReturn.startsWith("/yantra") ? rawReturn : "/yantra";
+    const ghOauthConfigured = Boolean(
+      (env?.GITHUB_OAUTH_CLIENT_ID || env?.GITHUB_CLIENT_ID || "").trim() &&
+      (env?.GITHUB_OAUTH_CLIENT_SECRET || env?.GITHUB_CLIENT_SECRET || "").trim()
+    );
+    const connectUrl = ghOauthConfigured
+      ? `${origin}/api/oauth/github/login?return_to=${encodeURIComponent(safeReturn)}`
+      : `${origin}`;
+    return {
+      connected,
+      oauthConfigured: ghOauthConfigured,
+      connectUrl,
+      portalUrl: `${origin}`,
+      message: connected
+        ? "GitHub is already connected for this request/account."
+        : ghOauthConfigured
+          ? `GitHub is not connected yet. Open this link to connect GitHub: ${connectUrl}`
+          : `GitHub OAuth is not configured on the Worker. Open the Yantra portal (${origin}) to save a GitHub token, pass \`token\`, or set \`GITHUB_TOKEN\` on vidhak-yantra-proxy.`,
+    };
   }
 
   throw new Error(`Unknown GitHub tool: ${toolName}`);
