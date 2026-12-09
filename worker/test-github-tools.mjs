@@ -212,6 +212,61 @@ async function runTests() {
     assert.equal(connected.connected, true);
   }
 
+  // 8. github_upsert_file when disconnected or 403 suggests calling github_connect_link
+  {
+    const { workerExport: noTokenWorker } = loadWorkerHarness({
+      fetchImpl: async () => { throw new Error("no fetch without token"); },
+    });
+    const unauthUpsertRes = await noTokenWorker.fetch(
+      new Request("https://example.invalid/yantra/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: "upsert-no-token",
+          method: "tools/call",
+          params: {
+            name: "github_upsert_file",
+            arguments: { owner: "chintu4", repo: "mcp-hub", path: "README.md", content: "hi", message: "test" },
+          },
+        }),
+      }),
+      { GITHUB_OAUTH_CLIENT_ID: "cid", GITHUB_OAUTH_CLIENT_SECRET: "csec" }
+    );
+    assert.equal(unauthUpsertRes.status, 200);
+    const unauthUpsertBody = await unauthUpsertRes.json();
+    assert.equal(unauthUpsertBody.result?.isError, true);
+    assert.match(unauthUpsertBody.result?.content?.[0]?.text || "", /github_connect_link/);
+
+    const { workerExport: forbiddenWorker } = loadWorkerHarness({
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ message: "Resource not accessible by personal access token" }), {
+          status: 403,
+          headers: { "Content-Type": "application/json" },
+        }),
+    });
+    const forbiddenUpsertRes = await forbiddenWorker.fetch(
+      new Request("https://example.invalid/yantra/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: "upsert-403",
+          method: "tools/call",
+          params: {
+            name: "github_upsert_file",
+            arguments: { token: "ghp_limited", owner: "chintu4", repo: "mcp-hub", path: "README.md", content: "hi", message: "test" },
+          },
+        }),
+      }),
+      { GITHUB_OAUTH_CLIENT_ID: "cid", GITHUB_OAUTH_CLIENT_SECRET: "csec" }
+    );
+    assert.equal(forbiddenUpsertRes.status, 200);
+    const forbiddenUpsertBody = await forbiddenUpsertRes.json();
+    assert.equal(forbiddenUpsertBody.result?.isError, true);
+    assert.match(forbiddenUpsertBody.result?.content?.[0]?.text || "", /github_connect_link/);
+  }
+
   console.log("All worker/test-github-tools.mjs tests passed.");
 }
 
