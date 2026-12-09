@@ -124,6 +124,39 @@ async function runTests() {
     );
   }
 
+  // 4. Failing GitHub tool call returns HTTP 200 with result.isError === true and preserves id
+  {
+    const { workerExport } = loadWorkerHarness({
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ message: "Not Found" }), {
+          status: 404,
+          headers: { "Content-Type": "application/json" },
+        }),
+    });
+
+    const reqId = "req-404-iserror-200";
+    const rpcReq = new Request("https://example.invalid/yantra/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: reqId,
+        method: "tools/call",
+        params: {
+          name: "github_get_repo",
+          arguments: { token: "ghp_test", owner: "chintu4", repo: "nonexistent-repo" },
+        },
+      }),
+    });
+
+    const res = await workerExport.fetch(rpcReq, {});
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.id, reqId);
+    assert.equal(body.result?.isError, true);
+    assert.match(body.result?.content?.[0]?.text || "", /GitHub API 404/);
+  }
+
   console.log("All worker/test-github-tools.mjs tests passed.");
 }
 

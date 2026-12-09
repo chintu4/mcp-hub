@@ -1327,10 +1327,18 @@ async function handleMcpServer(request, env) {
       }
 
       if (toolName.startsWith("github_")) {
-        const ghResult = await executeGithubTool(toolName, args, env, authCtx.userSub);
-        return jsonRpcSuccess(id, {
-          content: [{ type: "text", text: JSON.stringify(ghResult, null, 2) }],
-        });
+        try {
+          const ghResult = await executeGithubTool(toolName, args, env, authCtx.userSub);
+          return jsonRpcSuccess(id, {
+            content: [{ type: "text", text: JSON.stringify(ghResult, null, 2) }],
+          });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "GitHub tool failed";
+          return jsonRpcSuccess(id, {
+            content: [{ type: "text", text: msg }],
+            isError: true,
+          });
+        }
       }
 
       return jsonRpcError(id, -32601, `Unknown tool: ${toolName}`, 404);
@@ -1338,7 +1346,8 @@ async function handleMcpServer(request, env) {
 
     return jsonRpcError(id, -32601, `Method not found: ${method}`, 404);
   } catch (err) {
-    return jsonRpcError(lastId, -32603, err instanceof Error ? err.message : "Internal MCP error", 500);
+    const status = lastId !== null && lastId !== undefined ? 200 : 500;
+    return jsonRpcError(lastId, -32603, err instanceof Error ? err.message : "Internal MCP error", status);
   }
 }
 
