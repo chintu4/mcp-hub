@@ -334,6 +334,45 @@ function toBase64Utf8(str) {
   return btoa(bin);
 }
 
+function getGithubConnectInfo(env, returnTo = "/yantra") {
+  const origin = (env?.YANTRA_BASE_ORIGIN || "https://vidhak.com/yantra").replace(/\/+$/, "");
+  const rawReturn = String(returnTo || "/yantra").trim();
+  const safeReturn = rawReturn.startsWith("/yantra") ? rawReturn : "/yantra";
+  const oauthConfigured = Boolean(
+    (env?.GITHUB_OAUTH_CLIENT_ID || env?.GITHUB_CLIENT_ID || "").trim() &&
+    (env?.GITHUB_OAUTH_CLIENT_SECRET || env?.GITHUB_CLIENT_SECRET || "").trim()
+  );
+  const connectUrl = oauthConfigured
+    ? `${origin}/api/oauth/github/login?return_to=${encodeURIComponent(safeReturn)}`
+    : origin;
+  return { oauthConfigured, connectUrl, portalUrl: origin };
+}
+
+function formatGithubToolError(err, hasToken, env, toolName = "") {
+  const rawMsg = err instanceof Error ? err.message : String(err || "GitHub tool failed");
+  const { connectUrl } = getGithubConnectInfo(env, "/yantra");
+
+  if (!hasToken) {
+    if (rawMsg.includes("github_connect_link")) return rawMsg;
+    return (
+      `${rawMsg}\n` +
+      `Next step: Call tool \`github_connect_link\` (with \`returnTo: "/yantra"\`) or open ${connectUrl} to connect GitHub first, then retry after the user completes authorization.`
+    );
+  }
+
+  if (/GitHub API (401|403)/.test(rawMsg)) {
+    const actionHint = toolName === "github_upsert_file" || toolName === "github_trigger_workflow"
+      ? "reauthorize and grant repository write/workflow permissions"
+      : "reauthorize or verify token access";
+    return (
+      `${rawMsg}\n` +
+      `Next step: Call tool \`github_connect_link\` (with \`returnTo: "/yantra"\`) or open ${connectUrl} to ${actionHint} before retrying.`
+    );
+  }
+
+  return rawMsg;
+}
+
 async function resolveGithubToken(explicitToken, env, userSub) {
   const direct = String(explicitToken || "").trim();
   if (direct) return direct;
@@ -1399,13 +1438,14 @@ async function handleMcpServer(request, env) {
       }
 
       if (toolName.startsWith("github_")) {
+        const resolvedToken = await resolveGithubToken(args.token, env, authCtx.userSub);
         try {
           const ghResult = await executeGithubTool(toolName, args, env, authCtx.userSub);
           return jsonRpcSuccess(id, {
             content: [{ type: "text", text: JSON.stringify(ghResult, null, 2) }],
           });
         } catch (err) {
-          const msg = err instanceof Error ? err.message : "GitHub tool failed";
+          const msg = formatGithubToolError(err, Boolean(resolvedToken), env, toolName);
           return jsonRpcSuccess(id, {
             content: [{ type: "text", text: msg }],
             isError: true,
