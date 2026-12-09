@@ -373,6 +373,38 @@ function formatGithubToolError(err, hasToken, env, toolName = "") {
   return rawMsg;
 }
 
+function formatHubToolError(err, toolName, args, env, authCtx) {
+  const rawMsg = err instanceof Error ? err.message : String(err || "Tool execution failed");
+  const { connectUrl, portalUrl } = getGithubConnectInfo(env, "/yantra");
+  const targetUrl = String(args?.url || "").toLowerCase();
+  const isGithubContext = toolName.startsWith("github_") || targetUrl.includes("github");
+
+  if (/OAuth user session required/i.test(rawMsg) || (!authCtx?.userSub && (toolName === "hub_list_saved_servers" || toolName === "hub_call_saved_tool"))) {
+    return (
+      `${rawMsg}\n` +
+      `Next step: Sign in at ${portalUrl} (or open ${connectUrl} to connect your account) before calling ${toolName}.`
+    );
+  }
+
+  if (isGithubContext && (/401|403|unauthorized|forbidden|token/i.test(rawMsg))) {
+    if (!rawMsg.includes("github_connect_link")) {
+      return (
+        `${rawMsg}\n` +
+        `Next step: Call tool \`github_connect_link\` (with \`returnTo: "/yantra"\`) or open ${connectUrl} to connect or reauthorize GitHub before retrying.`
+      );
+    }
+  }
+
+  if (/HTTP (401|403)|unauthorized|forbidden|bearer/i.test(rawMsg)) {
+    return (
+      `${rawMsg}\n` +
+      `Next step: Check credentials or connection settings in the Yantra portal (${portalUrl}) or pass a valid token/header before retrying ${toolName}.`
+    );
+  }
+
+  return rawMsg;
+}
+
 async function resolveGithubToken(explicitToken, env, userSub) {
   const direct = String(explicitToken || "").trim();
   if (direct) return direct;
@@ -1350,91 +1382,107 @@ async function handleMcpServer(request, env) {
       const toolName = String(params?.name ?? "");
       const args = params?.arguments ?? {};
 
-      if (toolName === "hub_list_catalog") {
-        return jsonRpcSuccess(id, {
-          content: [{ type: "text", text: JSON.stringify(MCP_CATALOG, null, 2) }],
-        });
-      }
+      if (
+        toolName === "hub_list_catalog" ||
+        toolName === "hub_connect_and_list_tools" ||
+        toolName === "hub_call_remote_tool" ||
+        toolName === "hub_list_saved_servers" ||
+        toolName === "hub_call_saved_tool"
+      ) {
+        try {
+          if (toolName === "hub_list_catalog") {
+            return jsonRpcSuccess(id, {
+              content: [{ type: "text", text: JSON.stringify(MCP_CATALOG, null, 2) }],
+            });
+          }
 
-      if (toolName === "hub_connect_and_list_tools") {
-        const url = String(args.url ?? "").trim();
-        if (!url) return jsonRpcError(id, -32602, "url is required", 400);
-        const bearerToken = args.bearerToken ? String(args.bearerToken) : undefined;
-        const info = await connectRemoteMcp({
-          url,
-          transport: "streamable-http",
-          authType: bearerToken ? "bearer" : "none",
-          bearerToken,
-        });
-        return jsonRpcSuccess(id, {
-          content: [{ type: "text", text: JSON.stringify(info, null, 2) }],
-        });
-      }
+          if (toolName === "hub_connect_and_list_tools") {
+            const url = String(args.url ?? "").trim();
+            if (!url) throw new Error("url is required");
+            const bearerToken = args.bearerToken ? String(args.bearerToken) : undefined;
+            const info = await connectRemoteMcp({
+              url,
+              transport: "streamable-http",
+              authType: bearerToken ? "bearer" : "none",
+              bearerToken,
+            });
+            return jsonRpcSuccess(id, {
+              content: [{ type: "text", text: JSON.stringify(info, null, 2) }],
+            });
+          }
 
-      if (toolName === "hub_call_remote_tool") {
-        const url = String(args.url ?? "").trim();
-        const remoteTool = String(args.toolName ?? "").trim();
-        if (!url || !remoteTool) return jsonRpcError(id, -32602, "url and toolName are required", 400);
-        const remoteArgs = args.arguments ?? {};
-        const bearerToken = args.bearerToken ? String(args.bearerToken) : undefined;
-        const res = await callRemoteMcpTool(
-          {
-            url,
-            transport: "streamable-http",
-            authType: bearerToken ? "bearer" : "none",
-            bearerToken,
-          },
-          remoteTool,
-          remoteArgs
-        );
-        return jsonRpcSuccess(id, {
-          content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
-        });
-      }
+          if (toolName === "hub_call_remote_tool") {
+            const url = String(args.url ?? "").trim();
+            const remoteTool = String(args.toolName ?? "").trim();
+            if (!url || !remoteTool) throw new Error("url and toolName are required");
+            const remoteArgs = args.arguments ?? {};
+            const bearerToken = args.bearerToken ? String(args.bearerToken) : undefined;
+            const res = await callRemoteMcpTool(
+              {
+                url,
+                transport: "streamable-http",
+                authType: bearerToken ? "bearer" : "none",
+                bearerToken,
+              },
+              remoteTool,
+              remoteArgs
+            );
+            return jsonRpcSuccess(id, {
+              content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
+            });
+          }
 
-      if (toolName === "hub_list_saved_servers") {
-        if (!authCtx.userSub) return jsonRpcError(id, -32001, "OAuth user session required", 401);
-        const saved = await listUserSavedMcps(env, authCtx.userSub);
-        const summary = saved.map(({ id: sid, slug, name, url, transport, authType }) => ({
-          id: sid,
-          slug,
-          name,
-          url,
-          transport,
-          authType,
-        }));
-        return jsonRpcSuccess(id, {
-          content: [{ type: "text", text: JSON.stringify(summary, null, 2) }],
-        });
-      }
+          if (toolName === "hub_list_saved_servers") {
+            if (!authCtx.userSub) throw new Error("OAuth user session required");
+            const saved = await listUserSavedMcps(env, authCtx.userSub);
+            const summary = saved.map(({ id: sid, slug, name, url, transport, authType }) => ({
+              id: sid,
+              slug,
+              name,
+              url,
+              transport,
+              authType,
+            }));
+            return jsonRpcSuccess(id, {
+              content: [{ type: "text", text: JSON.stringify(summary, null, 2) }],
+            });
+          }
 
-      if (toolName === "hub_call_saved_tool") {
-        if (!authCtx.userSub) return jsonRpcError(id, -32001, "OAuth user session required", 401);
-        const targetKey = String(args.serverId ?? "").trim();
-        const remoteTool = String(args.toolName ?? "").trim();
-        if (!targetKey || !remoteTool) {
-          return jsonRpcError(id, -32602, "serverId and toolName are required", 400);
+          if (toolName === "hub_call_saved_tool") {
+            if (!authCtx.userSub) throw new Error("OAuth user session required");
+            const targetKey = String(args.serverId ?? "").trim();
+            const remoteTool = String(args.toolName ?? "").trim();
+            if (!targetKey || !remoteTool) {
+              throw new Error("serverId and toolName are required");
+            }
+            const saved = await listUserSavedMcps(env, authCtx.userSub);
+            const match = saved.find((s) => s.id === targetKey || s.slug === targetKey);
+            if (!match) {
+              throw new Error(`Saved server not found: ${targetKey}`);
+            }
+            const remoteArgs = args.arguments ?? {};
+            const res = await callRemoteMcpTool(
+              {
+                url: match.url,
+                transport: match.transport,
+                authType: match.authType,
+                bearerToken: match.bearerToken,
+                customHeaders: match.customHeaders,
+              },
+              remoteTool,
+              remoteArgs
+            );
+            return jsonRpcSuccess(id, {
+              content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
+            });
+          }
+        } catch (err) {
+          const msg = formatHubToolError(err, toolName, args, env, authCtx);
+          return jsonRpcSuccess(id, {
+            content: [{ type: "text", text: msg }],
+            isError: true,
+          });
         }
-        const saved = await listUserSavedMcps(env, authCtx.userSub);
-        const match = saved.find((s) => s.id === targetKey || s.slug === targetKey);
-        if (!match) {
-          return jsonRpcError(id, -32602, `Saved server not found: ${targetKey}`, 404);
-        }
-        const remoteArgs = args.arguments ?? {};
-        const res = await callRemoteMcpTool(
-          {
-            url: match.url,
-            transport: match.transport,
-            authType: match.authType,
-            bearerToken: match.bearerToken,
-            customHeaders: match.customHeaders,
-          },
-          remoteTool,
-          remoteArgs
-        );
-        return jsonRpcSuccess(id, {
-          content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
-        });
       }
 
       if (toolName.startsWith("github_")) {
