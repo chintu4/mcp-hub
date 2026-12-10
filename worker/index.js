@@ -3668,6 +3668,11 @@ async function handleApiServers(request, env) {
   <title>Pricing · Vidhak Yantra MCP Hub</title>
   <style>
     * { box-sizing: border-box; }
+    :root { color-scheme: light; accent-color: #4f46e5; }
+    :where(a, button):focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+    .skip-link { position: absolute; left: -9999px; top: 8px; background: #4f46e5; color: #fff; padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; text-decoration: none; z-index: 50; }
+    .skip-link:focus { left: 16px; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
     body { font-family: system-ui, -apple-system, sans-serif; background: #fff; color: #18181b; margin: 0; }
     header { border-bottom: 1px solid #e4e4e7; background: rgba(255,255,255,0.95); }
     .nav { max-width: 1040px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; }
@@ -3700,6 +3705,7 @@ async function handleApiServers(request, env) {
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <header>
     <div class="nav">
       <a class="brand" href="${baseOrigin}">
@@ -3711,7 +3717,7 @@ async function handleApiServers(request, env) {
       </div>
     </div>
   </header>
-  <main>
+  <main id="main-content">
     <div class="hero">
       <span class="badge">Simple, Transparent Pricing</span>
       <h1>One gateway for all your MCPs &amp; aggregators</h1>
