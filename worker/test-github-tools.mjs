@@ -998,6 +998,7 @@ async function runTests() {
     assert.ok(html.includes("Spend to grow, not just to own."));
     assert.ok(html.includes("Free"));
     assert.ok(html.includes("certain usage limits only"));
+    assert.ok(html.includes("requests accepted immediately"));
   }
 
   console.log("All worker/test-github-tools.mjs tests passed.");
