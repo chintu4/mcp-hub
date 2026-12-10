@@ -15,11 +15,17 @@ import { cn } from "@/lib/utils";
 export default function PricingPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-primary-foreground focus:shadow-md"
+      >
+        Skip to main content
+      </a>
       <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
           <Link href="/" className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-primary ring-1 ring-indigo-200">
-              <Layers className="h-5 w-5" />
+              <Layers className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -45,7 +51,7 @@ export default function PricingPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-14 sm:px-6">
+      <main id="main-content" className="mx-auto max-w-5xl px-4 py-14 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
           <Badge variant="secondary" className="border-indigo-200 bg-indigo-50 text-indigo-700">
             Simple, Transparent Pricing
@@ -76,19 +82,19 @@ export default function PricingPage() {
               <CardContent>
                 <ul className="space-y-3 text-sm text-zinc-700">
                   <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 shrink-0 text-primary" />
+                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                     Unlimited MCP &amp; aggregator connections
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 shrink-0 text-primary" />
+                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                     One-click OAuth &amp; reauthorization flows
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 shrink-0 text-primary" />
+                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                     AES-GCM encrypted credential vault
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 shrink-0 text-primary" />
+                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                     Fast TiDB tool indexing &amp; search
                   </li>
                 </ul>
@@ -120,19 +126,19 @@ export default function PricingPage() {
               <CardContent>
                 <ul className="space-y-3 text-sm text-zinc-700">
                   <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 shrink-0 text-primary" />
+                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                     Shared organization workspaces &amp; RBAC
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 shrink-0 text-primary" />
+                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                     Custom MCP connectors &amp; aggregator bridges
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 shrink-0 text-primary" />
+                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                     Dedicated Cloudflare &amp; TiDB deployment
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 shrink-0 text-primary" />
+                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                     Priority onboarding &amp; SLA support
                   </li>
                 </ul>
@@ -143,7 +149,7 @@ export default function PricingPage() {
                 href="mailto:connect@vidhak.com?subject=Vidhak%20Yantra%20Business%20Plan"
                 className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-full")}
               >
-                <Mail className="h-4 w-4" />
+                <Mail className="h-4 w-4" aria-hidden="true" />
                 Contact connect@vidhak.com
               </a>
             </CardFooter>
