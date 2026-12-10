@@ -375,6 +375,17 @@ const MCP_CATALOG = [
     authHint: "Protect tunnel with Bearer token or custom header",
   },
   {
+    slug: "razorpay-mcp",
+    name: "Razorpay MCP",
+    category: "Payments",
+    publisherType: "official",
+    description: "[Official] Create and track Razorpay payments, Payment Links, orders, refunds, settlements, payouts, and QR codes.",
+    defaultUrl: "https://mcp.razorpay.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Razorpay Basic <Base64(key:secret)> merchant token or OAuth",
+  },
+  {
     slug: "huggingface-mcp",
     name: "Hugging Face MCP",
     category: "AI",
