@@ -747,6 +747,12 @@ export default function McpHubPage() {
 
   return (
     <div className="min-h-screen bg-white text-zinc-900">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-primary-foreground focus:shadow-md"
+      >
+        Skip to main content
+      </a>
       <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
@@ -823,7 +829,7 @@ export default function McpHubPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-8 bg-white px-4 py-6 sm:px-6">
+      <main id="main-content" className="mx-auto max-w-7xl space-y-8 bg-white px-4 py-6 sm:px-6">
         {connectedBanner && (
           <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
             <div className="flex items-center gap-2">
