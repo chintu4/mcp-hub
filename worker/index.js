@@ -144,25 +144,28 @@ const GITHUB_TOOLS = [
   },
   {
     name: "github_patch_file",
-    description: "Patch an existing file in a GitHub repository using search-and-replace edits (ideal for large files without re-sending the entire content).",
+    description: "Patch an existing file in a GitHub repository using line-anchored search-and-replace edits guarded by expectedSha (ideal for large files without re-sending the entire content).",
     inputSchema: {
       type: "object",
-      required: ["owner", "repo", "path", "edits", "message"],
+      required: ["owner", "repo", "path", "expectedSha", "edits", "message"],
       properties: {
         token: { type: "string", description: "GitHub token (optional)" },
         owner: { type: "string", description: "Repository owner" },
         repo: { type: "string", description: "Repository name" },
         path: { type: "string", description: "File path in repo" },
+        expectedSha: { type: "string", description: "Required blob SHA of the file as last read; aborts if the remote file changed" },
         edits: {
           type: "array",
-          description: "Ordered list of { search, replace, replaceAll? } edits to apply",
+          description: "Ordered list of { search, replace, startLine, endLine, replaceAll? } edits anchored to 1-based inclusive line windows",
           items: {
             type: "object",
-            required: ["search", "replace"],
+            required: ["search", "replace", "startLine", "endLine"],
             properties: {
-              search: { type: "string", description: "Exact substring to find" },
+              search: { type: "string", description: "Exact substring to find within [startLine, endLine]" },
               replace: { type: "string", description: "Replacement string" },
-              replaceAll: { type: "boolean", description: "Replace all occurrences instead of requiring a unique match (default false)" },
+              startLine: { type: "integer", description: "1-based inclusive start line of the allowed search window" },
+              endLine: { type: "integer", description: "1-based inclusive end line of the allowed search window" },
+              replaceAll: { type: "boolean", description: "Replace all occurrences within [startLine, endLine] instead of requiring a unique match (default false)" },
             },
           },
         },
@@ -602,8 +605,9 @@ async function executeGithubTool(toolName, args, env, userSub) {
   }
 
   if (toolName === "github_patch_file") {
-    if (!owner || !repo || !args.path || !args.message || !Array.isArray(args.edits) || args.edits.length === 0) {
-      throw new Error("owner, repo, path, edits (non-empty array), and message are required");
+    const expectedSha = typeof args.expectedSha === "string" ? args.expectedSha.trim() : "";
+    if (!owner || !repo || !args.path || !expectedSha || !args.message || !Array.isArray(args.edits) || args.edits.length === 0) {
+      throw new Error("owner, repo, path, expectedSha, edits (non-empty array), and message are required");
     }
     const cleanPath = String(args.path).replace(/^\/+/, "");
     const refQuery = args.branch ? `?ref=${encodeURIComponent(String(args.branch))}` : "";
@@ -614,6 +618,9 @@ async function executeGithubTool(toolName, args, env, userSub) {
     );
     if (!existing?.data || Array.isArray(existing.data) || !existing.data.sha) {
       throw new Error(`Target path is not a file: ${cleanPath}`);
+    }
+    if (existing.data.sha !== expectedSha) {
+      throw new Error(`SHA mismatch for ${cleanPath}: expected ${expectedSha}, got ${existing.data.sha}; re-read the file before patching`);
     }
     let b64Raw = existing.data.encoding === "base64" && existing.data.content ? String(existing.data.content) : "";
     if (!b64Raw) {
@@ -636,19 +643,33 @@ async function executeGithubTool(toolName, args, env, userSub) {
       const edit = args.edits[i] || {};
       const search = edit.search;
       const replace = edit.replace;
+      const startLine = edit.startLine;
+      const endLine = edit.endLine;
       const replaceAll = Boolean(edit.replaceAll);
       if (typeof search !== "string" || search.length === 0 || typeof replace !== "string") {
         throw new Error(`Edit #${i + 1}: search (non-empty string) and replace (string) are required`);
       }
-      const parts = updatedText.split(search);
+      if (!Number.isInteger(startLine) || !Number.isInteger(endLine) || startLine < 1 || endLine < startLine) {
+        throw new Error(`Edit #${i + 1}: startLine and endLine must be 1-based integers with endLine >= startLine`);
+      }
+      const lines = updatedText.match(/[^\n]*\n|[^\n]+/g) || [];
+      if (startLine > lines.length) {
+        throw new Error(`Edit #${i + 1}: startLine ${startLine} exceeds file length (${lines.length} lines) in ${cleanPath}`);
+      }
+      const clampedEnd = Math.min(endLine, lines.length);
+      const before = lines.slice(0, startLine - 1).join("");
+      const windowText = lines.slice(startLine - 1, clampedEnd).join("");
+      const after = lines.slice(clampedEnd).join("");
+      const parts = windowText.split(search);
       const count = parts.length - 1;
       if (count === 0) {
-        throw new Error(`Edit #${i + 1}: search string not found in ${cleanPath}`);
+        throw new Error(`Edit #${i + 1}: search string not found in ${cleanPath} within lines ${startLine}-${endLine}`);
       }
       if (!replaceAll && count > 1) {
-        throw new Error(`Edit #${i + 1}: search string matched ${count} times in ${cleanPath}; provide more context or set replaceAll: true`);
+        throw new Error(`Edit #${i + 1}: search string matched ${count} times in ${cleanPath} within lines ${startLine}-${endLine}; narrow the line range, provide more context, or set replaceAll: true`);
       }
-      updatedText = replaceAll ? parts.join(replace) : updatedText.replace(search, () => replace);
+      const nextWindow = replaceAll ? parts.join(replace) : windowText.replace(search, () => replace);
+      updatedText = before + nextWindow + after;
     }
     if (updatedText === originalText) {
       return {
