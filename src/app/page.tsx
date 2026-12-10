@@ -25,6 +25,9 @@ import {
   X,
 } from "lucide-react";
 import { MCP_CATALOG } from "@/lib/catalog";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   McpAuthType,
   McpCatalogTemplate,
@@ -755,9 +758,9 @@ export default function McpHubPage() {
                 <h1 className="text-base font-semibold tracking-tight text-zinc-900">
                   Yantra MCP Hub
                 </h1>
-                <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
+                <Badge variant="secondary" className="border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] uppercase tracking-wide text-indigo-700">
                   Vidhak
-                </span>
+                </Badge>
               </div>
               <p className="text-xs text-zinc-500">
                 Powered by Vidhak &middot; B2C &amp; B2B MCP Gateway
@@ -785,7 +788,7 @@ export default function McpHubPage() {
 
             <a
               href="/pricing"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "text-xs")}
             >
               Pricing
             </a>
