@@ -1858,6 +1858,7 @@ async function listUserSavedMcps(env, userSub) {
       clientId: creds.clientId || "",
       clientSecret: creds.clientSecret || "",
       customHeaders: creds.customHeaders || undefined,
+      sessionId: creds.sessionId || "",
       status: "disconnected",
       tools: [],
       resources: [],
@@ -1890,6 +1891,7 @@ async function upsertUserSavedMcp(env, user, srv) {
       clientId: srv.clientId || "",
       clientSecret: srv.clientSecret || "",
       customHeaders: srv.customHeaders || null,
+      sessionId: srv.sessionId || "",
     },
     env
   );
@@ -2058,6 +2060,33 @@ function parseSsePayloads(rawText) {
   return lastParsed;
 }
 
+function assertSafeRemoteUrl(rawUrl) {
+  const parsed = new URL(String(rawUrl || "").trim());
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("Only http:// and https:// MCP endpoints are supported.");
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "0.0.0.0" ||
+    host === "::1" ||
+    host === "[::1]" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
+  ) {
+    throw new Error("Target host is not permitted");
+  }
+  return parsed.toString();
+}
+
+function isSessionExpiredError(err) {
+  return /HTTP (400|404|410)\b|session.{0,24}(expired|invalid|not found|unknown|missing|required)|invalid.{0,20}session|mcp-session-id/i.test(
+    String(err instanceof Error ? err.message : err || "")
+  );
+}
+
 async function sendRemoteJsonRpc(opts, method, params, isNotification = false) {
   const body = { jsonrpc: "2.0", method };
   if (!isNotification) {
@@ -2068,9 +2097,11 @@ async function sendRemoteJsonRpc(opts, method, params, isNotification = false) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 25000);
   try {
-    const targetUrl = /^https:\/\/api\.github\.com\/?$/i.test(String(opts.url || "").trim())
-      ? "https://api.githubcopilot.com/mcp/"
-      : opts.url;
+    const targetUrl = assertSafeRemoteUrl(
+      /^https:\/\/api\.github\.com\/?$/i.test(String(opts.url || "").trim())
+        ? "https://api.githubcopilot.com/mcp/"
+        : opts.url
+    );
     const res = await fetch(targetUrl, {
       method: "POST",
       headers: buildRemoteHeaders(opts),
@@ -2134,12 +2165,109 @@ async function connectRemoteMcp(opts) {
   };
 }
 
+async function initRemoteMcpSession(opts) {
+  const cleanOpts = { ...opts, sessionId: undefined };
+  const initRes = await sendRemoteJsonRpc(cleanOpts, "initialize", {
+    protocolVersion: PROTOCOL_VERSION,
+    capabilities: { roots: { listChanged: false }, sampling: {} },
+    clientInfo: { name: "vidhak-yantra-mcp-hub", version: "0.1.0" },
+  });
+  const sessionId = initRes.sessionId || "";
+  if (sessionId) {
+    await sendRemoteJsonRpc({ ...cleanOpts, sessionId }, "notifications/initialized", {}, true).catch(() => null);
+  }
+  return sessionId;
+}
+
 async function callRemoteMcpTool(opts, toolName, args) {
   const res = await sendRemoteJsonRpc(opts, "tools/call", {
     name: toolName,
     arguments: args,
   });
   return res.data;
+}
+
+async function callRemoteMcpToolWithSession(opts, toolName, args, onSessionUpdate) {
+  let activeSessionId = String(opts.sessionId || "").trim();
+  if (!activeSessionId) {
+    activeSessionId = await initRemoteMcpSession(opts);
+    if (activeSessionId && onSessionUpdate) await onSessionUpdate(activeSessionId);
+  }
+  try {
+    const res = await sendRemoteJsonRpc({ ...opts, sessionId: activeSessionId || undefined }, "tools/call", {
+      name: toolName,
+      arguments: args,
+    });
+    if (res.sessionId && res.sessionId !== activeSessionId && onSessionUpdate) {
+      await onSessionUpdate(res.sessionId);
+    }
+    return res.data;
+  } catch (err) {
+    if (!isSessionExpiredError(err)) throw err;
+    const freshSessionId = await initRemoteMcpSession(opts);
+    if (onSessionUpdate && freshSessionId !== activeSessionId) {
+      await onSessionUpdate(freshSessionId);
+    }
+    const retryRes = await sendRemoteJsonRpc({ ...opts, sessionId: freshSessionId || undefined }, "tools/call", {
+      name: toolName,
+      arguments: args,
+    });
+    if (retryRes.sessionId && retryRes.sessionId !== freshSessionId && onSessionUpdate) {
+      await onSessionUpdate(retryRes.sessionId);
+    }
+    return retryRes.data;
+  }
+}
+
+async function probeRemoteMcp(url, opts) {
+  const safeUrl = assertSafeRemoteUrl(url);
+  try {
+    const info = await connectRemoteMcp({ ...opts, url: safeUrl });
+    return { url: safeUrl, info };
+  } catch (firstErr) {
+    const msg = firstErr instanceof Error ? firstErr.message : String(firstErr);
+    const parsed = new URL(safeUrl);
+    if (/HTTP (404|405)\b/.test(msg) && (parsed.pathname === "/" || parsed.pathname === "")) {
+      const fallbackUrl = `${parsed.origin}/mcp`;
+      const info = await connectRemoteMcp({ ...opts, url: fallbackUrl });
+      return { url: fallbackUrl, info };
+    }
+    throw firstErr;
+  }
+}
+
+async function getMergedCatalog(env, userSub) {
+  const bySlug = new Map(MCP_CATALOG.map((c) => [c.slug, { ...c }]));
+  if (userSub && getTidbConfig(env).enabled) {
+    try {
+      const saved = await listUserSavedMcps(env, userSub);
+      for (const s of saved) {
+        const existing = bySlug.get(s.slug);
+        if (existing) {
+          existing.defaultUrl = s.url;
+          existing.transport = s.transport;
+          existing.authType = s.authType;
+          existing.connected = true;
+          existing.serverId = s.id;
+        } else {
+          bySlug.set(s.slug, {
+            slug: s.slug,
+            name: s.name,
+            category: "Custom / Saved",
+            publisherType: "user-saved",
+            description: `User-connected MCP server (${s.url})`,
+            defaultUrl: s.url,
+            transport: s.transport,
+            authType: s.authType,
+            authHint: s.authType === "none" ? "No auth required" : "Saved credentials in Yantra",
+            connected: true,
+            serverId: s.id,
+          });
+        }
+      }
+    } catch {}
+  }
+  return Array.from(bySlug.values());
 }
 
 async function handleMcpServer(request, env) {
@@ -2308,8 +2436,9 @@ async function handleMcpServer(request, env) {
           }
 
           if (toolName === "hub_list_catalog") {
+            const catalog = await getMergedCatalog(env, authCtx.userSub);
             return jsonRpcSuccess(id, {
-              content: [{ type: "text", text: JSON.stringify({ catalog: MCP_CATALOG, directories: MCP_DIRECTORIES }, null, 2) }],
+              content: [{ type: "text", text: JSON.stringify({ catalog, directories: MCP_DIRECTORIES }, null, 2) }],
             });
           }
 
@@ -2381,6 +2510,9 @@ async function handleMcpServer(request, env) {
               bearerToken: match.bearerToken,
               customHeaders: match.customHeaders,
             });
+            if (info.sessionId && info.sessionId !== match.sessionId) {
+              await upsertUserSavedMcp(env, { sub: authCtx.userSub, email: "" }, { ...match, sessionId: info.sessionId }).catch(() => {});
+            }
             const indexedCount = await syncServerToolsToTidb(env, authCtx.userSub, match, info.tools || []);
             return jsonRpcSuccess(id, {
               content: [{
@@ -2462,16 +2594,17 @@ async function handleMcpServer(request, env) {
             }
 
             try {
-              const info = await connectRemoteMcp({ url, transport, authType, bearerToken, customHeaders });
+              const { url: resolvedUrl, info } = await probeRemoteMcp(url, { transport, authType, bearerToken, customHeaders });
               const srvId = await upsertUserSavedMcp(env, { sub: authCtx.userSub, email: "" }, {
                 id: `srv-${slug}-${authCtx.userSub}`.slice(0, 120),
                 slug,
                 name,
-                url,
+                url: resolvedUrl,
                 transport,
                 authType,
                 bearerToken,
                 customHeaders,
+                sessionId: info.sessionId || "",
               });
               const indexedTools = await syncServerToolsToTidb(env, authCtx.userSub, { id: srvId, slug, name }, info.tools || []);
               return jsonRpcSuccess(id, {
@@ -2480,7 +2613,8 @@ async function handleMcpServer(request, env) {
                   serverId: srvId,
                   slug,
                   name,
-                  url,
+                  url: resolvedUrl,
+                  sessionPersisted: Boolean(info.sessionId),
                   indexedTools,
                   sampleTools: (info.tools || []).slice(0, 10).map((t) => t.name),
                 }, null, 2) }],
@@ -2532,16 +2666,20 @@ async function handleMcpServer(request, env) {
             const remoteArgs = args.arguments ?? {};
             const svcMeta = inferServiceMeta(match.url, match);
             try {
-              const rawRes = await callRemoteMcpTool(
+              const rawRes = await callRemoteMcpToolWithSession(
                 {
                   url: match.url,
                   transport: match.transport,
                   authType: match.authType,
                   bearerToken: match.bearerToken,
                   customHeaders: match.customHeaders,
+                  sessionId: match.sessionId || undefined,
                 },
                 remoteTool,
-                remoteArgs
+                remoteArgs,
+                async (nextSessionId) => {
+                  await upsertUserSavedMcp(env, { sub: authCtx.userSub, email: "" }, { ...match, sessionId: nextSessionId }).catch(() => {});
+                }
               );
               const res = enrichRemoteToolResult(rawRes, svcMeta, env, toolName);
               return jsonRpcSuccess(id, {
@@ -2747,6 +2885,12 @@ async function handleApiServers(request, env) {
 
     if (subPath === "/api/servers") {
       return handleApiServers(request, env);
+    }
+
+    if (subPath === "/api/catalog" && request.method === "GET") {
+      const user = await getAuthenticatedUser(request, env).catch(() => null);
+      const catalog = await getMergedCatalog(env, user?.sub || "");
+      return jsonResponse({ ok: true, catalog, directories: MCP_DIRECTORIES }, 200, { "Cache-Control": "no-store" });
     }
 
     const baseOrigin = `${url.origin}/yantra`;
