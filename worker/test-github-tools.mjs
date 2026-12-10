@@ -317,7 +317,7 @@ async function runTests() {
     assert.match(bodySaved.result?.content?.[0]?.text || "", /OAuth user session required/);
   }
 
-  // 10. github_patch_file applies multi-hunk edits, preserves $ literals, and commits via PUT
+  // 10. github_patch_file applies line-anchored multi-hunk edits, preserves $ literals, and commits via PUT
   {
     const initialContent = "header\nreturn `clip(${inDim}\\,0)`;\nmiddle\nrepeat\nrepeat\nfooter\n";
     let putPayload = null;
@@ -346,10 +346,11 @@ async function runTests() {
         owner: "chintu4",
         repo: "vidhak-video-editor",
         path: "index.html",
+        expectedSha: "sha_orig_123",
         message: "fix: escape commas",
         edits: [
-          { search: "return `clip(${inDim}\\,0)`;", replace: "return `clip(${inDim}\\\\,0)`;" },
-          { search: "repeat", replace: "once", replaceAll: true },
+          { search: "return `clip(${inDim}\\,0)`;", replace: "return `clip(${inDim}\\\\,0)`;", startLine: 1, endLine: 3 },
+          { search: "repeat", replace: "once", startLine: 4, endLine: 5, replaceAll: true },
         ],
       },
       {},
@@ -366,7 +367,7 @@ async function runTests() {
     assert.equal(decoded.split("once").length - 1, 2);
   }
 
-  // 11. github_patch_file rejects missing or ambiguous search strings without issuing PUT
+  // 11. github_patch_file rejects missing, out-of-window, or ambiguous search strings without issuing PUT
   {
     const sampleContent = "alpha\nbeta\nbeta\ngamma\n";
     let putCalled = false;
@@ -390,10 +391,11 @@ async function runTests() {
         owner: "chintu4",
         repo: "mcp-hub",
         path: "app.js",
+        expectedSha: "sha_1",
         message: "test",
-        edits: [{ search: "not_present", replace: "x" }],
+        edits: [{ search: "not_present", replace: "x", startLine: 1, endLine: 4 }],
       }, {}, ""),
-      /search string not found/
+      /search string not found.*within lines 1-4/
     );
     await assert.rejects(
       () => executeGithubTool("github_patch_file", {
@@ -401,10 +403,23 @@ async function runTests() {
         owner: "chintu4",
         repo: "mcp-hub",
         path: "app.js",
+        expectedSha: "sha_1",
         message: "test",
-        edits: [{ search: "beta", replace: "delta" }],
+        edits: [{ search: "gamma", replace: "delta", startLine: 1, endLine: 2 }],
       }, {}, ""),
-      /matched 2 times/
+      /search string not found.*within lines 1-2/
+    );
+    await assert.rejects(
+      () => executeGithubTool("github_patch_file", {
+        token: "ghp_test",
+        owner: "chintu4",
+        repo: "mcp-hub",
+        path: "app.js",
+        expectedSha: "sha_1",
+        message: "test",
+        edits: [{ search: "beta", replace: "delta", startLine: 1, endLine: 4 }],
+      }, {}, ""),
+      /matched 2 times.*within lines 1-4/
     );
     assert.equal(putCalled, false);
   }
@@ -433,8 +448,9 @@ async function runTests() {
               owner: "chintu4",
               repo: "mcp-hub",
               path: "README.md",
+              expectedSha: "sha_any",
               message: "test",
-              edits: [{ search: "a", replace: "b" }],
+              edits: [{ search: "a", replace: "b", startLine: 1, endLine: 1 }],
             },
           },
         }),
@@ -445,6 +461,74 @@ async function runTests() {
     const body = await res.json();
     assert.equal(body.result?.isError, true);
     assert.match(body.result?.content?.[0]?.text || "", /github_connect_link/);
+  }
+
+  // 13. github_patch_file enforces expectedSha and line-range bounds without issuing PUT
+  {
+    const sampleContent = "line1\nline2\nline3\n";
+    let putCalled = false;
+    const { executeGithubTool } = loadWorkerHarness({
+      fetchImpl: async (_url, init = {}) => {
+        if ((init.method || "GET") === "PUT") {
+          putCalled = true;
+        }
+        return new Response(JSON.stringify({
+          path: "app.js",
+          sha: "sha_live_999",
+          encoding: "base64",
+          content: Buffer.from(sampleContent, "utf8").toString("base64"),
+        }), { status: 200, headers: { "Content-Type": "application/json" } });
+      },
+    });
+
+    await assert.rejects(
+      () => executeGithubTool("github_patch_file", {
+        token: "ghp_test",
+        owner: "chintu4",
+        repo: "mcp-hub",
+        path: "app.js",
+        message: "missing sha",
+        edits: [{ search: "line1", replace: "x", startLine: 1, endLine: 1 }],
+      }, {}, ""),
+      /expectedSha/
+    );
+    await assert.rejects(
+      () => executeGithubTool("github_patch_file", {
+        token: "ghp_test",
+        owner: "chintu4",
+        repo: "mcp-hub",
+        path: "app.js",
+        expectedSha: "sha_stale_111",
+        message: "stale sha",
+        edits: [{ search: "line1", replace: "x", startLine: 1, endLine: 1 }],
+      }, {}, ""),
+      /SHA mismatch/
+    );
+    await assert.rejects(
+      () => executeGithubTool("github_patch_file", {
+        token: "ghp_test",
+        owner: "chintu4",
+        repo: "mcp-hub",
+        path: "app.js",
+        expectedSha: "sha_live_999",
+        message: "invalid range",
+        edits: [{ search: "line1", replace: "x", startLine: 3, endLine: 2 }],
+      }, {}, ""),
+      /startLine and endLine must be 1-based integers/
+    );
+    await assert.rejects(
+      () => executeGithubTool("github_patch_file", {
+        token: "ghp_test",
+        owner: "chintu4",
+        repo: "mcp-hub",
+        path: "app.js",
+        expectedSha: "sha_live_999",
+        message: "past EOF",
+        edits: [{ search: "line3", replace: "x", startLine: 10, endLine: 12 }],
+      }, {}, ""),
+      /exceeds file length/
+    );
+    assert.equal(putCalled, false);
   }
 
   console.log("All worker/test-github-tools.mjs tests passed.");
