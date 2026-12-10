@@ -60,7 +60,7 @@ export default function PricingPage() {
             One gateway for all your MCPs &amp; aggregators
           </h1>
           <blockquote className="mt-3 text-lg font-medium italic text-primary">
-            “Invest in what makes you better.”
+            “Spend to grow, not just to own.”
           </blockquote>
           <p className="mt-2 text-base text-muted-foreground">
             Start free with basic limits, or unlock unlimited MCPs and aggregators for just ₹1/month.
