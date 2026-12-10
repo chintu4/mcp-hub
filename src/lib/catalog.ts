@@ -24,6 +24,17 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     authType: "bearer",
     authHint: "Zapier MCP server key / Bearer token",
   },
+  {
+    slug: "pipedream-mcp",
+    name: "Pipedream MCP",
+    category: "Aggregator",
+    description:
+      "[Official Aggregator] Access 2,500+ APIs and 10,000+ prebuilt tools with dedicated remote MCP endpoints.",
+    defaultUrl: "https://mcp.pipedream.com",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Pipedream OAuth or API token",
+  },
 
   // Social
   {
@@ -36,6 +47,17 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     transport: "streamable-http",
     authType: "none",
     authHint: "Public read-only Bluesky MCP (no auth required)",
+  },
+  {
+    slug: "postlake-social-mcp",
+    name: "PostLake Social MCP (X, LinkedIn, YouTube)",
+    category: "Social",
+    description:
+      "[Hosted] Publish, schedule, and read analytics across X, LinkedIn, Instagram, TikTok, Threads, Bluesky, and YouTube from one MCP endpoint.",
+    defaultUrl: "https://api.postlake.dev/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "PostLake OAuth or Bearer token (verify permissions before connecting)",
   },
   {
     slug: "weir-x-reddit-mcp",
@@ -128,6 +150,105 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     authHint: "Public endpoint (no auth required)",
   },
   {
+    slug: "cloudflare-browser-mcp",
+    name: "Cloudflare Browser Run MCP",
+    category: "Cloud",
+    description:
+      "[Official] Fetch live web pages, convert HTML to Markdown, and capture screenshots via Cloudflare Browser Rendering.",
+    defaultUrl: "https://browser.mcp.cloudflare.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Cloudflare OAuth or API token with Browser Rendering permission",
+  },
+  {
+    slug: "cloudflare-observability-mcp",
+    name: "Cloudflare Observability MCP",
+    category: "Cloud",
+    description:
+      "[Official] Query Cloudflare Workers logs, invocations, and analytics telemetry.",
+    defaultUrl: "https://observability.mcp.cloudflare.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Cloudflare OAuth or API token with Workers Observability permission",
+  },
+  {
+    slug: "cloudflare-builds-mcp",
+    name: "Cloudflare Workers Builds MCP",
+    category: "Cloud",
+    description:
+      "[Official] Inspect and manage Cloudflare Workers CI builds and build logs.",
+    defaultUrl: "https://builds.mcp.cloudflare.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Cloudflare OAuth or API token with Workers Builds permission",
+  },
+  {
+    slug: "cloudflare-radar-mcp",
+    name: "Cloudflare Radar MCP",
+    category: "Cloud",
+    description:
+      "[Official] Explore global internet traffic, routing, ASN, and security trends from Cloudflare Radar.",
+    defaultUrl: "https://radar.mcp.cloudflare.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Cloudflare OAuth or Radar API token",
+  },
+  {
+    slug: "vercel-platform-mcp",
+    name: "Vercel Official MCP",
+    category: "Cloud",
+    description:
+      "[Official] Manage Vercel projects, deployments, domains, and build logs.",
+    defaultUrl: "https://mcp.vercel.com",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Vercel OAuth or Access Token",
+  },
+  {
+    slug: "netlify-mcp",
+    name: "Netlify MCP",
+    category: "Cloud",
+    description:
+      "[Official] Create, deploy, and manage Netlify sites, builds, and environment variables.",
+    defaultUrl: "https://netlify-mcp.netlify.app/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Netlify OAuth or Personal Access Token",
+  },
+  {
+    slug: "render-mcp",
+    name: "Render MCP",
+    category: "Cloud",
+    description:
+      "[Official] Deploy and inspect Render web services, databases, and logs.",
+    defaultUrl: "https://mcp.render.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Render OAuth or API key",
+  },
+  {
+    slug: "heroku-mcp",
+    name: "Heroku MCP",
+    category: "Cloud",
+    description:
+      "[Official] Manage Heroku apps, dynos, add-ons, and release logs.",
+    defaultUrl: "https://mcp.heroku.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Heroku OAuth or API key",
+  },
+  {
+    slug: "microsoft-entra-mcp",
+    name: "Microsoft Enterprise MCP",
+    category: "Cloud",
+    description:
+      "[Official] Query Microsoft Entra security posture, access governance, and audit telemetry via Graph API.",
+    defaultUrl: "https://mcp.svc.cloud.microsoft/enterprise",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Microsoft Entra OAuth 2.1 Bearer token",
+  },
+  {
     slug: "aws-mcp-bridge",
     name: "AWS MCP (Bridge)",
     category: "Cloud",
@@ -196,6 +317,28 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     authHint: "Sentry OAuth or auth token",
   },
   {
+    slug: "rootly-mcp",
+    name: "Rootly MCP",
+    category: "Developer",
+    description:
+      "[Official] Manage Rootly incidents, alerts, postmortems, and on-call schedules.",
+    defaultUrl: "https://mcp.rootly.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Rootly OAuth or API token",
+  },
+  {
+    slug: "figma-mcp",
+    name: "Figma MCP",
+    category: "Developer",
+    description:
+      "[Official] Read Figma design files, inspect frames/tokens, and convert components into code.",
+    defaultUrl: "https://mcp.figma.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Figma OAuth or Personal Access Token",
+  },
+  {
     slug: "deepwiki-mcp",
     name: "DeepWiki MCP",
     category: "Developer",
@@ -253,6 +396,39 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     authHint: "Supabase OAuth or Personal Access Token",
   },
   {
+    slug: "neon-mcp",
+    name: "Neon Postgres MCP",
+    category: "Databases",
+    description:
+      "[Official] Provision and query Neon serverless Postgres projects, branches, and databases.",
+    defaultUrl: "https://mcp.neon.tech/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Neon OAuth or API key",
+  },
+  {
+    slug: "prisma-mcp",
+    name: "Prisma MCP",
+    category: "Databases",
+    description:
+      "[Official] Manage Prisma Postgres databases, schemas, and migrations.",
+    defaultUrl: "https://mcp.prisma.io/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Prisma OAuth or Console token",
+  },
+  {
+    slug: "mongodb-atlas-mcp",
+    name: "MongoDB Atlas MCP",
+    category: "Databases",
+    description:
+      "[Official] Query MongoDB Atlas clusters and manage collections and indexes remotely.",
+    defaultUrl: "https://mcp.mongodb.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "MongoDB Atlas OAuth or API key",
+  },
+  {
     slug: "postgres-mcp-bridge",
     name: "PostgreSQL MCP (Bridge)",
     category: "Databases",
@@ -268,7 +444,7 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     name: "MongoDB MCP (Bridge)",
     category: "Databases",
     description:
-      "[Official / Bridge] Query MongoDB / Atlas collections, infer schemas, and run aggregation pipelines.",
+      "[Official / Bridge] Query local/self-hosted MongoDB collections, infer schemas, and run aggregation pipelines.",
     defaultUrl: "https://your-mongodb-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -321,6 +497,39 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     authHint: "Atlassian OAuth 2.1 or API token",
   },
   {
+    slug: "asana-mcp",
+    name: "Asana MCP",
+    category: "Productivity",
+    description:
+      "[Official] Manage Asana tasks, projects, goals, and team portfolios.",
+    defaultUrl: "https://mcp.asana.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Asana OAuth or Personal Access Token",
+  },
+  {
+    slug: "clickup-mcp",
+    name: "ClickUp MCP",
+    category: "Productivity",
+    description:
+      "[Official] Manage ClickUp tasks, docs, lists, and spaces.",
+    defaultUrl: "https://mcp.clickup.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "ClickUp OAuth or API token",
+  },
+  {
+    slug: "monday-mcp",
+    name: "monday.com MCP",
+    category: "Productivity",
+    description:
+      "[Official] Manage monday.com boards, items, columns, and updates.",
+    defaultUrl: "https://mcp.monday.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "monday.com OAuth or API token",
+  },
+  {
     slug: "slack-mcp-bridge",
     name: "Slack MCP (Bridge)",
     category: "Productivity",
@@ -354,7 +563,7 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     authHint: "Protect tunnel with Bearer token or custom header",
   },
 
-  // AI
+  // AI & Search
   {
     slug: "huggingface-mcp",
     name: "Hugging Face MCP",
@@ -365,6 +574,28 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     transport: "streamable-http",
     authType: "bearer",
     authHint: "Hugging Face User Access Token",
+  },
+  {
+    slug: "exa-mcp",
+    name: "Exa Search MCP",
+    category: "AI",
+    description:
+      "[Official] Neural web search and research returning clean, full-page contents.",
+    defaultUrl: "https://mcp.exa.ai/mcp",
+    transport: "streamable-http",
+    authType: "none",
+    authHint: "Public endpoint or Exa API key if required",
+  },
+  {
+    slug: "brightdata-mcp",
+    name: "Bright Data MCP",
+    category: "AI",
+    description:
+      "[Official] Web scraping, structured extraction, and SERP data through a managed proxy network.",
+    defaultUrl: "https://mcp.brightdata.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Bright Data OAuth or API token",
   },
   {
     slug: "openai-mcp-bridge",
@@ -406,7 +637,7 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     name: "Vercel Hosted MCP",
     category: "Custom / Edge",
     description:
-      "Any Next.js / TypeScript MCP server deployed on Vercel (/mcp or /api/mcp).",
+      "Any custom Next.js / TypeScript MCP server deployed on Vercel (/mcp or /api/mcp).",
     defaultUrl: "https://your-app.vercel.app/mcp",
     transport: "streamable-http",
     authType: "none",
