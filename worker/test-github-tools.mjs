@@ -317,6 +317,136 @@ async function runTests() {
     assert.match(bodySaved.result?.content?.[0]?.text || "", /OAuth user session required/);
   }
 
+  // 10. github_patch_file applies multi-hunk edits, preserves $ literals, and commits via PUT
+  {
+    const initialContent = "header\nreturn `clip(${inDim}\\,0)`;\nmiddle\nrepeat\nrepeat\nfooter\n";
+    let putPayload = null;
+    const { executeGithubTool } = loadWorkerHarness({
+      fetchImpl: async (url, init = {}) => {
+        if ((init.method || "GET") === "GET") {
+          return new Response(JSON.stringify({
+            path: "index.html",
+            sha: "sha_orig_123",
+            encoding: "base64",
+            content: Buffer.from(initialContent, "utf8").toString("base64"),
+          }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        putPayload = JSON.parse(init.body);
+        return new Response(JSON.stringify({
+          content: { path: "index.html", sha: "sha_new_456" },
+          commit: { sha: "commit_789", html_url: "https://example.invalid/commit/789" },
+        }), { status: 200, headers: { "Content-Type": "application/json" } });
+      },
+    });
+
+    const res = await executeGithubTool(
+      "github_patch_file",
+      {
+        token: "ghp_test",
+        owner: "chintu4",
+        repo: "vidhak-video-editor",
+        path: "index.html",
+        message: "fix: escape commas",
+        edits: [
+          { search: "return `clip(${inDim}\\,0)`;", replace: "return `clip(${inDim}\\\\,0)`;" },
+          { search: "repeat", replace: "once", replaceAll: true },
+        ],
+      },
+      {},
+      ""
+    );
+
+    assert.equal(res.changed, true);
+    assert.equal(res.editsApplied, 2);
+    assert.equal(res.sha, "sha_new_456");
+    assert.equal(putPayload.sha, "sha_orig_123");
+    const decoded = Buffer.from(putPayload.content, "base64").toString("utf8");
+    assert.ok(decoded.includes("return `clip(${inDim}\\\\,0)`;"));
+    assert.ok(!decoded.includes("repeat"));
+    assert.equal(decoded.split("once").length - 1, 2);
+  }
+
+  // 11. github_patch_file rejects missing or ambiguous search strings without issuing PUT
+  {
+    const sampleContent = "alpha\nbeta\nbeta\ngamma\n";
+    let putCalled = false;
+    const { executeGithubTool } = loadWorkerHarness({
+      fetchImpl: async (_url, init = {}) => {
+        if ((init.method || "GET") === "PUT") {
+          putCalled = true;
+        }
+        return new Response(JSON.stringify({
+          path: "app.js",
+          sha: "sha_1",
+          encoding: "base64",
+          content: Buffer.from(sampleContent, "utf8").toString("base64"),
+        }), { status: 200, headers: { "Content-Type": "application/json" } });
+      },
+    });
+
+    await assert.rejects(
+      () => executeGithubTool("github_patch_file", {
+        token: "ghp_test",
+        owner: "chintu4",
+        repo: "mcp-hub",
+        path: "app.js",
+        message: "test",
+        edits: [{ search: "not_present", replace: "x" }],
+      }, {}, ""),
+      /search string not found/
+    );
+    await assert.rejects(
+      () => executeGithubTool("github_patch_file", {
+        token: "ghp_test",
+        owner: "chintu4",
+        repo: "mcp-hub",
+        path: "app.js",
+        message: "test",
+        edits: [{ search: "beta", replace: "delta" }],
+      }, {}, ""),
+      /matched 2 times/
+    );
+    assert.equal(putCalled, false);
+  }
+
+  // 12. github_patch_file returns github_connect_link guidance on 403
+  {
+    const { workerExport } = loadWorkerHarness({
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ message: "Forbidden" }), {
+          status: 403,
+          headers: { "Content-Type": "application/json" },
+        }),
+    });
+    const res = await workerExport.fetch(
+      new Request("https://example.invalid/yantra/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: "patch-403",
+          method: "tools/call",
+          params: {
+            name: "github_patch_file",
+            arguments: {
+              token: "ghp_limited",
+              owner: "chintu4",
+              repo: "mcp-hub",
+              path: "README.md",
+              message: "test",
+              edits: [{ search: "a", replace: "b" }],
+            },
+          },
+        }),
+      }),
+      { GITHUB_OAUTH_CLIENT_ID: "cid", GITHUB_OAUTH_CLIENT_SECRET: "csec" }
+    );
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.result?.isError, true);
+    assert.match(body.result?.content?.[0]?.text || "", /github_connect_link/);
+  }
+
   console.log("All worker/test-github-tools.mjs tests passed.");
 }
 
