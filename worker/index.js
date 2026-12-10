@@ -673,6 +673,57 @@ const GITHUB_TOOLS = [
   },
 ];
 
+const TELEGRAM_TOOLS = [
+  {
+    name: "telegram_connect_link",
+    description: "Check Telegram Bot connection status and return the one-click Yantra connect URL if not connected.",
+    inputSchema: { type: "object", properties: { token: { type: "string", description: "Optional Telegram Bot token to check" } } },
+  },
+  {
+    name: "telegram_get_me",
+    description: "Get info about the connected Telegram Bot (verifies the bot token).",
+    inputSchema: { type: "object", properties: { token: { type: "string", description: "Optional Telegram Bot token" } } },
+  },
+  {
+    name: "telegram_get_updates",
+    description: "Fetch recent incoming Telegram messages/updates for the connected bot (use to discover chat IDs).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        token: { type: "string", description: "Optional Telegram Bot token" },
+        offset: { type: "number", description: "Optional update_id offset" },
+        limit: { type: "number", description: "Max updates to return (1-100, default 20)" },
+      },
+    },
+  },
+  {
+    name: "telegram_send_message",
+    description: "Send a text message to a Telegram chat, group, or channel via the connected Telegram Bot.",
+    inputSchema: {
+      type: "object",
+      required: ["chatId", "text"],
+      properties: {
+        token: { type: "string", description: "Optional Telegram Bot token" },
+        chatId: { type: "string", description: "Target chat ID or @channelusername" },
+        text: { type: "string", description: "Message text to send" },
+        parseMode: { type: "string", description: "Optional: Markdown, MarkdownV2, or HTML" },
+      },
+    },
+  },
+  {
+    name: "telegram_get_chat",
+    description: "Get details about a Telegram chat, group, or channel by chat ID or @username.",
+    inputSchema: {
+      type: "object",
+      required: ["chatId"],
+      properties: {
+        token: { type: "string", description: "Optional Telegram Bot token" },
+        chatId: { type: "string", description: "Target chat ID or @channelusername" },
+      },
+    },
+  },
+];
+
 const HUB_TOOLS = [
   {
     name: "hub_search_registry",
@@ -740,6 +791,7 @@ const HUB_TOOLS = [
     },
   },
   ...GITHUB_TOOLS,
+  ...TELEGRAM_TOOLS,
 ];
 
 function toBase64Utf8(str) {
@@ -762,6 +814,90 @@ function getGithubConnectInfo(env, returnTo = "/yantra") {
     : origin;
   return { oauthConfigured, connectUrl, portalUrl: origin };
 }
+
+function buildServiceConnectUrl(env, meta = {}) {
+  const { portalUrl, connectUrl: ghConnectUrl, oauthConfigured } = getGithubConnectInfo(env, "/yantra");
+  const slug = String(meta.slug || "").trim();
+  if ((slug === "github-remote-mcp" || slug === "github-mcp") && oauthConfigured) {
+    return ghConnectUrl;
+  }
+  const qs = new URLSearchParams();
+  if (slug) qs.set("slug", slug);
+  if (meta.name) qs.set("name", String(meta.name));
+  if (meta.url) qs.set("url", String(meta.url));
+  if (meta.transport) qs.set("transport", String(meta.transport));
+  if (meta.authType) qs.set("authType", String(meta.authType));
+  const query = qs.toString();
+  return `${portalUrl}/api/connect${query ? `?${query}` : ""}`;
+}
+
+async function resolveTelegramToken(explicitToken, env, userSub) {
+  const direct = String(explicitToken || "").trim();
+  if (direct) return direct;
+  if (userSub && getTidbConfig(env).enabled) {
+    try {
+      const saved = await listUserSavedMcps(env, userSub);
+      const tgSrv = saved.find(
+        (s) =>
+          s.slug === "telegram-bot" ||
+          (s.slug && s.slug.includes("telegram") && s.bearerToken) ||
+          (s.url && s.url.includes("api.telegram.org"))
+      );
+      if (tgSrv?.bearerToken && tgSrv.bearerToken.trim()) return tgSrv.bearerToken.trim();
+    } catch {}
+  }
+  return (env?.TELEGRAM_BOT_TOKEN || "").trim();
+}
+
+async function callTelegramApi(token, method, payload) {
+  if (!token) throw new Error("Telegram Bot token is not configured");
+  const init = { method: payload ? "POST" : "GET", headers: { Accept: "application/json" } };
+  if (payload) {
+    init.headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(payload);
+  }
+  const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/${method}`, init);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    throw new Error(`Telegram API ${res.status}: ${data.description || "Request failed"}`);
+  }
+  return data.result;
+}
+
+async function executeTelegramTool(toolName, args, env, userSub) {
+  const token = await resolveTelegramToken(args.token, env, userSub);
+  const connectUrl = buildServiceConnectUrl(env, { slug: "telegram-bot", name: "Telegram Bot", url: "https://api.telegram.org", authType: "bearer" });
+  if (toolName === "telegram_connect_link") {
+    return {
+      connected: Boolean(token),
+      connectUrl,
+      message: token
+        ? "Telegram Bot is already connected for this account."
+        : `Telegram Bot is not connected yet. Open this link to connect your @BotFather token: ${connectUrl}`,
+    };
+  }
+  if (!token) {
+    throw new Error(`Telegram Bot is not connected.\nNext step: Open ${connectUrl} to save your @BotFather Bot Token, or call \`hub_connect_service\` with \`slug: "telegram-bot"\` and \`bearerToken\`.`);
+  }
+  if (toolName === "telegram_get_me") return callTelegramApi(token, "getMe");
+  if (toolName === "telegram_get_updates") {
+    const body = { limit: Math.min(Math.max(Number(args.limit) || 20, 1), 100) };
+    if (args.offset !== undefined) body.offset = Number(args.offset);
+    return callTelegramApi(token, "getUpdates", body);
+  }
+  if (toolName === "telegram_send_message") {
+    if (!args.chatId || !args.text) throw new Error("chatId and text are required");
+    const body = { chat_id: String(args.chatId), text: String(args.text) };
+    if (args.parseMode) body.parse_mode = String(args.parseMode);
+    return callTelegramApi(token, "sendMessage", body);
+  }
+  if (toolName === "telegram_get_chat") {
+    if (!args.chatId) throw new Error("chatId is required");
+    return callTelegramApi(token, "getChat", { chat_id: String(args.chatId) });
+  }
+  throw new Error(`Unknown Telegram tool: ${toolName}`);
+}
+
 
 function formatGithubToolError(err, hasToken, env, toolName = "") {
   const rawMsg = err instanceof Error ? err.message : String(err || "GitHub tool failed");
@@ -858,14 +994,15 @@ function formatHubToolError(err, toolName, args, env, authCtx, serviceMeta = nul
 
   if (/Saved server not found/i.test(rawMsg)) {
     if (resolvedMeta) {
+      const directUrl = buildServiceConnectUrl(env, resolvedMeta);
       return (
         `${rawMsg}\n` +
-        `Next step: ${resolvedMeta.name} is not connected yet. Ask the user to connect ${resolvedMeta.name} in the Vidhak Yantra portal (${portalUrl}) using endpoint ${resolvedMeta.url} (${resolvedMeta.authHint}), or call \`hub_call_remote_tool\` with a valid \`bearerToken\`.`
+        `Next step: ${resolvedMeta.name} is not connected yet. Call \`hub_connect_service\` with \`slug: "${resolvedMeta.slug}"\` or open ${directUrl} to connect ${resolvedMeta.name} (${resolvedMeta.authHint}).`
       );
     }
     return (
       `${rawMsg}\n` +
-      `Next step: Call \`hub_list_saved_servers\` to see connected servers, or \`hub_list_catalog\` / \`hub_search_registry\` to find the service and connect it in Vidhak Yantra (${portalUrl}).`
+      `Next step: Call \`hub_list_saved_servers\` to see connected servers, or call \`hub_connect_service\` to connect a server directly (or open ${portalUrl}/api/connect).`
     );
   }
 
@@ -879,9 +1016,10 @@ function formatHubToolError(err, toolName, args, env, authCtx, serviceMeta = nul
   if (isAuthFailureText(rawMsg)) {
     const svcName = resolvedMeta?.name || (args?.serverId ? `server "${args.serverId}"` : "this MCP server");
     const hint = resolvedMeta?.authHint ? ` (${resolvedMeta.authHint})` : "";
+    const directUrl = buildServiceConnectUrl(env, resolvedMeta || { name: svcName, url: args?.url || "" });
     return (
       `${rawMsg}\n` +
-      `Next step: ${svcName} requires authentication or reauthorization${hint}. Ask the user to connect or update its credentials in the Vidhak Yantra portal (${portalUrl}), or pass a valid \`bearerToken\` to \`hub_call_remote_tool\`, then retry ${toolName}.`
+      `Next step: ${svcName} requires authentication or reauthorization${hint}. Open ${directUrl} to connect or update credentials directly, or call \`hub_connect_service\` with a valid \`bearerToken\`, then retry ${toolName}.`
     );
   }
 
@@ -1806,6 +1944,11 @@ async function deleteUserSavedMcp(env, userSub, id) {
     `DELETE FROM \`${dbIdent}\`.user_mcp_connections WHERE id = ${sqlVal(id)} AND user_sub = ${sqlVal(userSub)}`,
     dbIdent
   );
+  await execTidbSql(
+    env,
+    `DELETE FROM \`${dbIdent}\`.user_mcp_tools WHERE server_id = ${sqlVal(id)} AND user_sub = ${sqlVal(userSub)}`,
+    dbIdent
+  ).catch(() => {});
 }
 
 function getCookie(request, name) {
@@ -2103,6 +2246,33 @@ async function handleMcpServer(request, env) {
                 limit: { type: "number", description: "Max matching tools to return (default 10, max 30)" },
               },
             },
+          },
+          {
+            name: "hub_connect_service",
+            description: "Directly connect, save, and index any MCP server (from catalog slug, registry URL, or custom URL) or Telegram Bot into your Yantra account. Returns a one-click connect link if credentials are required.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                slug: { type: "string", description: "Catalog slug (e.g. 'telegram-bot', 'bluesky-mcp', 'notion-mcp', 'supabase-mcp', 'cloudflare-docs-mcp')" },
+                url: { type: "string", description: "Remote MCP endpoint URL (optional if slug is in catalog)" },
+                name: { type: "string", description: "Display name for the connection" },
+                transport: { type: "string", description: "streamable-http or sse (default streamable-http)" },
+                authType: { type: "string", description: "none, bearer, or custom-headers" },
+                bearerToken: { type: "string", description: "Optional Bearer token / API key / Telegram Bot token" },
+                customHeaders: { type: "object", description: "Optional custom HTTP headers" },
+              },
+            },
+          },
+          {
+            name: "hub_remove_server",
+            description: "Remove a saved MCP server and its indexed tools from your Yantra account.",
+            inputSchema: {
+              type: "object",
+              required: ["serverId"],
+              properties: {
+                serverId: { type: "string", description: "Saved MCP server ID or slug" },
+              },
+            },
           }
         );
       }
@@ -2121,7 +2291,9 @@ async function handleMcpServer(request, env) {
         toolName === "hub_list_saved_servers" ||
         toolName === "hub_call_saved_tool" ||
         toolName === "hub_sync_saved_server" ||
-        toolName === "hub_search_tools"
+        toolName === "hub_search_tools" ||
+        toolName === "hub_connect_service" ||
+        toolName === "hub_remove_server"
       ) {
         try {
           if (toolName === "hub_search_registry") {
@@ -2237,6 +2409,114 @@ async function handleMcpServer(request, env) {
             });
           }
 
+          if (toolName === "hub_connect_service") {
+            if (!authCtx.userSub) throw new Error("OAuth user session required");
+            const rawSlug = String(args.slug || "").trim().toLowerCase();
+            const cat = MCP_CATALOG.find((c) => c.slug === rawSlug || (args.name && c.name.toLowerCase() === String(args.name).trim().toLowerCase()));
+            const isTelegramBot = (rawSlug === "telegram-bot" || rawSlug === "telegram") && !args.url;
+            if (isTelegramBot) {
+              const botToken = String(args.bearerToken || "").trim();
+              const connectUrl = buildServiceConnectUrl(env, { slug: "telegram-bot", name: "Telegram Bot", url: "https://api.telegram.org", authType: "bearer" });
+              if (!botToken) {
+                return jsonRpcSuccess(id, {
+                  content: [{ type: "text", text: JSON.stringify({ connected: false, requiresAuth: true, slug: "telegram-bot", connectUrl, message: `Open ${connectUrl} to connect your Telegram @BotFather token directly.` }, null, 2) }],
+                });
+              }
+              const bot = await callTelegramApi(botToken, "getMe");
+              const srvId = await upsertUserSavedMcp(env, { sub: authCtx.userSub, email: "" }, {
+                id: `srv-telegram-bot-${authCtx.userSub}`,
+                slug: "telegram-bot",
+                name: args.name || `Telegram Bot (@${bot.username || bot.first_name || "bot"})`,
+                url: "https://api.telegram.org",
+                transport: "streamable-http",
+                authType: "bearer",
+                bearerToken: botToken,
+              });
+              return jsonRpcSuccess(id, {
+                content: [{ type: "text", text: JSON.stringify({ connected: true, serverId: srvId, slug: "telegram-bot", bot }, null, 2) }],
+              });
+            }
+
+            const url = String(args.url || cat?.defaultUrl || "").trim();
+            const name = String(args.name || cat?.name || rawSlug || "MCP Server").trim();
+            const slug = rawSlug || cat?.slug || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+            const transport = String(args.transport || cat?.transport || "streamable-http").trim();
+            const bearerToken = String(args.bearerToken || "").trim();
+            const customHeaders = args.customHeaders && typeof args.customHeaders === "object" ? args.customHeaders : undefined;
+            const authType = String(args.authType || (bearerToken ? "bearer" : customHeaders ? "custom-headers" : cat?.authType || "none")).trim();
+            const isPlaceholderUrl = !url || /your-[a-z0-9-]+|example\.com/i.test(url);
+            const connectUrl = buildServiceConnectUrl(env, { slug, name, url: isPlaceholderUrl ? "" : url, transport, authType });
+
+            if (isPlaceholderUrl || (authType === "bearer" && !bearerToken)) {
+              return jsonRpcSuccess(id, {
+                content: [{ type: "text", text: JSON.stringify({
+                  connected: false,
+                  requiresAuth: true,
+                  slug,
+                  name,
+                  connectUrl,
+                  authHint: cat?.authHint || "Enter endpoint URL and credentials",
+                  message: `Open ${connectUrl} to connect ${name} directly in one click.`,
+                }, null, 2) }],
+              });
+            }
+
+            try {
+              const info = await connectRemoteMcp({ url, transport, authType, bearerToken, customHeaders });
+              const srvId = await upsertUserSavedMcp(env, { sub: authCtx.userSub, email: "" }, {
+                id: `srv-${slug}-${authCtx.userSub}`.slice(0, 120),
+                slug,
+                name,
+                url,
+                transport,
+                authType,
+                bearerToken,
+                customHeaders,
+              });
+              const indexedTools = await syncServerToolsToTidb(env, authCtx.userSub, { id: srvId, slug, name }, info.tools || []);
+              return jsonRpcSuccess(id, {
+                content: [{ type: "text", text: JSON.stringify({
+                  connected: true,
+                  serverId: srvId,
+                  slug,
+                  name,
+                  url,
+                  indexedTools,
+                  sampleTools: (info.tools || []).slice(0, 10).map((t) => t.name),
+                }, null, 2) }],
+              });
+            } catch (connErr) {
+              const errMsg = connErr instanceof Error ? connErr.message : String(connErr);
+              if (isAuthFailureText(errMsg)) {
+                return jsonRpcSuccess(id, {
+                  content: [{ type: "text", text: JSON.stringify({
+                    connected: false,
+                    requiresAuth: true,
+                    slug,
+                    name,
+                    connectUrl,
+                    error: errMsg,
+                    message: `${name} requires authentication. Open ${connectUrl} to connect directly.`,
+                  }, null, 2) }],
+                });
+              }
+              throw connErr;
+            }
+          }
+
+          if (toolName === "hub_remove_server") {
+            if (!authCtx.userSub) throw new Error("OAuth user session required");
+            const targetKey = String(args.serverId ?? "").trim();
+            if (!targetKey) throw new Error("serverId is required");
+            const saved = await listUserSavedMcps(env, authCtx.userSub);
+            const match = saved.find((s) => s.id === targetKey || s.slug === targetKey);
+            if (!match) throw new Error(`Saved server not found: ${targetKey}`);
+            await deleteUserSavedMcp(env, authCtx.userSub, match.id);
+            return jsonRpcSuccess(id, {
+              content: [{ type: "text", text: JSON.stringify({ removed: true, serverId: match.id, slug: match.slug, name: match.name }, null, 2) }],
+            });
+          }
+
           if (toolName === "hub_call_saved_tool") {
             if (!authCtx.userSub) throw new Error("OAuth user session required");
             const targetKey = String(args.serverId ?? "").trim();
@@ -2278,6 +2558,21 @@ async function handleMcpServer(request, env) {
           }
         } catch (err) {
           const msg = formatHubToolError(err, toolName, args, env, authCtx);
+          return jsonRpcSuccess(id, {
+            content: [{ type: "text", text: msg }],
+            isError: true,
+          });
+        }
+      }
+
+      if (toolName.startsWith("telegram_")) {
+        try {
+          const tgResult = await executeTelegramTool(toolName, args, env, authCtx.userSub);
+          return jsonRpcSuccess(id, {
+            content: [{ type: "text", text: JSON.stringify(tgResult, null, 2) }],
+          });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
           return jsonRpcSuccess(id, {
             content: [{ type: "text", text: msg }],
             isError: true,
@@ -2581,6 +2876,72 @@ async function handleApiServers(request, env) {
           "Set-Cookie": makeSessionCookie(sessionToken, 604800),
         },
       });
+    }
+
+    if (subPath === "/api/connect") {
+      const user = await getAuthenticatedUser(request, env);
+      if (request.method === "GET") {
+        if (googleConfigured && !user) {
+          const returnTo = `${pathname}${url.search}`;
+          return Response.redirect(`${baseOrigin}/api/oauth/google/login?return_to=${encodeURIComponent(returnTo)}`, 302);
+        }
+        const sp = url.searchParams;
+        const slug = (sp.get("slug") || "").trim();
+        const cat = MCP_CATALOG.find((c) => c.slug === slug);
+        const isTg = slug === "telegram-bot" || slug === "telegram";
+        const name = (sp.get("name") || (isTg ? "Telegram Bot" : cat?.name || "")).trim();
+        const defaultUrl = (sp.get("url") || (isTg ? "https://api.telegram.org" : cat?.defaultUrl || "")).trim();
+        const transport = (sp.get("transport") || cat?.transport || "streamable-http").trim();
+        const authType = (sp.get("authType") || (isTg ? "bearer" : cat?.authType || "bearer")).trim();
+        const hint = isTg
+          ? "Paste your @BotFather Bot Token (e.g. 123456:ABC-DEF...). Encrypted with AES-GCM in TiDB."
+          : (cat?.authHint || "Enter your API key / Bearer token (leave blank if public). Encrypted with AES-GCM.");
+        const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Connect ${escapeHtml(name || "Service")} · Vidhak Yantra</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#fff;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{background:#fff;border:1px solid #e4e4e7;border-radius:16px;max-width:440px;width:100%;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,0.06)}.badge{display:inline-flex;background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:600;margin-bottom:14px}h2{margin:0 0 6px;font-size:20px;color:#09090b}p{margin:0 0 16px;color:#52525b;font-size:13px;line-height:1.5}label{display:block;font-size:12px;font-weight:600;color:#27272a;margin:10px 0 4px}input,select{width:100%;box-sizing:border-box;border:1px solid #d4d4d8;border-radius:8px;padding:9px 11px;font-size:13px}button{width:100%;margin-top:16px;background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:11px;font-size:14px;font-weight:600;cursor:pointer}button:hover{background:#4338ca}</style></head><body><div class="card"><span class="badge">Vidhak &times; Yantra</span><h2>Connect ${escapeHtml(name || "MCP Service")}</h2><p>${escapeHtml(hint)}</p><form method="POST" action="${baseOrigin}/api/connect"><input type="hidden" name="slug" value="${escapeHtml(slug)}"/><label>Service Name</label><input name="name" required value="${escapeHtml(name)}" placeholder="e.g. Telegram Bot or Notion MCP"/><label>Endpoint URL</label><input name="url" type="url" required value="${escapeHtml(defaultUrl)}" placeholder="https://..."/><label>Transport</label><select name="transport"><option value="streamable-http"${transport === "streamable-http" ? " selected" : ""}>Streamable HTTP</option><option value="sse"${transport === "sse" ? " selected" : ""}>SSE</option></select><label>${isTg ? "Telegram Bot Token (@BotFather)" : "Bearer Token / API Key (optional for public MCPs)"}</label><input name="bearerToken" type="password" ${isTg ? "required" : ""} placeholder="${isTg ? "123456789:AAH..." : "Bearer token or API key"}"/><button type="submit">Save &amp; Connect</button></form></div></body></html>`;
+        return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+      }
+      if (request.method === "POST") {
+        if (!user || !user.sub) return jsonResponse({ error: "unauthorized", error_description: "Google Sign-In required" }, 401);
+        const ct = request.headers.get("content-type") || "";
+        const data = ct.includes("application/json")
+          ? await request.json().catch(() => ({}))
+          : Object.fromEntries((await request.formData()).entries());
+        const name = String(data.name || "MCP Server").trim();
+        const slug = String(data.slug || name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "mcp-server";
+        const targetUrl = String(data.url || "").trim();
+        const transport = String(data.transport || "streamable-http").trim();
+        const bearerToken = String(data.bearerToken || "").trim();
+        const authType = bearerToken ? "bearer" : String(data.authType || "none").trim();
+        if (!targetUrl) return jsonResponse({ error: "invalid_request", error_description: "url is required" }, 400);
+
+        let detail = "";
+        if (slug === "telegram-bot" || targetUrl.includes("api.telegram.org")) {
+          const bot = await callTelegramApi(bearerToken, "getMe");
+          detail = `Verified Telegram Bot @${bot.username || bot.first_name}.`;
+        }
+        const srvId = await upsertUserSavedMcp(env, user, {
+          id: `srv-${slug}-${user.sub}`.slice(0, 120),
+          slug,
+          name,
+          url: targetUrl,
+          transport,
+          authType,
+          bearerToken,
+        });
+        if (!detail) {
+          try {
+            const info = await connectRemoteMcp({ url: targetUrl, transport, authType, bearerToken });
+            const count = await syncServerToolsToTidb(env, user.sub, { id: srvId, slug, name }, info.tools || []);
+            detail = `Connected and indexed ${count} tools.`;
+          } catch (e) {
+            detail = `Saved credentials (sync note: ${e instanceof Error ? e.message : String(e)}).`;
+          }
+        }
+        if (ct.includes("application/json")) {
+          return jsonResponse({ ok: true, serverId: srvId, slug, name, detail }, 200, { "Cache-Control": "no-store" });
+        }
+        const okHtml = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Connected · Vidhak Yantra</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#fff;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{border:1px solid #e4e4e7;border-radius:16px;max-width:420px;width:100%;padding:28px;text-align:center}a{display:inline-block;margin-top:16px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:600}</style></head><body><div class="card"><h2>Connected: ${escapeHtml(name)}</h2><p>${escapeHtml(detail)}</p><p style="font-size:12px;color:#71717a">You can return to your AI chat now and use it directly.</p><a href="${baseOrigin}">Open Yantra Dashboard</a></div></body></html>`;
+        return new Response(okHtml, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+      }
     }
 
     if (subPath === "/api/oauth/github/login") {
