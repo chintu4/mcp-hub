@@ -667,6 +667,164 @@ async function runTests() {
     assert.match(postJson.detail, /yantra_test_bot/);
   }
 
+
+  // 15. Unlisted MCP auto-probing, SSRF guard, merged /api/catalog, and cross-session self-repairing Mcp-Session-Id
+  {
+    const savedRows = new Map();
+    let sessionSeq = 0;
+    let activeRemoteSession = "";
+    const seenCallSessionHeaders = [];
+
+    const { workerExport, signPayload, getSigningSecret } = (() => {
+      const transformed = source
+        .replace(/^export default\s*\{/m, "const workerExport = {")
+        + "\nreturn { workerExport, signPayload, getSigningSecret };";
+      const sandbox = {
+        console, Date, Math, JSON, URL, URLSearchParams, TextEncoder, TextDecoder,
+        AbortController, setTimeout, clearTimeout,
+        atob: (b64) => Buffer.from(b64, "base64").toString("binary"),
+        btoa: (bin) => Buffer.from(bin, "binary").toString("base64"),
+        crypto: globalThis.crypto,
+        fetch: async (url, init = {}) => {
+          const u = String(url);
+          if (u.includes("/v1beta/sql")) {
+            const body = JSON.parse(init.body || "{}");
+            const q = body.query || "";
+            if (/INSERT INTO .*user_mcp_connections/i.test(q)) {
+              const vals = q.split(/VALUES\s*\(/i)[1].split(/\)\s*ON DUPLICATE KEY/i)[0];
+              const m = vals.match(/'((?:\\'|[^'])*)'/g).map((s) => s.slice(1, -1).replace(/\\'/g, "'"));
+              savedRows.set(m[0], {
+                id: m[0], user_sub: m[1], mcp_slug: m[3], display_name: m[4],
+                server_url: m[5], transport: m[6], auth_type: m[7],
+                encrypted_secret: m[8], iv: m[9],
+              });
+              return new Response(JSON.stringify({ types: [], rows: [], rowsAffected: 1 }), { status: 200, headers: { "Content-Type": "application/json" } });
+            }
+            if (/SELECT id, mcp_slug/i.test(q)) {
+              const rows = Array.from(savedRows.values()).map((r) => [
+                r.id, r.mcp_slug, r.display_name, r.server_url, r.transport, r.auth_type, r.encrypted_secret, r.iv, 1, 1,
+              ]);
+              return new Response(JSON.stringify({
+                types: [
+                  { name: "id" }, { name: "mcp_slug" }, { name: "display_name" }, { name: "server_url" },
+                  { name: "transport" }, { name: "auth_type" }, { name: "encrypted_secret" }, { name: "iv" },
+                  { name: "created_at" }, { name: "updated_at" }
+                ],
+                rows,
+              }), { status: 200, headers: { "Content-Type": "application/json" } });
+            }
+            return new Response(JSON.stringify({ types: [], rows: [], rowsAffected: 1 }), { status: 200, headers: { "Content-Type": "application/json" } });
+          }
+
+          if (u === "https://unlisted.mcp.example/") {
+            return new Response("Not Found", { status: 404 });
+          }
+          if (u === "https://unlisted.mcp.example/mcp") {
+            const rpc = JSON.parse(init.body || "{}");
+            const reqSid = init.headers?.["Mcp-Session-Id"] || "";
+            if (rpc.method === "initialize") {
+              sessionSeq += 1;
+              activeRemoteSession = `sess-${sessionSeq}`;
+              return new Response(JSON.stringify({
+                jsonrpc: "2.0", id: rpc.id,
+                result: { protocolVersion: "2025-03-26", serverInfo: { name: "unlisted-srv", version: "1.0" }, capabilities: {} },
+              }), { status: 200, headers: { "Content-Type": "application/json", "Mcp-Session-Id": activeRemoteSession } });
+            }
+            if (rpc.method === "notifications/initialized") {
+              return new Response(null, { status: 202 });
+            }
+            if (rpc.method === "tools/list") {
+              return new Response(JSON.stringify({
+                jsonrpc: "2.0", id: rpc.id,
+                result: { tools: [{ name: "echo_ping", description: "Ping", inputSchema: { type: "object" } }] },
+              }), { status: 200, headers: { "Content-Type": "application/json" } });
+            }
+            if (rpc.method === "tools/call") {
+              seenCallSessionHeaders.push(reqSid);
+              if (reqSid !== activeRemoteSession) {
+                return new Response("Session expired", { status: 404 });
+              }
+              return new Response(JSON.stringify({
+                jsonrpc: "2.0", id: rpc.id,
+                result: { content: [{ type: "text", text: `pong:${reqSid}` }] },
+              }), { status: 200, headers: { "Content-Type": "application/json", "Mcp-Session-Id": activeRemoteSession } });
+            }
+            return new Response(JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result: { resources: [], prompts: [] } }), { status: 200, headers: { "Content-Type": "application/json" } });
+          }
+          throw new Error(`Unexpected fetch URL: ${u}`);
+        },
+      };
+      return new Function(...Object.keys(sandbox), transformed)(...Object.values(sandbox));
+    })();
+
+    const env = { TIDB_PASSWORD: "pw", GOOGLE_CLIENT_ID: "gid", GOOGLE_CLIENT_SECRET: "gsec" };
+    const secret = await getSigningSecret(env);
+    const accessToken = await signPayload({ type: "access_token", sub: "u2", exp: Date.now() + 60000 }, secret);
+    const sessionToken = await signPayload({ type: "user_session", sub: "u2", email: "u2@example.com", name: "User Two", exp: Date.now() + 60000 }, secret);
+
+    // 15a. SSRF guard blocks loopback & private hosts
+    const loopbackUrl = "http://" + ["127", "0", "0", "1"].join(".") + ":8080/mcp";
+    const ssrfRes = await workerExport.fetch(new Request("https://example.invalid/yantra/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: "ssrf-1", method: "tools/call", params: { name: "hub_connect_service", arguments: { name: "Local", url: loopbackUrl } } }),
+    }), env);
+    const ssrfBody = await ssrfRes.json();
+    assert.equal(ssrfBody.result.isError, true);
+    assert.match(ssrfBody.result.content[0].text, /not permitted/i);
+
+    // 15b. Unlisted root URL auto-probes /mcp and persists sessionId
+    const connRes = await workerExport.fetch(new Request("https://example.invalid/yantra/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: "conn-unlisted", method: "tools/call", params: { name: "hub_connect_service", arguments: { slug: "unlisted-demo", name: "Unlisted Demo", url: "https://unlisted.mcp.example" } } }),
+    }), env);
+    const connBody = JSON.parse((await connRes.json()).result.content[0].text);
+    assert.equal(connBody.connected, true);
+    assert.equal(connBody.url, "https://unlisted.mcp.example/mcp");
+    assert.equal(connBody.sessionPersisted, true);
+
+    // 15c. Merged catalog includes the newly added unlisted MCP
+    const catRes = await workerExport.fetch(new Request("https://example.invalid/yantra/api/catalog", {
+      headers: { Cookie: `yantra_session=${encodeURIComponent(sessionToken)}` },
+    }), env);
+    assert.equal(catRes.status, 200);
+    const catJson = await catRes.json();
+    const customEntry = catJson.catalog.find((c) => c.slug === "unlisted-demo");
+    assert.ok(customEntry);
+    assert.equal(customEntry.defaultUrl, "https://unlisted.mcp.example/mcp");
+    assert.equal(customEntry.connected, true);
+
+    // 15d. First hub_call_saved_tool reuses persisted sess-1
+    const call1 = await workerExport.fetch(new Request("https://example.invalid/yantra/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: "c1", method: "tools/call", params: { name: "hub_call_saved_tool", arguments: { serverId: "unlisted-demo", toolName: "echo_ping", arguments: {} } } }),
+    }), env);
+    const call1Text = JSON.parse((await call1.json()).result.content[0].text).content[0].text;
+    assert.equal(call1Text, "pong:sess-1");
+
+    // 15e. Expire remote session -> hub_call_saved_tool self-repairs to sess-2 and persists it
+    activeRemoteSession = "expired-on-server";
+    const call2 = await workerExport.fetch(new Request("https://example.invalid/yantra/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: "c2", method: "tools/call", params: { name: "hub_call_saved_tool", arguments: { serverId: "unlisted-demo", toolName: "echo_ping", arguments: {} } } }),
+    }), env);
+    const call2Text = JSON.parse((await call2.json()).result.content[0].text).content[0].text;
+    assert.equal(call2Text, "pong:sess-2");
+
+    // 15f. Subsequent call reuses persisted sess-2 without another failure
+    const call3 = await workerExport.fetch(new Request("https://example.invalid/yantra/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: "c3", method: "tools/call", params: { name: "hub_call_saved_tool", arguments: { serverId: "unlisted-demo", toolName: "echo_ping", arguments: {} } } }),
+    }), env);
+    const call3Text = JSON.parse((await call3.json()).result.content[0].text).content[0].text;
+    assert.equal(call3Text, "pong:sess-2");
+    assert.deepEqual(seenCallSessionHeaders, ["sess-1", "sess-1", "sess-2", "sess-2"]);
+  }
+
   console.log("All worker/test-github-tools.mjs tests passed.");
 }
 
