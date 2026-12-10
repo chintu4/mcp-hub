@@ -149,11 +149,21 @@
       </div>
     </div>
 
-    <section class="mt-10 pt-8 border-t border-zinc-800">
-      <div class="mb-4">
-        <h2 class="text-base font-semibold text-white">MCP Integration Catalog</h2>
-        <p class="text-xs text-zinc-400 mt-0.5">Quick-add templates for Bluesky MCP, Composio, Cloudflare Workers, GitHub, Linear, and Notion.</p>
+    <section class="mt-10 pt-8 border-t border-zinc-800 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold text-white">MCP Integration Catalog (<span id="catalogCount">0</span>)</h2>
+          <p class="text-xs text-zinc-400 mt-0.5">Search and quick-add templates across Aggregators, Social, Cloud, Developer, Databases, Productivity, AI, and Bridges.</p>
+        </div>
+        <input
+          id="catalogSearchInput"
+          type="text"
+          oninput="setCatalogSearch(this.value)"
+          placeholder="Search MCPs (e.g. supabase, vercel, github, exa)..."
+          class="w-full sm:w-72 rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-indigo-500"
+        />
       </div>
+      <div id="catalogCategories" class="flex flex-wrap gap-1.5"></div>
       <div id="catalogGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
     </section>
   </div>
@@ -219,17 +229,71 @@
     document.getElementById('gatewayUrl').textContent = window.location.origin + '/yantra/mcp';
 
     const CATALOG = [
-      { slug: 'bluesky-mcp', name: 'Bluesky MCP', category: 'Social', description: 'Search Bluesky posts, read feeds, inspect profiles, and analyse AT Protocol accounts.', defaultUrl: 'https://bluesky.bot/api/mcp', transport: 'streamable-http', authType: 'none' },
-      { slug: 'composio-mcp', name: 'Composio MCP', category: 'Aggregator', description: 'Connect your Composio-hosted MCP endpoint (GitHub, Gmail, Slack, Notion, Linear, 250+ apps).', defaultUrl: 'https://mcp.composio.dev/your-server-id', transport: 'streamable-http', authType: 'bearer' },
-      { slug: 'cloudflare-worker-mcp', name: 'Cloudflare Worker MCP', category: 'Edge', description: 'Remote Streamable HTTP MCP server deployed on Cloudflare Workers.', defaultUrl: 'https://your-worker.workers.dev/mcp', transport: 'streamable-http', authType: 'bearer' },
-      { slug: 'github-mcp', name: 'GitHub Full MCP (Repos + Workflows)', category: 'Developer Tools', description: 'Manage repos, files, branches, PRs, issues, and GitHub Actions workflows via Yantra MCP.', defaultUrl: 'https://api.githubcopilot.com/mcp/', transport: 'streamable-http', authType: 'bearer' },
-      { slug: 'linear-mcp', name: 'Linear MCP', category: 'Productivity', description: 'Create and update Linear issues, projects, cycles, and workflows.', defaultUrl: 'https://mcp.linear.app/mcp', transport: 'streamable-http', authType: 'bearer' },
-      { slug: 'notion-mcp', name: 'Notion MCP', category: 'Knowledge Base', description: 'Search pages, update databases, and manage Notion workspace content.', defaultUrl: 'https://mcp.notion.com/mcp', transport: 'streamable-http', authType: 'bearer' }
+      { slug: 'composio-mcp', name: 'Composio MCP', category: 'Aggregator', description: '[Official Aggregator] Connect your Composio-hosted MCP endpoint (GitHub, Gmail, Google Drive, Slack, Notion, Linear, X, Reddit, and 250+ apps).', defaultUrl: 'https://mcp.composio.dev/your-server-id', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'zapier-mcp', name: 'Zapier MCP', category: 'Aggregator', description: '[Official Aggregator] Access 7,000+ app actions (Gmail, Slack, Notion, Google Drive, X, LinkedIn, CRM) from a single Zapier MCP endpoint.', defaultUrl: 'https://mcp.zapier.com/api/mcp/s/your-server-key/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'pipedream-mcp', name: 'Pipedream MCP', category: 'Aggregator', description: '[Official Aggregator] Access 2,500+ APIs and 10,000+ prebuilt tools with dedicated remote MCP endpoints.', defaultUrl: 'https://mcp.pipedream.com', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'bluesky-mcp', name: 'Bluesky MCP', category: 'Social', description: '[Community] Search Bluesky posts, read feeds, and inspect profiles via AT Protocol / Bluesky MCP.', defaultUrl: 'https://bluesky.bot/api/mcp', transport: 'streamable-http', authType: 'none' },
+      { slug: 'postlake-social-mcp', name: 'PostLake Social MCP (X, LinkedIn, YouTube)', category: 'Social', description: '[Hosted] Publish, schedule, and read analytics across X, LinkedIn, Instagram, TikTok, Threads, Bluesky, and YouTube from one MCP endpoint.', defaultUrl: 'https://api.postlake.dev/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'weir-x-reddit-mcp', name: 'X (Twitter) & Reddit MCP (Weir)', category: 'Social', description: '[Community] Read-only search and data access for X (Twitter) and Reddit posts, threads, profiles, and monitors.', defaultUrl: 'https://api.weirapp.io/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'x-twitter-bridge', name: 'X (Twitter) MCP (Bridge)', category: 'Social', description: '[Community / Bridge] Connect a self-hosted X/Twitter MCP server via supergateway + Cloudflare Tunnel.', defaultUrl: 'https://your-x-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'reddit-bridge', name: 'Reddit MCP (Bridge)', category: 'Social', description: '[Community / Bridge] Browse subreddits, posts, and comments via a self-hosted Reddit MCP tunnel.', defaultUrl: 'https://your-reddit-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'linkedin-bridge', name: 'LinkedIn MCP (Bridge)', category: 'Social', description: '[Community / Bridge] Access LinkedIn profiles, posts, and job search via local/tunnel MCP or Composio.', defaultUrl: 'https://your-linkedin-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'discord-bridge', name: 'Discord MCP (Bridge)', category: 'Social', description: '[Community / Bridge] Read and send Discord messages, manage channels, and inspect servers via Discord Bot MCP.', defaultUrl: 'https://your-discord-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'telegram-bridge', name: 'Telegram MCP (Bridge)', category: 'Social', description: '[Community / Bridge] Read chats and send messages via Telegram Bot API / MTProto MCP tunnel.', defaultUrl: 'https://your-telegram-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'cloudflare-api-mcp', name: 'Cloudflare API MCP', category: 'Cloud', description: '[Official] Full Cloudflare API (2,500+ endpoints across Workers, Pages, R2, DNS, Zero Trust) via Search & Execute.', defaultUrl: 'https://mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'cloudflare-docs-mcp', name: 'Cloudflare Docs MCP', category: 'Cloud', description: '[Official] Search Cloudflare developer documentation, Workers guides, and API references.', defaultUrl: 'https://docs.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'none' },
+      { slug: 'cloudflare-browser-mcp', name: 'Cloudflare Browser Run MCP', category: 'Cloud', description: '[Official] Fetch live web pages, convert HTML to Markdown, and capture screenshots via Cloudflare Browser Rendering.', defaultUrl: 'https://browser.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'cloudflare-observability-mcp', name: 'Cloudflare Observability MCP', category: 'Cloud', description: '[Official] Query Cloudflare Workers logs, invocations, and analytics telemetry.', defaultUrl: 'https://observability.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'cloudflare-builds-mcp', name: 'Cloudflare Workers Builds MCP', category: 'Cloud', description: '[Official] Inspect and manage Cloudflare Workers CI builds and build logs.', defaultUrl: 'https://builds.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'cloudflare-radar-mcp', name: 'Cloudflare Radar MCP', category: 'Cloud', description: '[Official] Explore global internet traffic, routing, ASN, and security trends from Cloudflare Radar.', defaultUrl: 'https://radar.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'vercel-platform-mcp', name: 'Vercel Official MCP', category: 'Cloud', description: '[Official] Manage Vercel projects, deployments, domains, and build logs.', defaultUrl: 'https://mcp.vercel.com', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'netlify-mcp', name: 'Netlify MCP', category: 'Cloud', description: '[Official] Create, deploy, and manage Netlify sites, builds, and environment variables.', defaultUrl: 'https://netlify-mcp.netlify.app/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'render-mcp', name: 'Render MCP', category: 'Cloud', description: '[Official] Deploy and inspect Render web services, databases, and logs.', defaultUrl: 'https://mcp.render.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'heroku-mcp', name: 'Heroku MCP', category: 'Cloud', description: '[Official] Manage Heroku apps, dynos, add-ons, and release logs.', defaultUrl: 'https://mcp.heroku.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'microsoft-entra-mcp', name: 'Microsoft Enterprise MCP', category: 'Cloud', description: '[Official] Query Microsoft Entra security posture, access governance, and audit telemetry via Graph API.', defaultUrl: 'https://mcp.svc.cloud.microsoft/enterprise', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'aws-mcp-bridge', name: 'AWS MCP (Bridge)', category: 'Cloud', description: '[Official / Bridge] Expose awslabs.aws-api-mcp-server or Bedrock KB Retrieval over HTTPS via supergateway.', defaultUrl: 'https://your-aws-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'azure-mcp-bridge', name: 'Azure MCP (Bridge)', category: 'Cloud', description: '[Official / Bridge] Expose Microsoft @azure/mcp (Storage, Cosmos DB, AKS, Azure CLI) over HTTPS via supergateway.', defaultUrl: 'https://your-azure-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'gcp-mcp-bridge', name: 'Google Cloud MCP (Bridge)', category: 'Cloud', description: '[Official / Bridge] Manage Compute Engine, GKE, BigQuery, and Cloud Run via Google Cloud MCP tunnel.', defaultUrl: 'https://your-gcp-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'github-mcp', name: 'GitHub Full MCP (Repos + Workflows)', category: 'Developer', description: '[Official] Manage repos, files, branches, PRs, issues, and GitHub Actions workflows via Yantra MCP.', defaultUrl: 'https://api.githubcopilot.com/mcp/', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'gitlab-mcp', name: 'GitLab MCP', category: 'Developer', description: '[Official] Manage GitLab projects, issues, merge requests, and CI/CD pipelines.', defaultUrl: 'https://gitlab.com/api/v4/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'sentry-mcp', name: 'Sentry MCP', category: 'Developer', description: '[Official] Inspect Sentry issues, stack traces, and releases across your projects.', defaultUrl: 'https://mcp.sentry.dev/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'rootly-mcp', name: 'Rootly MCP', category: 'Developer', description: '[Official] Manage Rootly incidents, alerts, postmortems, and on-call schedules.', defaultUrl: 'https://mcp.rootly.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'figma-mcp', name: 'Figma MCP', category: 'Developer', description: '[Official] Read Figma design files, inspect frames/tokens, and convert components into code.', defaultUrl: 'https://mcp.figma.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'deepwiki-mcp', name: 'DeepWiki MCP', category: 'Developer', description: '[Official] Ask questions and explore architecture docs for any public GitHub repository.', defaultUrl: 'https://mcp.deepwiki.com/mcp', transport: 'streamable-http', authType: 'none' },
+      { slug: 'context7-mcp', name: 'Context7 MCP', category: 'Developer', description: '[Official] Fetch up-to-date, version-specific documentation and code examples for libraries.', defaultUrl: 'https://mcp.context7.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'docker-mcp-bridge', name: 'Docker MCP (Bridge)', category: 'Developer', description: '[Official / Bridge] Manage Docker containers, images, compose stacks, and volumes via Docker MCP Toolkit tunnel.', defaultUrl: 'https://your-docker-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'kubernetes-mcp-bridge', name: 'Kubernetes MCP (Bridge)', category: 'Developer', description: '[Community / Bridge] Inspect Kubernetes pods, logs, deployments, and namespaces via tunnel bridge.', defaultUrl: 'https://your-k8s-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'supabase-mcp', name: 'Supabase MCP', category: 'Databases', description: '[Official] Run SQL, inspect schemas, manage migrations, Edge Functions, Auth, and Storage on Supabase.', defaultUrl: 'https://mcp.supabase.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'neon-mcp', name: 'Neon Postgres MCP', category: 'Databases', description: '[Official] Provision and query Neon serverless Postgres projects, branches, and databases.', defaultUrl: 'https://mcp.neon.tech/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'prisma-mcp', name: 'Prisma MCP', category: 'Databases', description: '[Official] Manage Prisma Postgres databases, schemas, and migrations.', defaultUrl: 'https://mcp.prisma.io/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'mongodb-atlas-mcp', name: 'MongoDB Atlas MCP', category: 'Databases', description: '[Official] Query MongoDB Atlas clusters and manage collections and indexes remotely.', defaultUrl: 'https://mcp.mongodb.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'postgres-mcp-bridge', name: 'PostgreSQL MCP (Bridge)', category: 'Databases', description: '[Official / Bridge] Schema inspection and guarded SQL queries against PostgreSQL via supergateway.', defaultUrl: 'https://your-postgres-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'mongodb-mcp-bridge', name: 'MongoDB MCP (Bridge)', category: 'Databases', description: '[Official / Bridge] Query local/self-hosted MongoDB collections, infer schemas, and run aggregation pipelines.', defaultUrl: 'https://your-mongodb-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'redis-mcp-bridge', name: 'Redis MCP (Bridge)', category: 'Databases', description: '[Official / Bridge] Read/write Redis keys, hashes, streams, and inspect server stats via tunnel bridge.', defaultUrl: 'https://your-redis-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'notion-mcp', name: 'Notion MCP', category: 'Productivity', description: '[Official] Search pages, update databases, and manage Notion workspace content.', defaultUrl: 'https://mcp.notion.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'linear-mcp', name: 'Linear MCP', category: 'Productivity', description: '[Official] Create and update Linear issues, projects, cycles, and team workflows.', defaultUrl: 'https://mcp.linear.app/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'atlassian-mcp', name: 'Atlassian (Jira & Confluence) MCP', category: 'Productivity', description: '[Official] Search and update Jira issues, Confluence pages, and Compass components.', defaultUrl: 'https://mcp.atlassian.com/v2/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'asana-mcp', name: 'Asana MCP', category: 'Productivity', description: '[Official] Manage Asana tasks, projects, goals, and team portfolios.', defaultUrl: 'https://mcp.asana.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'clickup-mcp', name: 'ClickUp MCP', category: 'Productivity', description: '[Official] Manage ClickUp tasks, docs, lists, and spaces.', defaultUrl: 'https://mcp.clickup.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'monday-mcp', name: 'monday.com MCP', category: 'Productivity', description: '[Official] Manage monday.com boards, items, columns, and updates.', defaultUrl: 'https://mcp.monday.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'slack-mcp-bridge', name: 'Slack MCP (Bridge)', category: 'Productivity', description: '[Community / Bridge] Read channels, post messages, and search threads (or use Composio MCP).', defaultUrl: 'https://your-slack-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'gmail-mcp-bridge', name: 'Gmail MCP (Bridge)', category: 'Productivity', description: '[Community / Bridge] Search threads, read messages, and create drafts (or use Composio MCP).', defaultUrl: 'https://your-gmail-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'gdrive-mcp-bridge', name: 'Google Drive MCP (Bridge)', category: 'Productivity', description: '[Community / Bridge] Search and read Google Drive files and Docs (or use Composio MCP).', defaultUrl: 'https://your-gdrive-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'huggingface-mcp', name: 'Hugging Face MCP', category: 'AI', description: '[Official] Search models, datasets, Spaces, and papers, and invoke Gradio Spaces via Hugging Face MCP.', defaultUrl: 'https://huggingface.co/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'exa-mcp', name: 'Exa Search MCP', category: 'AI', description: '[Official] Neural web search and research returning clean, full-page contents.', defaultUrl: 'https://mcp.exa.ai/mcp', transport: 'streamable-http', authType: 'none' },
+      { slug: 'brightdata-mcp', name: 'Bright Data MCP', category: 'AI', description: '[Official] Web scraping, structured extraction, and SERP data through a managed proxy network.', defaultUrl: 'https://mcp.brightdata.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'openai-mcp-bridge', name: 'OpenAI MCP (Bridge)', category: 'AI', description: '[Community / Bridge] Access OpenAI Responses, Assistants, Vector Stores, and Embeddings via tunnel bridge.', defaultUrl: 'https://your-openai-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'anthropic-mcp-bridge', name: 'Anthropic MCP (Bridge)', category: 'AI', description: '[Community / Bridge] Access Anthropic Messages, Batches, and Files API via tunnel bridge.', defaultUrl: 'https://your-anthropic-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'cloudflare-worker-mcp', name: 'Cloudflare Worker MCP', category: 'Custom / Edge', description: 'Remote Streamable HTTP or SSE MCP server deployed on Cloudflare Workers.', defaultUrl: 'https://your-worker.workers.dev/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'vercel-mcp', name: 'Vercel Hosted MCP', category: 'Custom / Edge', description: 'Any custom Next.js / TypeScript MCP server deployed on Vercel (/mcp or /api/mcp).', defaultUrl: 'https://your-app.vercel.app/mcp', transport: 'streamable-http', authType: 'none' },
+      { slug: 'custom-sse-bridge', name: 'Local / Tunnel Bridge (SSE)', category: 'Bridge', description: 'Connect to any local stdio MCP exposed over HTTPS via supergateway + Cloudflare Tunnel / ngrok.', defaultUrl: 'https://your-tunnel-url.trycloudflare.com/sse', transport: 'sse', authType: 'none' }
     ];
 
     let servers = [];
     let selectedServerId = null;
     let selectedTool = null;
+    let catalogSearchQuery = '';
+    let selectedCatalogCategory = 'All';
 
     function loadState() {
       try {
@@ -473,10 +537,47 @@
       }
     }
 
+    function setCatalogSearch(val) {
+      catalogSearchQuery = String(val || '').trim().toLowerCase();
+      renderCatalog();
+    }
+
+    function setCatalogCategory(cat) {
+      selectedCatalogCategory = cat || 'All';
+      renderCatalog();
+    }
+
     function renderCatalog() {
+      const catsEl = document.getElementById('catalogCategories');
+      const categories = ['All', ...Array.from(new Set(CATALOG.map(c => c.category)))];
+      catsEl.innerHTML = '';
+      for (const cat of categories) {
+        const active = selectedCatalogCategory === cat;
+        const btn = document.createElement('button');
+        btn.className = `px-3 py-1 rounded-full text-xs font-medium border transition ${active ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'}`;
+        btn.textContent = cat;
+        btn.onclick = () => setCatalogCategory(cat);
+        catsEl.appendChild(btn);
+      }
+
+      const filtered = CATALOG.filter(item => {
+        const matchCat = selectedCatalogCategory === 'All' || item.category === selectedCatalogCategory;
+        const matchQ = !catalogSearchQuery ||
+          item.name.toLowerCase().includes(catalogSearchQuery) ||
+          item.category.toLowerCase().includes(catalogSearchQuery) ||
+          item.description.toLowerCase().includes(catalogSearchQuery) ||
+          item.defaultUrl.toLowerCase().includes(catalogSearchQuery);
+        return matchCat && matchQ;
+      });
+
+      document.getElementById('catalogCount').textContent = String(filtered.length);
       const grid = document.getElementById('catalogGrid');
       grid.innerHTML = '';
-      for (const item of CATALOG) {
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="col-span-full rounded-xl bg-zinc-900/50 border border-zinc-800 p-6 text-center text-xs text-zinc-400">No matching MCP templates found.</div>';
+        return;
+      }
+      for (const item of filtered) {
         const card = document.createElement('div');
         card.className = 'rounded-xl bg-zinc-900/60 border border-zinc-800 p-4 flex flex-col justify-between gap-3';
         card.innerHTML = `
