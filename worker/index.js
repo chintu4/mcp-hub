@@ -3721,12 +3721,29 @@ async function handleApiServers(request, env) {
     <div class="hero">
       <span class="badge">Simple, Transparent Pricing</span>
       <h1>One gateway for all your MCPs &amp; aggregators</h1>
-      <p>Connect GitHub, Composio, Zapier, databases, and custom MCP servers in seconds with encrypted credentials and OAuth 2.1.</p>
+      <p style="margin:10px 0 8px;font-size:18px;font-weight:600;font-style:italic;color:#4f46e5;">&ldquo;Invest in what makes you better.&rdquo;</p>
+      <p>Start free with basic limits, or unlock unlimited MCPs and aggregators for just &#8377;1/month.</p>
     </div>
-    <div class="grid">
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr));">
+      <div class="card">
+        <div>
+          <p class="plan-name" style="color:#71717a;">Starter</p>
+          <div class="price-row">
+            <span class="price">Free</span>
+          </div>
+          <p class="desc">Try Yantra MCP Hub with certain usage limits only.</p>
+          <ul>
+            <li>Up to 2 connected MCP servers</li>
+            <li>Limited monthly tool calls</li>
+            <li>AES-GCM encrypted credential vault</li>
+            <li>Standard OAuth 2.1 access</li>
+          </ul>
+        </div>
+        <a class="cta secondary" href="${baseOrigin}">Start Free (Limited)</a>
+      </div>
       <div class="card featured">
         <div>
-          <p class="plan-name">Individual</p>
+          <p class="plan-name">Individual &middot; Best Value</p>
           <div class="price-row">
             <span class="price">&#8377;1</span>
             <span class="period">/ month</span>
