@@ -1,25 +1,36 @@
 import Link from "next/link";
 import { Check, Layers, Mail } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 export default function PricingPage() {
   return (
-    <div className="min-h-screen bg-white text-zinc-900">
-      <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur-md">
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
           <Link href="/" className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-primary ring-1 ring-indigo-200">
               <Layers className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-base font-semibold tracking-tight text-zinc-900">
+                <span className="text-base font-semibold tracking-tight">
                   Yantra MCP Hub
                 </span>
-                <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
+                <Badge variant="secondary" className="border-indigo-200 bg-indigo-50 text-[10px] uppercase tracking-wide text-indigo-700">
                   Vidhak
-                </span>
+                </Badge>
               </div>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-muted-foreground">
                 Powered by Vidhak &middot; B2C &amp; B2B MCP Gateway
               </p>
             </div>
@@ -27,7 +38,7 @@ export default function PricingPage() {
 
           <Link
             href="/"
-            className="inline-flex items-center rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50"
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
           >
             Back to Dashboard
           </Link>
@@ -36,108 +47,114 @@ export default function PricingPage() {
 
       <main className="mx-auto max-w-5xl px-4 py-14 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
-          <span className="inline-flex rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+          <Badge variant="secondary" className="border-indigo-200 bg-indigo-50 text-indigo-700">
             Simple, Transparent Pricing
-          </span>
-          <h1 className="mt-4 text-3xl font-bold tracking-tight text-zinc-900 sm:text-4xl">
+          </Badge>
+          <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
             One gateway for all your MCPs &amp; aggregators
           </h1>
-          <p className="mt-3 text-base text-zinc-600">
+          <p className="mt-3 text-base text-muted-foreground">
             Connect GitHub, Composio, Zapier, databases, and custom MCP servers in seconds with encrypted credentials and OAuth 2.1.
           </p>
         </div>
 
         <div className="mt-12 grid gap-6 md:grid-cols-2">
-          <div className="flex flex-col justify-between rounded-2xl border border-indigo-300 bg-white p-7 shadow-sm ring-1 ring-indigo-100">
+          <Card className="flex flex-col justify-between border-indigo-300 ring-1 ring-indigo-100">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-                Individual
-              </p>
-              <div className="mt-3 flex items-baseline gap-1.5">
-                <span className="text-4xl font-bold tracking-tight text-zinc-900">
-                  ₹1
-                </span>
-                <span className="text-sm text-zinc-500">/ month</span>
-              </div>
-              <p className="mt-2 text-sm text-zinc-600">
-                Just ₹1 per month for personal AI workflows, aggregators, and remote MCP tools.
-              </p>
-              <ul className="mt-6 space-y-3 text-sm text-zinc-700">
-                <li className="flex items-center gap-2">
-                  <Check className="h-4 w-4 shrink-0 text-indigo-600" />
-                  Unlimited MCP &amp; aggregator connections
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="h-4 w-4 shrink-0 text-indigo-600" />
-                  One-click OAuth &amp; reauthorization flows
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="h-4 w-4 shrink-0 text-indigo-600" />
-                  AES-GCM encrypted credential vault
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="h-4 w-4 shrink-0 text-indigo-600" />
-                  Fast TiDB tool indexing &amp; search
-                </li>
-              </ul>
+              <CardHeader>
+                <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                  Individual
+                </p>
+                <CardTitle className="mt-2 flex items-baseline gap-1.5 text-4xl font-bold tracking-tight">
+                  <span>₹1</span>
+                  <span className="text-sm font-normal text-muted-foreground">/ month</span>
+                </CardTitle>
+                <CardDescription className="pt-1">
+                  Just ₹1 per month for personal AI workflows, aggregators, and remote MCP tools.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ul className="space-y-3 text-sm text-zinc-700">
+                  <li className="flex items-center gap-2">
+                    <Check className="h-4 w-4 shrink-0 text-primary" />
+                    Unlimited MCP &amp; aggregator connections
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="h-4 w-4 shrink-0 text-primary" />
+                    One-click OAuth &amp; reauthorization flows
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="h-4 w-4 shrink-0 text-primary" />
+                    AES-GCM encrypted credential vault
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="h-4 w-4 shrink-0 text-primary" />
+                    Fast TiDB tool indexing &amp; search
+                  </li>
+                </ul>
+              </CardContent>
             </div>
+            <CardFooter>
+              <Link
+                href="/"
+                className={cn(buttonVariants({ variant: "default", size: "lg" }), "w-full")}
+              >
+                Get Started for ₹1/month
+              </Link>
+            </CardFooter>
+          </Card>
 
-            <Link
-              href="/"
-              className="mt-8 inline-flex w-full items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
-            >
-              Get Started for ₹1/month
-            </Link>
-          </div>
-
-          <div className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-7 shadow-sm">
+          <Card className="flex flex-col justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-                Business
-              </p>
-              <div className="mt-3 flex items-baseline gap-1.5">
-                <span className="text-4xl font-bold tracking-tight text-zinc-900">
+              <CardHeader>
+                <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                  Business
+                </p>
+                <CardTitle className="mt-2 text-4xl font-bold tracking-tight">
                   Custom
-                </span>
-              </div>
-              <p className="mt-2 text-sm text-zinc-600">
-                For teams and enterprises needing shared B2B workspaces, custom integrations, and dedicated support.
-              </p>
-              <ul className="mt-6 space-y-3 text-sm text-zinc-700">
-                <li className="flex items-center gap-2">
-                  <Check className="h-4 w-4 shrink-0 text-indigo-600" />
-                  Shared organization workspaces &amp; RBAC
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="h-4 w-4 shrink-0 text-indigo-600" />
-                  Custom MCP connectors &amp; aggregator bridges
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="h-4 w-4 shrink-0 text-indigo-600" />
-                  Dedicated Cloudflare &amp; TiDB deployment
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="h-4 w-4 shrink-0 text-indigo-600" />
-                  Priority onboarding &amp; SLA support
-                </li>
-              </ul>
+                </CardTitle>
+                <CardDescription className="pt-1">
+                  For teams and enterprises needing shared B2B workspaces, custom integrations, and dedicated support.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ul className="space-y-3 text-sm text-zinc-700">
+                  <li className="flex items-center gap-2">
+                    <Check className="h-4 w-4 shrink-0 text-primary" />
+                    Shared organization workspaces &amp; RBAC
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="h-4 w-4 shrink-0 text-primary" />
+                    Custom MCP connectors &amp; aggregator bridges
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="h-4 w-4 shrink-0 text-primary" />
+                    Dedicated Cloudflare &amp; TiDB deployment
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="h-4 w-4 shrink-0 text-primary" />
+                    Priority onboarding &amp; SLA support
+                  </li>
+                </ul>
+              </CardContent>
             </div>
-
-            <a
-              href="mailto:connect@vidhak.com?subject=Vidhak%20Yantra%20Business%20Plan"
-              className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-900 transition hover:bg-zinc-50"
-            >
-              <Mail className="h-4 w-4" />
-              Contact connect@vidhak.com
-            </a>
-          </div>
+            <CardFooter>
+              <a
+                href="mailto:connect@vidhak.com?subject=Vidhak%20Yantra%20Business%20Plan"
+                className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-full")}
+              >
+                <Mail className="h-4 w-4" />
+                Contact connect@vidhak.com
+              </a>
+            </CardFooter>
+          </Card>
         </div>
 
-        <p className="mt-10 text-center text-sm text-zinc-500">
+        <p className="mt-10 text-center text-sm text-muted-foreground">
           Questions or custom business requirements? Reach out at{" "}
           <a
             href="mailto:connect@vidhak.com"
-            className="font-medium text-indigo-600 hover:underline"
+            className="font-medium text-primary hover:underline"
           >
             connect@vidhak.com
           </a>
