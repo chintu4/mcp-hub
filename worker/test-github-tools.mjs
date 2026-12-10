@@ -985,6 +985,18 @@ async function runTests() {
     assert.ok(reauthHtml.includes("https://mcp.composio.dev/"));
   }
 
+  // 17. GET /yantra/pricing renders ₹1/month Individual plan and Custom Business plan with connect@vidhak.com
+  {
+    const { workerExport } = loadWorkerHarness({ fetchImpl: async () => new Response("ok") });
+    const res = await workerExport.fetch(new Request("https://vidhak.com/yantra/pricing"), { GOOGLE_CLIENT_SECRET: "test-secret", YANTRA_BASE_ORIGIN: "https://vidhak.com/yantra" });
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.ok(html.includes("&#8377;1"));
+    assert.ok(html.includes("/ month"));
+    assert.ok(html.includes("Custom"));
+    assert.ok(html.includes("connect@vidhak.com"));
+  }
+
   console.log("All worker/test-github-tools.mjs tests passed.");
 }
 
