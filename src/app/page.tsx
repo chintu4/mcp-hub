@@ -783,6 +783,13 @@ export default function McpHubPage() {
               </select>
             </div>
 
+            <a
+              href="/pricing"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50"
+            >
+              Pricing
+            </a>
+
             <button
               onClick={() => {
                 setIsSettingsOpen(true);
