@@ -56,6 +56,7 @@ const EMPTY_FORM: ServerFormState = {
 export default function McpHubPage() {
   const [servers, setServers] = useState<McpServerConfig[]>([]);
   const [hydrated, setHydrated] = useState(false);
+  const [connectedBanner, setConnectedBanner] = useState<string | null>(null);
 
   const [selectedServerId, setSelectedServerId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"tools" | "resources" | "prompts">(
@@ -77,6 +78,11 @@ export default function McpHubPage() {
 
   useEffect(() => {
     try {
+      const params = new URLSearchParams(window.location.search);
+      const ghUser = params.get("gh_connected");
+      if (ghUser) {
+        setConnectedBanner(`GitHub (@${ghUser}) connected to Vidhak Yantra.`);
+      }
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as McpServerConfig[];
@@ -486,19 +492,24 @@ export default function McpHubPage() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md">
+    <div className="min-h-screen bg-white text-zinc-900">
+      <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-500/30">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200">
               <Layers className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-base font-semibold tracking-tight text-white">
-                MCP Hub
-              </h1>
-              <p className="text-xs text-zinc-400">
-                Connect, disconnect &amp; inspect all your MCP servers
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-semibold tracking-tight text-zinc-900">
+                  Yantra MCP Hub
+                </h1>
+                <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
+                  Vidhak
+                </span>
+              </div>
+              <p className="text-xs text-zinc-500">
+                Powered by Vidhak &middot; Connect, disconnect &amp; inspect all your MCP servers
               </p>
             </div>
           </div>
@@ -506,7 +517,7 @@ export default function McpHubPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setIsExportOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50"
             >
               <Download className="h-3.5 w-3.5" />
               Import / Export
@@ -523,30 +534,45 @@ export default function McpHubPage() {
       </header>
 
       <main className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6">
+        {connectedBanner && (
+          <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <span>{connectedBanner}</span>
+            </div>
+            <button
+              onClick={() => setConnectedBanner(null)}
+              className="rounded p-1 text-emerald-700 hover:bg-emerald-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
         <section className="grid gap-4 sm:grid-cols-4">
-          <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4">
-            <p className="text-xs font-medium text-zinc-400">Configured MCPs</p>
-            <p className="mt-1 text-2xl font-semibold text-white">
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4">
+            <p className="text-xs font-medium text-zinc-500">Configured MCPs</p>
+            <p className="mt-1 text-2xl font-semibold text-zinc-900">
               {stats.total}
             </p>
           </div>
-          <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4">
-            <p className="text-xs font-medium text-zinc-400">Connected</p>
-            <p className="mt-1 text-2xl font-semibold text-emerald-400">
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4">
+            <p className="text-xs font-medium text-zinc-500">Connected</p>
+            <p className="mt-1 text-2xl font-semibold text-emerald-600">
               {stats.connected}
             </p>
           </div>
-          <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4">
-            <p className="text-xs font-medium text-zinc-400">Active Tools</p>
-            <p className="mt-1 text-2xl font-semibold text-indigo-400">
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4">
+            <p className="text-xs font-medium text-zinc-500">Active Tools</p>
+            <p className="mt-1 text-2xl font-semibold text-indigo-600">
               {stats.totalTools}
             </p>
           </div>
-          <div className="flex flex-col justify-center gap-2 rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4">
+          <div className="flex flex-col justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4">
             <button
               onClick={handleConnectAll}
               disabled={servers.length === 0}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600/20 px-3 py-1.5 text-xs font-medium text-emerald-300 ring-1 ring-emerald-500/30 transition hover:bg-emerald-600/30 disabled:opacity-40"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-40"
             >
               <Plug className="h-3.5 w-3.5" />
               Connect All
@@ -554,7 +580,7 @@ export default function McpHubPage() {
             <button
               onClick={handleDisconnectAll}
               disabled={stats.connected === 0}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-zinc-700 disabled:opacity-40"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 disabled:opacity-40"
             >
               <Unplug className="h-3.5 w-3.5" />
               Disconnect All
@@ -565,7 +591,7 @@ export default function McpHubPage() {
         <section className="grid gap-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-zinc-200">
+              <h2 className="text-sm font-semibold text-zinc-900">
                 Your MCP Servers
               </h2>
               <span className="text-xs text-zinc-500">
@@ -574,9 +600,9 @@ export default function McpHubPage() {
             </div>
 
             {servers.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-900/30 p-8 text-center">
-                <Plug className="mx-auto h-8 w-8 text-zinc-600" />
-                <p className="mt-3 text-sm font-medium text-zinc-300">
+              <div className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50 p-8 text-center">
+                <Plug className="mx-auto h-8 w-8 text-zinc-400" />
+                <p className="mt-3 text-sm font-medium text-zinc-800">
                   No MCP servers added yet
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">
@@ -609,17 +635,17 @@ export default function McpHubPage() {
                       }}
                       className={`cursor-pointer rounded-xl border p-4 transition ${
                         isSelected
-                          ? "border-indigo-500/60 bg-zinc-900/90 ring-1 ring-indigo-500/30"
-                          : "border-zinc-800/80 bg-zinc-900/40 hover:border-zinc-700"
+                          ? "border-indigo-500 bg-indigo-50/40 ring-1 ring-indigo-500/30"
+                          : "border-zinc-200 bg-white hover:border-zinc-300"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <span className="truncate text-sm font-semibold text-white">
+                            <span className="truncate text-sm font-semibold text-zinc-900">
                               {server.name}
                             </span>
-                            <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-medium text-zinc-400">
+                            <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
                               {server.category || "Custom"}
                             </span>
                           </div>
@@ -631,12 +657,12 @@ export default function McpHubPage() {
                         <span
                           className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                             isConnected
-                              ? "bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30"
+                              ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
                               : isConnecting
-                                ? "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30"
+                                ? "border border-amber-200 bg-amber-50 text-amber-700"
                                 : isError
-                                  ? "bg-rose-500/15 text-rose-400 ring-1 ring-rose-500/30"
-                                  : "bg-zinc-800 text-zinc-400"
+                                  ? "border border-rose-200 bg-rose-50 text-rose-700"
+                                  : "bg-zinc-100 text-zinc-600"
                           }`}
                         >
                           {isConnected && (
@@ -651,13 +677,13 @@ export default function McpHubPage() {
                       </div>
 
                       {server.lastError && (
-                        <p className="mt-2 rounded-md bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-300">
+                        <p className="mt-2 rounded-md bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
                           {server.lastError}
                         </p>
                       )}
 
-                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-800/60 pt-3">
-                        <div className="flex items-center gap-3 text-xs text-zinc-400">
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-100 pt-3">
+                        <div className="flex items-center gap-3 text-xs text-zinc-500">
                           <span>{server.tools.length} tools</span>
                           <span>{server.resources.length} resources</span>
                         </div>
@@ -669,14 +695,14 @@ export default function McpHubPage() {
                           <button
                             onClick={() => openEditModal(server)}
                             title="Edit server"
-                            className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+                            className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
                           >
                             <Settings2 className="h-3.5 w-3.5" />
                           </button>
                           <button
                             onClick={() => handleDeleteServer(server.id)}
                             title="Remove server"
-                            className="rounded-md p-1.5 text-zinc-400 hover:bg-rose-500/15 hover:text-rose-400"
+                            className="rounded-md p-1.5 text-zinc-500 hover:bg-rose-50 hover:text-rose-600"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -684,7 +710,7 @@ export default function McpHubPage() {
                           {isConnected ? (
                             <button
                               onClick={() => handleDisconnect(server)}
-                              className="inline-flex items-center gap-1 rounded-lg bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:bg-rose-600/20 hover:text-rose-300"
+                              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
                             >
                               <Unplug className="h-3.5 w-3.5" />
                               Disconnect
@@ -709,11 +735,11 @@ export default function McpHubPage() {
           </div>
 
           <div className="lg:col-span-7">
-            <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-5">
+            <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
               {!selectedServer ? (
                 <div className="py-16 text-center">
-                  <Terminal className="mx-auto h-8 w-8 text-zinc-600" />
-                  <p className="mt-3 text-sm font-medium text-zinc-300">
+                  <Terminal className="mx-auto h-8 w-8 text-zinc-400" />
+                  <p className="mt-3 text-sm font-medium text-zinc-800">
                     Select an MCP server to inspect
                   </p>
                   <p className="mt-1 text-xs text-zinc-500">
@@ -723,12 +749,12 @@ export default function McpHubPage() {
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4">
                     <div>
-                      <h3 className="text-base font-semibold text-white">
+                      <h3 className="text-base font-semibold text-zinc-900">
                         {selectedServer.name}
                       </h3>
-                      <p className="text-xs text-zinc-400">
+                      <p className="text-xs text-zinc-500">
                         {selectedServer.serverInfo?.name
                           ? `${selectedServer.serverInfo.name} v${selectedServer.serverInfo.version ?? "?"} · Protocol ${selectedServer.serverInfo.protocolVersion ?? "MCP"}`
                           : selectedServer.url}
@@ -738,7 +764,7 @@ export default function McpHubPage() {
                       {selectedServer.status === "connected" ? (
                         <button
                           onClick={() => handleDisconnect(selectedServer)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-rose-600/20 hover:text-rose-300"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
                         >
                           <Unplug className="h-3.5 w-3.5" />
                           Disconnect
@@ -756,7 +782,7 @@ export default function McpHubPage() {
                   </div>
 
                   <div className="flex items-center justify-between gap-3">
-                    <div className="flex gap-1 rounded-lg bg-zinc-950 p-1">
+                    <div className="flex gap-1 rounded-lg bg-zinc-100 p-1">
                       {(["tools", "resources", "prompts"] as const).map(
                         (tab) => (
                           <button
@@ -764,8 +790,8 @@ export default function McpHubPage() {
                             onClick={() => setActiveTab(tab)}
                             className={`rounded-md px-3 py-1 text-xs font-medium capitalize transition ${
                               activeTab === tab
-                                ? "bg-zinc-800 text-white"
-                                : "text-zinc-400 hover:text-zinc-200"
+                                ? "bg-white text-zinc-900 shadow-sm"
+                                : "text-zinc-600 hover:text-zinc-900"
                             }`}
                           >
                             {tab} (
@@ -782,22 +808,22 @@ export default function McpHubPage() {
 
                     {activeTab === "tools" && (
                       <div className="relative w-52">
-                        <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-500" />
+                        <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-400" />
                         <input
                           type="text"
                           value={toolSearch}
                           onChange={(e) => setToolSearch(e.target.value)}
                           placeholder="Filter tools..."
-                          className="w-full rounded-lg border border-zinc-800 bg-zinc-950 py-1.5 pl-8 pr-3 text-xs text-zinc-200 placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none"
+                          className="w-full rounded-lg border border-zinc-200 bg-white py-1.5 pl-8 pr-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none"
                         />
                       </div>
                     )}
                   </div>
 
                   {selectedServer.status !== "connected" ? (
-                    <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-6 text-center text-xs text-zinc-400">
+                    <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-6 text-center text-xs text-zinc-600">
                       This server is currently{" "}
-                      <span className="font-medium text-zinc-200">
+                      <span className="font-medium text-zinc-900">
                         {selectedServer.status}
                       </span>
                       . Click <strong>Connect</strong> to load tools and run
@@ -821,15 +847,15 @@ export default function McpHubPage() {
                               }}
                               className={`w-full rounded-lg border p-3 text-left transition ${
                                 selectedTool?.name === tool.name
-                                  ? "border-indigo-500/60 bg-indigo-500/10"
-                                  : "border-zinc-800 bg-zinc-950/60 hover:border-zinc-700"
+                                  ? "border-indigo-500 bg-indigo-50/60"
+                                  : "border-zinc-200 bg-white hover:border-zinc-300"
                               }`}
                             >
-                              <p className="font-mono text-xs font-semibold text-indigo-300">
+                              <p className="font-mono text-xs font-semibold text-indigo-700">
                                 {tool.name}
                               </p>
                               {tool.description && (
-                                <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
+                                <p className="mt-1 line-clamp-2 text-xs text-zinc-600">
                                   {tool.description}
                                 </p>
                               )}
@@ -838,7 +864,7 @@ export default function McpHubPage() {
                         )}
                       </div>
 
-                      <div className="rounded-lg border border-zinc-800 bg-zinc-950/80 p-3.5">
+                      <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3.5">
                         {!selectedTool ? (
                           <p className="py-12 text-center text-xs text-zinc-500">
                             Select a tool to inspect its schema and test it.
@@ -846,7 +872,7 @@ export default function McpHubPage() {
                         ) : (
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
-                              <span className="font-mono text-xs font-semibold text-white">
+                              <span className="font-mono text-xs font-semibold text-zinc-900">
                                 {selectedTool.name}
                               </span>
                               <button
@@ -860,11 +886,11 @@ export default function McpHubPage() {
                             </div>
 
                             {selectedTool.inputSchema && (
-                              <details className="rounded border border-zinc-800 bg-zinc-900/60 p-2 text-[11px]">
-                                <summary className="cursor-pointer font-medium text-zinc-300">
+                              <details className="rounded border border-zinc-200 bg-white p-2 text-[11px]">
+                                <summary className="cursor-pointer font-medium text-zinc-700">
                                   Input Schema
                                 </summary>
-                                <pre className="mt-2 max-h-36 overflow-auto text-zinc-400">
+                                <pre className="mt-2 max-h-36 overflow-auto text-zinc-600">
                                   {JSON.stringify(
                                     selectedTool.inputSchema,
                                     null,
@@ -875,7 +901,7 @@ export default function McpHubPage() {
                             )}
 
                             <div>
-                              <label className="mb-1 block text-[11px] font-medium text-zinc-400">
+                              <label className="mb-1 block text-[11px] font-medium text-zinc-600">
                                 Arguments (JSON)
                               </label>
                               <textarea
@@ -884,16 +910,16 @@ export default function McpHubPage() {
                                 onChange={(e) =>
                                   setToolArgsInput(e.target.value)
                                 }
-                                className="w-full rounded-md border border-zinc-800 bg-zinc-900 p-2 font-mono text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                                className="w-full rounded-md border border-zinc-200 bg-white p-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                               />
                             </div>
 
                             {toolOutput && (
                               <div>
-                                <label className="mb-1 block text-[11px] font-medium text-zinc-400">
+                                <label className="mb-1 block text-[11px] font-medium text-zinc-600">
                                   Result
                                 </label>
-                                <pre className="max-h-44 overflow-auto rounded-md border border-zinc-800 bg-zinc-900 p-2 font-mono text-[11px] text-emerald-300">
+                                <pre className="max-h-44 overflow-auto rounded-md border border-zinc-200 bg-white p-2 font-mono text-[11px] text-emerald-700">
                                   {toolOutput}
                                 </pre>
                               </div>
@@ -912,16 +938,16 @@ export default function McpHubPage() {
                         selectedServer.resources.map((res) => (
                           <div
                             key={res.uri}
-                            className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-3"
+                            className="rounded-lg border border-zinc-200 bg-zinc-50 p-3"
                           >
-                            <p className="text-xs font-semibold text-zinc-200">
+                            <p className="text-xs font-semibold text-zinc-900">
                               {res.name}
                             </p>
-                            <p className="mt-0.5 font-mono text-[11px] text-indigo-400">
+                            <p className="mt-0.5 font-mono text-[11px] text-indigo-600">
                               {res.uri}
                             </p>
                             {res.description && (
-                              <p className="mt-1 text-xs text-zinc-400">
+                              <p className="mt-1 text-xs text-zinc-600">
                                 {res.description}
                               </p>
                             )}
@@ -939,13 +965,13 @@ export default function McpHubPage() {
                         selectedServer.prompts.map((prompt) => (
                           <div
                             key={prompt.name}
-                            className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-3"
+                            className="rounded-lg border border-zinc-200 bg-zinc-50 p-3"
                           >
-                            <p className="font-mono text-xs font-semibold text-indigo-300">
+                            <p className="font-mono text-xs font-semibold text-indigo-700">
                               {prompt.name}
                             </p>
                             {prompt.description && (
-                              <p className="mt-1 text-xs text-zinc-400">
+                              <p className="mt-1 text-xs text-zinc-600">
                                 {prompt.description}
                               </p>
                             )}
@@ -963,12 +989,12 @@ export default function McpHubPage() {
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-zinc-200">
-                MCP Integration Catalog
+              <h2 className="text-sm font-semibold text-zinc-900">
+                Vidhak Yantra MCP Catalog
               </h2>
               <p className="text-xs text-zinc-500">
-                Quick-add templates for Composio, Cloudflare Workers, Vercel
-                MCPs, GitHub, Linear, and Notion.
+                Quick-add templates across Social, Cloud, Developer, Databases,
+                Productivity, AI, and Aggregators.
               </p>
             </div>
           </div>
@@ -977,29 +1003,29 @@ export default function McpHubPage() {
             {MCP_CATALOG.map((item) => (
               <div
                 key={item.slug}
-                className="flex flex-col justify-between rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 transition hover:border-zinc-700"
+                className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:border-zinc-300"
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-white">
+                    <span className="text-sm font-semibold text-zinc-900">
                       {item.name}
                     </span>
-                    <span className="rounded bg-zinc-800 px-2 py-0.5 text-[10px] font-medium text-zinc-400">
+                    <span className="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600">
                       {item.category}
                     </span>
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+                  <p className="mt-2 text-xs leading-relaxed text-zinc-600">
                     {item.description}
                   </p>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between border-t border-zinc-800/60 pt-3">
+                <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3">
                   <span className="text-[11px] text-zinc-500">
                     {item.transport}
                   </span>
                   <button
                     onClick={() => openNewModal(item)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:bg-indigo-600 hover:text-white"
+                    className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-800 transition hover:bg-indigo-600 hover:text-white"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Configure
@@ -1012,15 +1038,15 @@ export default function McpHubPage() {
       </main>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-              <h3 className="text-base font-semibold text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
+              <h3 className="text-base font-semibold text-zinc-900">
                 {form.id ? "Edit MCP Server" : "Add MCP Server"}
               </h3>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1028,14 +1054,14 @@ export default function McpHubPage() {
 
             <form onSubmit={handleSaveServer} className="mt-4 space-y-4">
               {formError && (
-                <div className="rounded-lg bg-rose-500/15 px-3 py-2 text-xs text-rose-300">
+                <div className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
                   {formError}
                 </div>
               )}
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-300">
+                  <label className="mb-1 block text-xs font-medium text-zinc-700">
                     Name
                   </label>
                   <input
@@ -1045,11 +1071,11 @@ export default function McpHubPage() {
                       setForm((f) => ({ ...f, name: e.target.value }))
                     }
                     placeholder="e.g. Composio GitHub"
-                    className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-300">
+                  <label className="mb-1 block text-xs font-medium text-zinc-700">
                     Category
                   </label>
                   <input
@@ -1059,13 +1085,13 @@ export default function McpHubPage() {
                       setForm((f) => ({ ...f, category: e.target.value }))
                     }
                     placeholder="Custom"
-                    className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-300">
+                <label className="mb-1 block text-xs font-medium text-zinc-700">
                   MCP Endpoint URL
                 </label>
                 <input
@@ -1075,13 +1101,13 @@ export default function McpHubPage() {
                     setForm((f) => ({ ...f, url: e.target.value }))
                   }
                   placeholder="https://mcp.composio.dev/..."
-                  className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 font-mono text-xs text-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                 />
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-300">
+                  <label className="mb-1 block text-xs font-medium text-zinc-700">
                     Transport
                   </label>
                   <select
@@ -1092,14 +1118,14 @@ export default function McpHubPage() {
                         transport: e.target.value as McpTransport,
                       }))
                     }
-                    className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                   >
                     <option value="streamable-http">Streamable HTTP</option>
                     <option value="sse">SSE</option>
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-300">
+                  <label className="mb-1 block text-xs font-medium text-zinc-700">
                     Authentication
                   </label>
                   <select
@@ -1110,7 +1136,7 @@ export default function McpHubPage() {
                         authType: e.target.value as McpAuthType,
                       }))
                     }
-                    className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                   >
                     <option value="none">None</option>
                     <option value="bearer">Bearer Token</option>
@@ -1121,7 +1147,7 @@ export default function McpHubPage() {
 
               {form.authType === "bearer" && (
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-300">
+                  <label className="mb-1 block text-xs font-medium text-zinc-700">
                     Bearer Token
                   </label>
                   <input
@@ -1131,14 +1157,14 @@ export default function McpHubPage() {
                       setForm((f) => ({ ...f, bearerToken: e.target.value }))
                     }
                     placeholder="sk-... or OAuth token"
-                    className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 font-mono text-xs text-white focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
               )}
 
               {form.authType === "custom-headers" && (
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-300">
+                  <label className="mb-1 block text-xs font-medium text-zinc-700">
                     Custom Headers (JSON)
                   </label>
                   <textarea
@@ -1150,16 +1176,16 @@ export default function McpHubPage() {
                         customHeadersJson: e.target.value,
                       }))
                     }
-                    className="w-full rounded-lg border border-zinc-800 bg-zinc-900 p-2 font-mono text-xs text-white focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-lg border border-zinc-200 bg-white p-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
               )}
 
-              <div className="flex justify-end gap-2 border-t border-zinc-800 pt-4">
+              <div className="flex justify-end gap-2 border-t border-zinc-200 pt-4">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-lg border border-zinc-800 px-3.5 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-900"
+                  className="rounded-lg border border-zinc-200 px-3.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
                 >
                   Cancel
                 </button>
@@ -1176,15 +1202,15 @@ export default function McpHubPage() {
       )}
 
       {isExportOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-2xl rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-              <h3 className="text-base font-semibold text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-2xl rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
+              <h3 className="text-base font-semibold text-zinc-900">
                 Import / Export mcp.json
               </h3>
               <button
                 onClick={() => setIsExportOpen(false)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1193,7 +1219,7 @@ export default function McpHubPage() {
             <div className="mt-4 space-y-5">
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-medium text-zinc-300">
+                  <span className="text-xs font-medium text-zinc-700">
                     Export Connected MCPs (Cursor / Claude Desktop format)
                   </span>
                   <button
@@ -1202,19 +1228,19 @@ export default function McpHubPage() {
                       setCopiedFlag(true);
                       setTimeout(() => setCopiedFlag(false), 1800);
                     }}
-                    className="inline-flex items-center gap-1 rounded-md bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs text-zinc-700 hover:bg-zinc-100"
                   >
                     <Copy className="h-3 w-3" />
                     {copiedFlag ? "Copied!" : "Copy Connected"}
                   </button>
                 </div>
-                <pre className="max-h-44 overflow-auto rounded-lg border border-zinc-800 bg-zinc-900 p-3 font-mono text-[11px] text-zinc-300">
+                <pre className="max-h-44 overflow-auto rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-mono text-[11px] text-zinc-800">
                   {buildMcpJsonExport(true)}
                 </pre>
               </div>
 
-              <div className="border-t border-zinc-800 pt-4">
-                <label className="mb-2 block text-xs font-medium text-zinc-300">
+              <div className="border-t border-zinc-200 pt-4">
+                <label className="mb-2 block text-xs font-medium text-zinc-700">
                   Import from mcp.json
                 </label>
                 <textarea
@@ -1222,7 +1248,7 @@ export default function McpHubPage() {
                   value={importText}
                   onChange={(e) => setImportText(e.target.value)}
                   placeholder='{"mcpServers": {"my-mcp": {"url": "https://..."}}}'
-                  className="w-full rounded-lg border border-zinc-800 bg-zinc-900 p-3 font-mono text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-lg border border-zinc-200 bg-white p-3 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                 />
                 <div className="mt-3 flex justify-end">
                   <button
