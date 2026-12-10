@@ -1,10 +1,14 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Activity,
+  AlertCircle,
+  Building2,
   CheckCircle2,
   Copy,
   Download,
+  KeyRound,
   Layers,
   Play,
   Plug,
@@ -12,12 +16,13 @@ import {
   RefreshCw,
   Search,
   Settings2,
+  ShieldCheck,
   Terminal,
   Trash2,
   Unplug,
   Upload,
+  Users,
   X,
-  AlertCircle,
 } from "lucide-react";
 import { MCP_CATALOG } from "@/lib/catalog";
 import {
@@ -42,6 +47,57 @@ interface ServerFormState {
   customHeadersJson: string;
 }
 
+interface AuthState {
+  authenticated: boolean;
+  dbConfigured: boolean;
+  user?: { sub?: string; name?: string; email?: string; picture?: string } | null;
+}
+
+interface OrgItem {
+  id: string;
+  name: string;
+  slug: string;
+  role: string;
+}
+
+interface OrgMember {
+  id: string;
+  userSub: string;
+  userEmail: string;
+  role: string;
+}
+
+interface OrgApiKeyItem {
+  id: string;
+  name: string;
+  keyPrefix: string;
+  role: string;
+  revokedAt: number | null;
+  createdAt: number;
+}
+
+interface AuditLogItem {
+  id: string;
+  actorId?: string;
+  toolName: string;
+  serverKey: string;
+  remoteTool: string;
+  status: string;
+  latencyMs: number;
+  errorType: string;
+  errorSummary: string;
+  recoveryAction: string;
+  createdAt: number;
+}
+
+interface AuditSummary {
+  totalCalls: number;
+  successCount: number;
+  errorCount: number;
+  authErrorCount: number;
+  avgLatencyMs: number;
+}
+
 const EMPTY_FORM: ServerFormState = {
   name: "",
   description: "",
@@ -53,20 +109,26 @@ const EMPTY_FORM: ServerFormState = {
   customHeadersJson: '{\n  "x-api-key": ""\n}',
 };
 
+function getApiBase() {
+  if (typeof window === "undefined") return "/api";
+  return window.location.pathname.startsWith("/yantra") ? "/yantra/api" : "/api";
+}
+
 export default function McpHubPage() {
   const [servers, setServers] = useState<McpServerConfig[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [connectedBanner, setConnectedBanner] = useState<string | null>(null);
 
   const [selectedServerId, setSelectedServerId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"tools" | "resources" | "prompts">(
-    "tools"
-  );
+  const [activeTab, setActiveTab] = useState<"tools" | "resources" | "prompts">("tools");
   const [toolSearch, setToolSearch] = useState("");
   const [selectedTool, setSelectedTool] = useState<McpTool | null>(null);
   const [toolArgsInput, setToolArgsInput] = useState("{}");
   const [toolRunning, setToolRunning] = useState(false);
   const [toolOutput, setToolOutput] = useState<string | null>(null);
+
+  const [catalogSearch, setCatalogSearch] = useState("");
+  const [catalogCategory, setCatalogCategory] = useState("All");
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [form, setForm] = useState<ServerFormState>(EMPTY_FORM);
@@ -75,6 +137,103 @@ export default function McpHubPage() {
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [importText, setImportText] = useState("");
   const [copiedFlag, setCopiedFlag] = useState(false);
+
+  const [authState, setAuthState] = useState<AuthState | null>(null);
+  const [orgs, setOrgs] = useState<OrgItem[]>([]);
+  const [activeOrgId, setActiveOrgId] = useState<string>("");
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<"observability" | "b2b">("observability");
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+
+  const [observabilityEnabled, setObservabilityEnabled] = useState(false);
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
+  const [auditSummary, setAuditSummary] = useState<AuditSummary | null>(null);
+
+  const [newOrgName, setNewOrgName] = useState("");
+  const [orgMembers, setOrgMembers] = useState<OrgMember[]>([]);
+  const [newMemberEmail, setNewMemberEmail] = useState("");
+  const [newMemberRole, setNewMemberRole] = useState<"member" | "admin" | "viewer">("member");
+  const [orgKeys, setOrgKeys] = useState<OrgApiKeyItem[]>([]);
+  const [newKeyName, setNewKeyName] = useState("");
+  const [newKeyRole, setNewKeyRole] = useState<"member" | "admin" | "viewer">("member");
+  const [createdRawKey, setCreatedRawKey] = useState<string | null>(null);
+
+  const activeOrg = useMemo(
+    () => orgs.find((o) => o.id === activeOrgId) ?? null,
+    [orgs, activeOrgId]
+  );
+
+  const loadWorkspaceContext = useCallback(async () => {
+    const api = getApiBase();
+    try {
+      const meRes = await fetch(`${api}/oauth/me`, { cache: "no-store" });
+      if (meRes.ok) {
+        const meData = (await meRes.json()) as AuthState;
+        setAuthState(meData);
+        if (meData.authenticated && meData.dbConfigured) {
+          const orgRes = await fetch(`${api}/orgs`, { cache: "no-store" });
+          if (orgRes.ok) {
+            const orgData = await orgRes.json();
+            if (Array.isArray(orgData.orgs)) setOrgs(orgData.orgs);
+          }
+        }
+      }
+    } catch {
+      // ignore if worker endpoints are unavailable
+    }
+  }, []);
+
+  const loadSettingsAndLogs = useCallback(
+    async (orgIdOverride?: string) => {
+      const api = getApiBase();
+      const targetOrg = orgIdOverride !== undefined ? orgIdOverride : activeOrgId;
+      const qs = targetOrg ? `?orgId=${encodeURIComponent(targetOrg)}` : "";
+      setSettingsLoading(true);
+      setSettingsError(null);
+      try {
+        const [setRes, obsRes] = await Promise.all([
+          fetch(`${api}/settings${qs}`, { cache: "no-store" }),
+          fetch(`${api}/observability${qs}`, { cache: "no-store" }),
+        ]);
+        if (setRes.status === 401) {
+          setSettingsError("Sign in with Google to manage settings and audit logs.");
+          return;
+        }
+        if (setRes.ok) {
+          const sData = await setRes.json();
+          setObservabilityEnabled(Boolean(sData?.settings?.observabilityEnabled));
+        }
+        if (obsRes.ok) {
+          const oData = await obsRes.json();
+          setAuditLogs(Array.isArray(oData?.logs) ? oData.logs : []);
+          setAuditSummary(oData?.summary ?? null);
+        }
+        if (targetOrg) {
+          const [memRes, keyRes] = await Promise.all([
+            fetch(`${api}/orgs/${encodeURIComponent(targetOrg)}/members`, { cache: "no-store" }),
+            fetch(`${api}/orgs/${encodeURIComponent(targetOrg)}/keys`, { cache: "no-store" }),
+          ]);
+          if (memRes.ok) {
+            const mData = await memRes.json();
+            setOrgMembers(Array.isArray(mData.members) ? mData.members : []);
+          }
+          if (keyRes.ok) {
+            const kData = await keyRes.json();
+            setOrgKeys(Array.isArray(kData.keys) ? kData.keys : []);
+          }
+        } else {
+          setOrgMembers([]);
+          setOrgKeys([]);
+        }
+      } catch (err) {
+        setSettingsError(err instanceof Error ? err.message : "Failed to load Yantra settings");
+      } finally {
+        setSettingsLoading(false);
+      }
+    },
+    [activeOrgId]
+  );
 
   useEffect(() => {
     try {
@@ -88,9 +247,7 @@ export default function McpHubPage() {
         const parsed = JSON.parse(raw) as McpServerConfig[];
         if (Array.isArray(parsed)) {
           setServers(parsed);
-          if (parsed.length > 0) {
-            setSelectedServerId(parsed[0].id);
-          }
+          if (parsed.length > 0) setSelectedServerId(parsed[0].id);
         }
       }
     } catch {
@@ -98,16 +255,17 @@ export default function McpHubPage() {
     } finally {
       setHydrated(true);
     }
-  }, []);
+    loadWorkspaceContext();
+  }, [loadWorkspaceContext]);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || activeOrgId) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(servers));
     } catch {
       // ignore quota errors
     }
-  }, [servers, hydrated]);
+  }, [servers, hydrated, activeOrgId]);
 
   const selectedServer = useMemo(
     () => servers.find((s) => s.id === selectedServerId) ?? null,
@@ -134,6 +292,54 @@ export default function McpHubPage() {
         (t.description ?? "").toLowerCase().includes(q)
     );
   }, [selectedServer, toolSearch]);
+
+  const catalogCategories = useMemo(() => {
+    const cats = Array.from(new Set(MCP_CATALOG.map((c) => c.category)));
+    return ["All", ...cats];
+  }, []);
+
+  const filteredCatalog = useMemo(() => {
+    const q = catalogSearch.trim().toLowerCase();
+    return MCP_CATALOG.filter((item) => {
+      const matchCat = catalogCategory === "All" || item.category === catalogCategory;
+      const matchQ =
+        !q ||
+        item.name.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q);
+      return matchCat && matchQ;
+    });
+  }, [catalogSearch, catalogCategory]);
+
+  async function handleSwitchWorkspace(nextOrgId: string) {
+    setActiveOrgId(nextOrgId);
+    setSelectedTool(null);
+    setToolOutput(null);
+    if (!nextOrgId) {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? (JSON.parse(raw) as McpServerConfig[]) : [];
+        setServers(Array.isArray(parsed) ? parsed : []);
+        setSelectedServerId(parsed?.[0]?.id ?? null);
+      } catch {
+        setServers([]);
+      }
+      return;
+    }
+    try {
+      const res = await fetch(`${getApiBase()}/servers?orgId=${encodeURIComponent(nextOrgId)}`, {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const orgServers = Array.isArray(data.servers) ? (data.servers as McpServerConfig[]) : [];
+        setServers(orgServers);
+        setSelectedServerId(orgServers[0]?.id ?? null);
+      }
+    } catch {
+      setServers([]);
+    }
+  }
 
   function openNewModal(template?: McpCatalogTemplate) {
     setFormError(null);
@@ -172,7 +378,7 @@ export default function McpHubPage() {
     setIsModalOpen(true);
   }
 
-  function handleSaveServer(e: React.FormEvent) {
+  async function handleSaveServer(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
 
@@ -195,54 +401,42 @@ export default function McpHubPage() {
     let parsedHeaders: Record<string, string> | undefined;
     if (form.authType === "custom-headers") {
       try {
-        parsedHeaders = JSON.parse(form.customHeadersJson || "{}") as Record<
-          string,
-          string
-        >;
+        parsedHeaders = JSON.parse(form.customHeadersJson || "{}") as Record<string, string>;
       } catch {
         setFormError("Custom headers must be valid JSON.");
         return;
       }
     }
 
+    const serverPayload: McpServerConfig = {
+      id: form.id || `mcp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: form.name.trim(),
+      description: form.description.trim(),
+      category: form.category.trim() || "Custom",
+      url: form.url.trim(),
+      transport: form.transport,
+      authType: form.authType,
+      bearerToken: form.authType === "bearer" ? form.bearerToken : undefined,
+      customHeaders: parsedHeaders,
+      status: "disconnected",
+      tools: [],
+      resources: [],
+      prompts: [],
+    };
+
     if (form.id) {
-      setServers((prev) =>
-        prev.map((s) =>
-          s.id === form.id
-            ? {
-                ...s,
-                name: form.name.trim(),
-                description: form.description.trim(),
-                category: form.category.trim() || "Custom",
-                url: form.url.trim(),
-                transport: form.transport,
-                authType: form.authType,
-                bearerToken:
-                  form.authType === "bearer" ? form.bearerToken : undefined,
-                customHeaders: parsedHeaders,
-              }
-            : s
-        )
-      );
+      setServers((prev) => prev.map((s) => (s.id === form.id ? { ...s, ...serverPayload, status: s.status, tools: s.tools, resources: s.resources, prompts: s.prompts } : s)));
     } else {
-      const newId = `mcp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      const newServer: McpServerConfig = {
-        id: newId,
-        name: form.name.trim(),
-        description: form.description.trim(),
-        category: form.category.trim() || "Custom",
-        url: form.url.trim(),
-        transport: form.transport,
-        authType: form.authType,
-        bearerToken: form.authType === "bearer" ? form.bearerToken : undefined,
-        customHeaders: parsedHeaders,
-        status: "disconnected",
-        tools: [],
-        resources: [],
-        prompts: [],
-      };
-      setServers((prev) => [newServer, ...prev]);
-      setSelectedServerId(newId);
+      setServers((prev) => [serverPayload, ...prev]);
+      setSelectedServerId(serverPayload.id);
+    }
+
+    if (activeOrgId) {
+      await fetch(`${getApiBase()}/servers?orgId=${encodeURIComponent(activeOrgId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(serverPayload),
+      }).catch(() => {});
     }
 
     setIsModalOpen(false);
@@ -250,15 +444,11 @@ export default function McpHubPage() {
 
   async function handleConnect(server: McpServerConfig) {
     setServers((prev) =>
-      prev.map((s) =>
-        s.id === server.id
-          ? { ...s, status: "connecting", lastError: undefined }
-          : s
-      )
+      prev.map((s) => (s.id === server.id ? { ...s, status: "connecting", lastError: undefined } : s))
     );
 
     try {
-      const res = await fetch("/api/mcp", {
+      const res = await fetch(`${getApiBase()}/mcp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -295,21 +485,16 @@ export default function McpHubPage() {
       );
       setSelectedServerId(server.id);
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Connection failed";
+      const message = err instanceof Error ? err.message : "Connection failed";
       setServers((prev) =>
-        prev.map((s) =>
-          s.id === server.id
-            ? { ...s, status: "error", lastError: message }
-            : s
-        )
+        prev.map((s) => (s.id === server.id ? { ...s, status: "error", lastError: message } : s))
       );
     }
   }
 
   async function handleDisconnect(server: McpServerConfig) {
     try {
-      await fetch("/api/mcp", {
+      await fetch(`${getApiBase()}/mcp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -328,14 +513,7 @@ export default function McpHubPage() {
 
     setServers((prev) =>
       prev.map((s) =>
-        s.id === server.id
-          ? {
-              ...s,
-              status: "disconnected",
-              sessionId: undefined,
-              lastError: undefined,
-            }
-          : s
+        s.id === server.id ? { ...s, status: "disconnected", sessionId: undefined, lastError: undefined } : s
       )
     );
 
@@ -345,12 +523,17 @@ export default function McpHubPage() {
     }
   }
 
-  function handleDeleteServer(id: string) {
+  async function handleDeleteServer(id: string) {
     setServers((prev) => prev.filter((s) => s.id !== id));
     if (selectedServerId === id) {
       setSelectedServerId(null);
       setSelectedTool(null);
       setToolOutput(null);
+    }
+    if (activeOrgId) {
+      await fetch(`${getApiBase()}/servers?orgId=${encodeURIComponent(activeOrgId)}&id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      }).catch(() => {});
     }
   }
 
@@ -374,7 +557,7 @@ export default function McpHubPage() {
         ? (JSON.parse(toolArgsInput) as Record<string, unknown>)
         : {};
 
-      const res = await fetch("/api/mcp", {
+      const res = await fetch(`${getApiBase()}/mcp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -395,11 +578,7 @@ export default function McpHubPage() {
     } catch (err) {
       setToolOutput(
         JSON.stringify(
-          {
-            ok: false,
-            error:
-              err instanceof Error ? err.message : "Failed to execute tool",
-          },
+          { ok: false, error: err instanceof Error ? err.message : "Failed to execute tool" },
           null,
           2
         )
@@ -409,25 +588,107 @@ export default function McpHubPage() {
     }
   }
 
-  function buildMcpJsonExport(onlyConnected: boolean) {
-    const list = onlyConnected
-      ? servers.filter((s) => s.status === "connected")
-      : servers;
+  async function handleToggleObservability(nextVal: boolean) {
+    const api = getApiBase();
+    const qs = activeOrgId ? `?orgId=${encodeURIComponent(activeOrgId)}` : "";
+    setObservabilityEnabled(nextVal);
+    setSettingsError(null);
+    try {
+      const res = await fetch(`${api}/settings${qs}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ observabilityEnabled: nextVal }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to save observability setting");
+      }
+    } catch (err) {
+      setObservabilityEnabled(!nextVal);
+      setSettingsError(err instanceof Error ? err.message : "Failed to save setting");
+    }
+  }
 
+  async function handleClearLogs() {
+    const api = getApiBase();
+    const qs = activeOrgId ? `?orgId=${encodeURIComponent(activeOrgId)}` : "";
+    const res = await fetch(`${api}/observability${qs}`, { method: "DELETE" });
+    if (res.ok) {
+      setAuditLogs([]);
+      setAuditSummary({ totalCalls: 0, successCount: 0, errorCount: 0, authErrorCount: 0, avgLatencyMs: 0 });
+    }
+  }
+
+  async function handleCreateOrg(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newOrgName.trim()) return;
+    const res = await fetch(`${getApiBase()}/orgs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: newOrgName.trim() }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.org) {
+        setOrgs((prev) => [...prev, data.org]);
+        setNewOrgName("");
+        setActiveOrgId(data.org.id);
+        loadSettingsAndLogs(data.org.id);
+      }
+    }
+  }
+
+  async function handleAddMember(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeOrgId || !newMemberEmail.trim()) return;
+    const res = await fetch(`${getApiBase()}/orgs/${encodeURIComponent(activeOrgId)}/members`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userEmail: newMemberEmail.trim(), role: newMemberRole }),
+    });
+    if (res.ok) {
+      setNewMemberEmail("");
+      loadSettingsAndLogs(activeOrgId);
+    }
+  }
+
+  async function handleCreateApiKey(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeOrgId) return;
+    const res = await fetch(`${getApiBase()}/orgs/${encodeURIComponent(activeOrgId)}/keys`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: newKeyName.trim() || "B2B Agent Key", role: newKeyRole }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setCreatedRawKey(data.apiKey || null);
+      setNewKeyName("");
+      loadSettingsAndLogs(activeOrgId);
+    }
+  }
+
+  async function handleRevokeKey(keyId: string) {
+    if (!activeOrgId) return;
+    const res = await fetch(
+      `${getApiBase()}/orgs/${encodeURIComponent(activeOrgId)}/keys?id=${encodeURIComponent(keyId)}`,
+      { method: "DELETE" }
+    );
+    if (res.ok) loadSettingsAndLogs(activeOrgId);
+  }
+
+  function buildMcpJsonExport(onlyConnected: boolean) {
+    const list = onlyConnected ? servers.filter((s) => s.status === "connected") : servers;
     const mcpServers: Record<string, unknown> = {};
     for (const s of list) {
       const slug = s.name
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/(^-|-$)/g, "");
-      const entry: Record<string, unknown> = {
-        url: s.url,
-      };
+      const entry: Record<string, unknown> = { url: s.url };
       if (s.authType === "bearer" && s.bearerToken) {
         entry.headers = {
-          Authorization: s.bearerToken.startsWith("Bearer ")
-            ? s.bearerToken
-            : `Bearer ${s.bearerToken}`,
+          Authorization: s.bearerToken.startsWith("Bearer ") ? s.bearerToken : `Bearer ${s.bearerToken}`,
         };
       } else if (s.authType === "custom-headers" && s.customHeaders) {
         entry.headers = s.customHeaders;
@@ -440,10 +701,7 @@ export default function McpHubPage() {
   function handleImportMcpJson() {
     try {
       const parsed = JSON.parse(importText) as {
-        mcpServers?: Record<
-          string,
-          { url?: string; headers?: Record<string, string> }
-        >;
+        mcpServers?: Record<string, { url?: string; headers?: Record<string, string> }>;
       };
       if (!parsed.mcpServers || typeof parsed.mcpServers !== "object") {
         alert("Expected JSON with a top-level 'mcpServers' object.");
@@ -453,22 +711,15 @@ export default function McpHubPage() {
       const imported: McpServerConfig[] = [];
       for (const [key, val] of Object.entries(parsed.mcpServers)) {
         if (!val?.url) continue;
-        const authHeader =
-          val.headers?.Authorization ?? val.headers?.authorization;
+        const authHeader = val.headers?.Authorization ?? val.headers?.authorization;
         imported.push({
           id: `mcp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           name: key,
           category: "Imported",
           url: val.url,
           transport: val.url.includes("/sse") ? "sse" : "streamable-http",
-          authType: authHeader
-            ? "bearer"
-            : val.headers
-              ? "custom-headers"
-              : "none",
-          bearerToken: authHeader
-            ? authHeader.replace(/^Bearer\s+/i, "")
-            : undefined,
+          authType: authHeader ? "bearer" : val.headers ? "custom-headers" : "none",
+          bearerToken: authHeader ? authHeader.replace(/^Bearer\s+/i, "") : undefined,
           customHeaders: !authHeader && val.headers ? val.headers : undefined,
           status: "disconnected",
           tools: [],
@@ -493,10 +744,10 @@ export default function McpHubPage() {
 
   return (
     <div className="min-h-screen bg-white text-zinc-900">
-      <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6">
+      <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200">
               <Layers className="h-5 w-5" />
             </div>
             <div>
@@ -509,12 +760,40 @@ export default function McpHubPage() {
                 </span>
               </div>
               <p className="text-xs text-zinc-500">
-                Powered by Vidhak &middot; Connect, disconnect &amp; inspect all your MCP servers
+                Powered by Vidhak &middot; B2C &amp; B2B MCP Gateway
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs">
+              <Building2 className="h-3.5 w-3.5 text-zinc-400" />
+              <select
+                value={activeOrgId}
+                onChange={(e) => handleSwitchWorkspace(e.target.value)}
+                aria-label="Workspace"
+                className="bg-transparent font-medium text-zinc-800 focus:outline-none"
+              >
+                <option value="">Personal (B2C)</option>
+                {orgs.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name} ({o.role})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              onClick={() => {
+                setIsSettingsOpen(true);
+                loadSettingsAndLogs();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50"
+            >
+              <Settings2 className="h-3.5 w-3.5" />
+              Settings
+            </button>
+
             <button
               onClick={() => setIsExportOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50"
@@ -522,6 +801,7 @@ export default function McpHubPage() {
               <Download className="h-3.5 w-3.5" />
               Import / Export
             </button>
+
             <button
               onClick={() => openNewModal()}
               className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-indigo-500"
@@ -533,7 +813,7 @@ export default function McpHubPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-7xl space-y-8 bg-white px-4 py-6 sm:px-6">
         {connectedBanner && (
           <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
             <div className="flex items-center gap-2">
@@ -550,25 +830,19 @@ export default function McpHubPage() {
         )}
 
         <section className="grid gap-4 sm:grid-cols-4">
-          <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4">
+          <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
             <p className="text-xs font-medium text-zinc-500">Configured MCPs</p>
-            <p className="mt-1 text-2xl font-semibold text-zinc-900">
-              {stats.total}
-            </p>
+            <p className="mt-1 text-2xl font-semibold text-zinc-900">{stats.total}</p>
           </div>
-          <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4">
+          <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
             <p className="text-xs font-medium text-zinc-500">Connected</p>
-            <p className="mt-1 text-2xl font-semibold text-emerald-600">
-              {stats.connected}
-            </p>
+            <p className="mt-1 text-2xl font-semibold text-emerald-600">{stats.connected}</p>
           </div>
-          <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4">
+          <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
             <p className="text-xs font-medium text-zinc-500">Active Tools</p>
-            <p className="mt-1 text-2xl font-semibold text-indigo-600">
-              {stats.totalTools}
-            </p>
+            <p className="mt-1 text-2xl font-semibold text-indigo-600">{stats.totalTools}</p>
           </div>
-          <div className="flex flex-col justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4">
+          <div className="flex flex-col justify-center gap-2 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
             <button
               onClick={handleConnectAll}
               disabled={servers.length === 0}
@@ -580,7 +854,7 @@ export default function McpHubPage() {
             <button
               onClick={handleDisconnectAll}
               disabled={stats.connected === 0}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 disabled:opacity-40"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-40"
             >
               <Unplug className="h-3.5 w-3.5" />
               Disconnect All
@@ -592,22 +866,19 @@ export default function McpHubPage() {
           <div className="space-y-4 lg:col-span-5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-zinc-900">
-                Your MCP Servers
+                {activeOrg ? `${activeOrg.name} MCP Servers` : "Your MCP Servers"}
               </h2>
               <span className="text-xs text-zinc-500">
-                Saved in browser storage
+                {activeOrg ? `Role: ${activeOrg.role}` : "Saved locally"}
               </span>
             </div>
 
             {servers.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50 p-8 text-center">
+              <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-8 text-center">
                 <Plug className="mx-auto h-8 w-8 text-zinc-400" />
-                <p className="mt-3 text-sm font-medium text-zinc-800">
-                  No MCP servers added yet
-                </p>
+                <p className="mt-3 text-sm font-medium text-zinc-800">No MCP servers added yet</p>
                 <p className="mt-1 text-xs text-zinc-500">
-                  Pick a template from the catalog below or add a custom remote
-                  MCP URL.
+                  Pick a template from the catalog below or add any custom remote MCP URL.
                 </p>
                 <button
                   onClick={() => openNewModal()}
@@ -635,7 +906,7 @@ export default function McpHubPage() {
                       }}
                       className={`cursor-pointer rounded-xl border p-4 transition ${
                         isSelected
-                          ? "border-indigo-500 bg-indigo-50/40 ring-1 ring-indigo-500/30"
+                          ? "border-indigo-500 bg-indigo-50/30 ring-1 ring-indigo-500/20"
                           : "border-zinc-200 bg-white hover:border-zinc-300"
                       }`}
                     >
@@ -649,9 +920,7 @@ export default function McpHubPage() {
                               {server.category || "Custom"}
                             </span>
                           </div>
-                          <p className="mt-0.5 truncate text-xs text-zinc-500">
-                            {server.url}
-                          </p>
+                          <p className="mt-0.5 truncate text-xs text-zinc-500">{server.url}</p>
                         </div>
 
                         <span
@@ -665,12 +934,8 @@ export default function McpHubPage() {
                                   : "bg-zinc-100 text-zinc-600"
                           }`}
                         >
-                          {isConnected && (
-                            <CheckCircle2 className="h-3 w-3" />
-                          )}
-                          {isConnecting && (
-                            <RefreshCw className="h-3 w-3 animate-spin" />
-                          )}
+                          {isConnected && <CheckCircle2 className="h-3 w-3" />}
+                          {isConnecting && <RefreshCw className="h-3 w-3 animate-spin" />}
                           {isError && <AlertCircle className="h-3 w-3" />}
                           {server.status}
                         </span>
@@ -688,10 +953,7 @@ export default function McpHubPage() {
                           <span>{server.resources.length} resources</span>
                         </div>
 
-                        <div
-                          className="flex items-center gap-1.5"
-                          onClick={(e) => e.stopPropagation()}
-                        >
+                        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                           <button
                             onClick={() => openEditModal(server)}
                             title="Edit server"
@@ -739,21 +1001,16 @@ export default function McpHubPage() {
               {!selectedServer ? (
                 <div className="py-16 text-center">
                   <Terminal className="mx-auto h-8 w-8 text-zinc-400" />
-                  <p className="mt-3 text-sm font-medium text-zinc-800">
-                    Select an MCP server to inspect
-                  </p>
+                  <p className="mt-3 text-sm font-medium text-zinc-800">Select an MCP server to inspect</p>
                   <p className="mt-1 text-xs text-zinc-500">
-                    Connect to a server to browse its tools, resources, and
-                    prompts.
+                    Connect to a server to browse its tools, resources, and prompts.
                   </p>
                 </div>
               ) : (
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4">
                     <div>
-                      <h3 className="text-base font-semibold text-zinc-900">
-                        {selectedServer.name}
-                      </h3>
+                      <h3 className="text-base font-semibold text-zinc-900">{selectedServer.name}</h3>
                       <p className="text-xs text-zinc-500">
                         {selectedServer.serverInfo?.name
                           ? `${selectedServer.serverInfo.name} v${selectedServer.serverInfo.version ?? "?"} · Protocol ${selectedServer.serverInfo.protocolVersion ?? "MCP"}`
@@ -783,27 +1040,25 @@ export default function McpHubPage() {
 
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex gap-1 rounded-lg bg-zinc-100 p-1">
-                      {(["tools", "resources", "prompts"] as const).map(
-                        (tab) => (
-                          <button
-                            key={tab}
-                            onClick={() => setActiveTab(tab)}
-                            className={`rounded-md px-3 py-1 text-xs font-medium capitalize transition ${
-                              activeTab === tab
-                                ? "bg-white text-zinc-900 shadow-sm"
-                                : "text-zinc-600 hover:text-zinc-900"
-                            }`}
-                          >
-                            {tab} (
-                            {tab === "tools"
-                              ? selectedServer.tools.length
-                              : tab === "resources"
-                                ? selectedServer.resources.length
-                                : selectedServer.prompts.length}
-                            )
-                          </button>
-                        )
-                      )}
+                      {(["tools", "resources", "prompts"] as const).map((tab) => (
+                        <button
+                          key={tab}
+                          onClick={() => setActiveTab(tab)}
+                          className={`rounded-md px-3 py-1 text-xs font-medium capitalize transition ${
+                            activeTab === tab
+                              ? "bg-white text-zinc-900 shadow-sm"
+                              : "text-zinc-600 hover:text-zinc-900"
+                          }`}
+                        >
+                          {tab} (
+                          {tab === "tools"
+                            ? selectedServer.tools.length
+                            : tab === "resources"
+                              ? selectedServer.resources.length
+                              : selectedServer.prompts.length}
+                          )
+                        </button>
+                      ))}
                     </div>
 
                     {activeTab === "tools" && (
@@ -823,19 +1078,14 @@ export default function McpHubPage() {
                   {selectedServer.status !== "connected" ? (
                     <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-6 text-center text-xs text-zinc-600">
                       This server is currently{" "}
-                      <span className="font-medium text-zinc-900">
-                        {selectedServer.status}
-                      </span>
-                      . Click <strong>Connect</strong> to load tools and run
-                      requests.
+                      <span className="font-medium text-zinc-900">{selectedServer.status}</span>. Click{" "}
+                      <strong>Connect</strong> to load tools and run requests.
                     </div>
                   ) : activeTab === "tools" ? (
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
                         {filteredTools.length === 0 ? (
-                          <p className="py-6 text-center text-xs text-zinc-500">
-                            No tools found.
-                          </p>
+                          <p className="py-6 text-center text-xs text-zinc-500">No tools found.</p>
                         ) : (
                           filteredTools.map((tool) => (
                             <button
@@ -847,24 +1097,20 @@ export default function McpHubPage() {
                               }}
                               className={`w-full rounded-lg border p-3 text-left transition ${
                                 selectedTool?.name === tool.name
-                                  ? "border-indigo-500 bg-indigo-50/60"
+                                  ? "border-indigo-500 bg-indigo-50/50"
                                   : "border-zinc-200 bg-white hover:border-zinc-300"
                               }`}
                             >
-                              <p className="font-mono text-xs font-semibold text-indigo-700">
-                                {tool.name}
-                              </p>
+                              <p className="font-mono text-xs font-semibold text-indigo-700">{tool.name}</p>
                               {tool.description && (
-                                <p className="mt-1 line-clamp-2 text-xs text-zinc-600">
-                                  {tool.description}
-                                </p>
+                                <p className="mt-1 line-clamp-2 text-xs text-zinc-600">{tool.description}</p>
                               )}
                             </button>
                           ))
                         )}
                       </div>
 
-                      <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3.5">
+                      <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3.5">
                         {!selectedTool ? (
                           <p className="py-12 text-center text-xs text-zinc-500">
                             Select a tool to inspect its schema and test it.
@@ -891,11 +1137,7 @@ export default function McpHubPage() {
                                   Input Schema
                                 </summary>
                                 <pre className="mt-2 max-h-36 overflow-auto text-zinc-600">
-                                  {JSON.stringify(
-                                    selectedTool.inputSchema,
-                                    null,
-                                    2
-                                  )}
+                                  {JSON.stringify(selectedTool.inputSchema, null, 2)}
                                 </pre>
                               </details>
                             )}
@@ -907,9 +1149,7 @@ export default function McpHubPage() {
                               <textarea
                                 rows={4}
                                 value={toolArgsInput}
-                                onChange={(e) =>
-                                  setToolArgsInput(e.target.value)
-                                }
+                                onChange={(e) => setToolArgsInput(e.target.value)}
                                 className="w-full rounded-md border border-zinc-200 bg-white p-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                               />
                             </div>
@@ -936,20 +1176,11 @@ export default function McpHubPage() {
                         </p>
                       ) : (
                         selectedServer.resources.map((res) => (
-                          <div
-                            key={res.uri}
-                            className="rounded-lg border border-zinc-200 bg-zinc-50 p-3"
-                          >
-                            <p className="text-xs font-semibold text-zinc-900">
-                              {res.name}
-                            </p>
-                            <p className="mt-0.5 font-mono text-[11px] text-indigo-600">
-                              {res.uri}
-                            </p>
+                          <div key={res.uri} className="rounded-lg border border-zinc-200 bg-white p-3">
+                            <p className="text-xs font-semibold text-zinc-900">{res.name}</p>
+                            <p className="mt-0.5 font-mono text-[11px] text-indigo-600">{res.uri}</p>
                             {res.description && (
-                              <p className="mt-1 text-xs text-zinc-600">
-                                {res.description}
-                              </p>
+                              <p className="mt-1 text-xs text-zinc-600">{res.description}</p>
                             )}
                           </div>
                         ))
@@ -963,17 +1194,10 @@ export default function McpHubPage() {
                         </p>
                       ) : (
                         selectedServer.prompts.map((prompt) => (
-                          <div
-                            key={prompt.name}
-                            className="rounded-lg border border-zinc-200 bg-zinc-50 p-3"
-                          >
-                            <p className="font-mono text-xs font-semibold text-indigo-700">
-                              {prompt.name}
-                            </p>
+                          <div key={prompt.name} className="rounded-lg border border-zinc-200 bg-white p-3">
+                            <p className="font-mono text-xs font-semibold text-indigo-700">{prompt.name}</p>
                             {prompt.description && (
-                              <p className="mt-1 text-xs text-zinc-600">
-                                {prompt.description}
-                              </p>
+                              <p className="mt-1 text-xs text-zinc-600">{prompt.description}</p>
                             )}
                           </div>
                         ))
@@ -987,42 +1211,59 @@ export default function McpHubPage() {
         </section>
 
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-zinc-900">
-                Vidhak Yantra MCP Catalog
-              </h2>
+              <h2 className="text-sm font-semibold text-zinc-900">Vidhak Yantra MCP Catalog</h2>
               <p className="text-xs text-zinc-500">
-                Quick-add templates across Social, Cloud, Developer, Databases,
-                Productivity, AI, and Aggregators.
+                Quick-add templates across Social, Cloud, Developer, Databases, Productivity, AI, and Aggregators.
               </p>
+            </div>
+            <div className="relative w-64">
+              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-400" />
+              <input
+                type="text"
+                value={catalogSearch}
+                onChange={(e) => setCatalogSearch(e.target.value)}
+                placeholder="Search catalog (e.g. cloudflare, x)..."
+                className="w-full rounded-lg border border-zinc-200 bg-white py-1.5 pl-8 pr-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none"
+              />
             </div>
           </div>
 
+          <div className="flex flex-wrap gap-1.5">
+            {catalogCategories.map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setCatalogCategory(cat)}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                  catalogCategory === cat
+                    ? "border-indigo-600 bg-indigo-600 text-white"
+                    : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900"
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {MCP_CATALOG.map((item) => (
+            {filteredCatalog.map((item) => (
               <div
                 key={item.slug}
                 className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:border-zinc-300"
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-zinc-900">
-                      {item.name}
-                    </span>
+                    <span className="text-sm font-semibold text-zinc-900">{item.name}</span>
                     <span className="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600">
                       {item.category}
                     </span>
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-zinc-600">
-                    {item.description}
-                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-zinc-600">{item.description}</p>
                 </div>
 
                 <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3">
-                  <span className="text-[11px] text-zinc-500">
-                    {item.transport}
-                  </span>
+                  <span className="text-[11px] text-zinc-500">{item.transport}</span>
                   <button
                     onClick={() => openNewModal(item)}
                     className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-800 transition hover:bg-indigo-600 hover:text-white"
@@ -1037,8 +1278,314 @@ export default function McpHubPage() {
         </section>
       </main>
 
+      {isSettingsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
+          <div className="flex max-h-[88vh] w-full max-w-3xl flex-col rounded-2xl border border-zinc-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-zinc-200 px-6 py-4">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-indigo-600" />
+                <h3 className="text-base font-semibold text-zinc-900">
+                  Yantra Settings &amp; Observability
+                </h3>
+              </div>
+              <button
+                onClick={() => setIsSettingsOpen(false)}
+                className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex gap-2 border-b border-zinc-200 bg-white px-6 pt-3">
+              <button
+                onClick={() => setSettingsTab("observability")}
+                className={`border-b-2 pb-2.5 text-xs font-semibold transition ${
+                  settingsTab === "observability"
+                    ? "border-indigo-600 text-indigo-600"
+                    : "border-transparent text-zinc-500 hover:text-zinc-800"
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Activity className="h-3.5 w-3.5" />
+                  Observability &amp; Audit
+                </span>
+              </button>
+              <button
+                onClick={() => setSettingsTab("b2b")}
+                className={`border-b-2 pb-2.5 text-xs font-semibold transition ${
+                  settingsTab === "b2b"
+                    ? "border-indigo-600 text-indigo-600"
+                    : "border-transparent text-zinc-500 hover:text-zinc-800"
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5" />
+                  B2B Organizations &amp; API Keys
+                </span>
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-5 overflow-y-auto bg-white p-6">
+              {settingsError && (
+                <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+                  <span>{settingsError}</span>
+                  {authState && !authState.authenticated && (
+                    <a
+                      href={`${getApiBase()}/oauth/google/login?return_to=${encodeURIComponent(window.location.pathname || "/yantra")}`}
+                      className="rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white hover:bg-indigo-500"
+                    >
+                      Sign in with Google
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {settingsTab === "observability" ? (
+                <>
+                  <div className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white p-4">
+                    <div>
+                      <p className="text-sm font-semibold text-zinc-900">
+                        Tool Call Observability ({activeOrg ? activeOrg.name : "Personal"})
+                      </p>
+                      <p className="mt-1 text-xs text-zinc-500">
+                        Off by default. When enabled, Yantra logs tool name, server, latency, status, and recovery hints asynchronously after responses are sent—zero impact on tool speed. Arguments and secrets are never stored.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={observabilityEnabled}
+                      disabled={settingsLoading}
+                      onClick={() => handleToggleObservability(!observabilityEnabled)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                        observabilityEnabled ? "bg-indigo-600" : "bg-zinc-200"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                          observabilityEnabled ? "translate-x-5" : "translate-x-0"
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {auditSummary && (
+                    <div className="grid grid-cols-4 gap-3">
+                      <div className="rounded-lg border border-zinc-200 bg-white p-3">
+                        <p className="text-[11px] text-zinc-500">Total Calls</p>
+                        <p className="text-lg font-semibold text-zinc-900">{auditSummary.totalCalls}</p>
+                      </div>
+                      <div className="rounded-lg border border-zinc-200 bg-white p-3">
+                        <p className="text-[11px] text-zinc-500">Success</p>
+                        <p className="text-lg font-semibold text-emerald-600">{auditSummary.successCount}</p>
+                      </div>
+                      <div className="rounded-lg border border-zinc-200 bg-white p-3">
+                        <p className="text-[11px] text-zinc-500">Auth Errors</p>
+                        <p className="text-lg font-semibold text-amber-600">{auditSummary.authErrorCount}</p>
+                      </div>
+                      <div className="rounded-lg border border-zinc-200 bg-white p-3">
+                        <p className="text-[11px] text-zinc-500">Avg Latency</p>
+                        <p className="text-lg font-semibold text-indigo-600">{auditSummary.avgLatencyMs} ms</p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-semibold text-zinc-700">Recent Tool Calls</h4>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => loadSettingsAndLogs()}
+                          className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs text-zinc-700 hover:bg-zinc-50"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          Refresh
+                        </button>
+                        <button
+                          onClick={handleClearLogs}
+                          className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs text-rose-600 hover:bg-rose-50"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+
+                    {auditLogs.length === 0 ? (
+                      <div className="rounded-lg border border-zinc-200 bg-zinc-50/50 p-6 text-center text-xs text-zinc-500">
+                        No audit logs recorded yet.
+                      </div>
+                    ) : (
+                      <div className="max-h-60 overflow-auto rounded-lg border border-zinc-200 bg-white">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-zinc-200 bg-zinc-50 text-[11px] text-zinc-500">
+                            <tr>
+                              <th className="px-3 py-2 font-medium">Tool</th>
+                              <th className="px-3 py-2 font-medium">Server</th>
+                              <th className="px-3 py-2 font-medium">Status</th>
+                              <th className="px-3 py-2 font-medium">Latency</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-zinc-100">
+                            {auditLogs.map((log) => (
+                              <tr key={log.id}>
+                                <td className="px-3 py-2 font-mono text-[11px] text-zinc-900">
+                                  {log.remoteTool ? `${log.toolName} → ${log.remoteTool}` : log.toolName}
+                                </td>
+                                <td className="px-3 py-2 text-zinc-600">{log.serverKey || "—"}</td>
+                                <td className="px-3 py-2">
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                                      log.status === "success"
+                                        ? "bg-emerald-50 text-emerald-700"
+                                        : log.status === "auth_error"
+                                          ? "bg-amber-50 text-amber-700"
+                                          : "bg-rose-50 text-rose-700"
+                                    }`}
+                                  >
+                                    {log.status}
+                                  </span>
+                                </td>
+                                <td className="px-3 py-2 text-zinc-500">{log.latencyMs} ms</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-6">
+                  <form onSubmit={handleCreateOrg} className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newOrgName}
+                      onChange={(e) => setNewOrgName(e.target.value)}
+                      placeholder="New organization name (e.g. Acme Engineering)"
+                      className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Create Org
+                    </button>
+                  </form>
+
+                  {!activeOrg ? (
+                    <div className="rounded-lg border border-zinc-200 bg-zinc-50/50 p-6 text-center text-xs text-zinc-500">
+                      Create an organization above or select one from the header workspace switcher to manage members and B2B API keys.
+                    </div>
+                  ) : (
+                    <>
+                      <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4">
+                        <h4 className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900">
+                          <KeyRound className="h-3.5 w-3.5 text-indigo-600" />
+                          B2B Org API Keys ({activeOrg.name})
+                        </h4>
+                        <form onSubmit={handleCreateApiKey} className="flex flex-wrap gap-2">
+                          <input
+                            type="text"
+                            value={newKeyName}
+                            onChange={(e) => setNewKeyName(e.target.value)}
+                            placeholder="Key label (e.g. CI Agent)"
+                            className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                          />
+                          <select
+                            value={newKeyRole}
+                            onChange={(e) => setNewKeyRole(e.target.value as "member" | "admin" | "viewer")}
+                            className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-800"
+                          >
+                            <option value="member">member</option>
+                            <option value="admin">admin</option>
+                            <option value="viewer">viewer (read-only)</option>
+                          </select>
+                          <button
+                            type="submit"
+                            className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+                          >
+                            Generate Key
+                          </button>
+                        </form>
+
+                        {createdRawKey && (
+                          <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+                            <p className="font-semibold">Copy your new Org API key now (shown once):</p>
+                            <code className="mt-1 block break-all font-mono text-[11px]">{createdRawKey}</code>
+                          </div>
+                        )}
+
+                        <div className="space-y-1.5">
+                          {orgKeys.map((k) => (
+                            <div key={k.id} className="flex items-center justify-between rounded-lg border border-zinc-100 px-3 py-2 text-xs">
+                              <div>
+                                <span className="font-medium text-zinc-900">{k.name}</span>
+                                <span className="ml-2 font-mono text-[11px] text-zinc-500">{k.keyPrefix}...</span>
+                                <span className="ml-2 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-600">{k.role}</span>
+                              </div>
+                              {k.revokedAt ? (
+                                <span className="text-[11px] text-rose-600">Revoked</span>
+                              ) : (
+                                <button onClick={() => handleRevokeKey(k.id)} className="text-[11px] text-rose-600 hover:underline">
+                                  Revoke
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4">
+                        <h4 className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900">
+                          <Users className="h-3.5 w-3.5 text-indigo-600" />
+                          Members ({orgMembers.length})
+                        </h4>
+                        <form onSubmit={handleAddMember} className="flex flex-wrap gap-2">
+                          <input
+                            type="email"
+                            value={newMemberEmail}
+                            onChange={(e) => setNewMemberEmail(e.target.value)}
+                            placeholder="teammate@company.com"
+                            className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                          />
+                          <select
+                            value={newMemberRole}
+                            onChange={(e) => setNewMemberRole(e.target.value as "member" | "admin" | "viewer")}
+                            className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-800"
+                          >
+                            <option value="member">member</option>
+                            <option value="admin">admin</option>
+                            <option value="viewer">viewer</option>
+                          </select>
+                          <button
+                            type="submit"
+                            className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50"
+                          >
+                            Add Member
+                          </button>
+                        </form>
+                        <div className="space-y-1.5">
+                          {orgMembers.map((m) => (
+                            <div key={m.id} className="flex items-center justify-between rounded-lg border border-zinc-100 px-3 py-2 text-xs">
+                              <span className="text-zinc-800">{m.userEmail || m.userSub}</span>
+                              <span className="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600">{m.role}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
               <h3 className="text-base font-semibold text-zinc-900">
@@ -1054,36 +1601,26 @@ export default function McpHubPage() {
 
             <form onSubmit={handleSaveServer} className="mt-4 space-y-4">
               {formError && (
-                <div className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                  {formError}
-                </div>
+                <div className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{formError}</div>
               )}
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700">
-                    Name
-                  </label>
+                  <label className="mb-1 block text-xs font-medium text-zinc-700">Name</label>
                   <input
                     type="text"
                     value={form.name}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, name: e.target.value }))
-                    }
-                    placeholder="e.g. Composio GitHub"
+                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                    placeholder="e.g. Cloudflare API MCP"
                     className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700">
-                    Category
-                  </label>
+                  <label className="mb-1 block text-xs font-medium text-zinc-700">Category</label>
                   <input
                     type="text"
                     value={form.category}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, category: e.target.value }))
-                    }
+                    onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
                     placeholder="Custom"
                     className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                   />
@@ -1091,33 +1628,22 @@ export default function McpHubPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-700">
-                  MCP Endpoint URL
-                </label>
+                <label className="mb-1 block text-xs font-medium text-zinc-700">MCP Endpoint URL</label>
                 <input
                   type="url"
                   value={form.url}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, url: e.target.value }))
-                  }
-                  placeholder="https://mcp.composio.dev/..."
+                  onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))}
+                  placeholder="https://mcp.cloudflare.com/mcp"
                   className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                 />
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700">
-                    Transport
-                  </label>
+                  <label className="mb-1 block text-xs font-medium text-zinc-700">Transport</label>
                   <select
                     value={form.transport}
-                    onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        transport: e.target.value as McpTransport,
-                      }))
-                    }
+                    onChange={(e) => setForm((f) => ({ ...f, transport: e.target.value as McpTransport }))}
                     className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                   >
                     <option value="streamable-http">Streamable HTTP</option>
@@ -1125,17 +1651,10 @@ export default function McpHubPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700">
-                    Authentication
-                  </label>
+                  <label className="mb-1 block text-xs font-medium text-zinc-700">Authentication</label>
                   <select
                     value={form.authType}
-                    onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        authType: e.target.value as McpAuthType,
-                      }))
-                    }
+                    onChange={(e) => setForm((f) => ({ ...f, authType: e.target.value as McpAuthType }))}
                     className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                   >
                     <option value="none">None</option>
@@ -1147,15 +1666,11 @@ export default function McpHubPage() {
 
               {form.authType === "bearer" && (
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700">
-                    Bearer Token
-                  </label>
+                  <label className="mb-1 block text-xs font-medium text-zinc-700">Bearer Token</label>
                   <input
                     type="password"
                     value={form.bearerToken}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, bearerToken: e.target.value }))
-                    }
+                    onChange={(e) => setForm((f) => ({ ...f, bearerToken: e.target.value }))}
                     placeholder="sk-... or OAuth token"
                     className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                   />
@@ -1164,18 +1679,11 @@ export default function McpHubPage() {
 
               {form.authType === "custom-headers" && (
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700">
-                    Custom Headers (JSON)
-                  </label>
+                  <label className="mb-1 block text-xs font-medium text-zinc-700">Custom Headers (JSON)</label>
                   <textarea
                     rows={3}
                     value={form.customHeadersJson}
-                    onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        customHeadersJson: e.target.value,
-                      }))
-                    }
+                    onChange={(e) => setForm((f) => ({ ...f, customHeadersJson: e.target.value }))}
                     className="w-full rounded-lg border border-zinc-200 bg-white p-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
@@ -1202,12 +1710,10 @@ export default function McpHubPage() {
       )}
 
       {isExportOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
           <div className="w-full max-w-2xl rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
-              <h3 className="text-base font-semibold text-zinc-900">
-                Import / Export mcp.json
-              </h3>
+              <h3 className="text-base font-semibold text-zinc-900">Import / Export mcp.json</h3>
               <button
                 onClick={() => setIsExportOpen(false)}
                 className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
@@ -1228,7 +1734,7 @@ export default function McpHubPage() {
                       setCopiedFlag(true);
                       setTimeout(() => setCopiedFlag(false), 1800);
                     }}
-                    className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs text-zinc-700 hover:bg-zinc-100"
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs text-zinc-700 hover:bg-zinc-50"
                   >
                     <Copy className="h-3 w-3" />
                     {copiedFlag ? "Copied!" : "Copy Connected"}
@@ -1240,9 +1746,7 @@ export default function McpHubPage() {
               </div>
 
               <div className="border-t border-zinc-200 pt-4">
-                <label className="mb-2 block text-xs font-medium text-zinc-700">
-                  Import from mcp.json
-                </label>
+                <label className="mb-2 block text-xs font-medium text-zinc-700">Import from mcp.json</label>
                 <textarea
                   rows={5}
                   value={importText}
