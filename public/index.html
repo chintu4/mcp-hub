@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,8 +8,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
-      darkMode: 'class',
-      theme: {
+            theme: {
         extend: {
           colors: {
             zinc: { 950: '#09090b', 900: '#18181b', 850: '#1f1f23', 800: '#27272a' }
@@ -19,75 +18,79 @@
     };
   </script>
   <style>
-    :root { color-scheme: dark; }
+    :root { color-scheme: light; accent-color: #4f46e5; }
+    :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
     body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    pre { scrollbar-width: thin; scrollbar-color: #3f3f46 transparent; }
+    pre { scrollbar-width: thin; scrollbar-color: #d4d4d8 transparent; }
   </style>
 </head>
-<body class="min-h-screen bg-zinc-950 text-zinc-100 antialiased">
+<body class="min-h-screen bg-white text-zinc-900 antialiased">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-indigo-600 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-zinc-900 focus:shadow-md">Skip to main content</a>
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-6 border-b border-zinc-800">
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-6 border-b border-zinc-200">
       <div>
         <div class="flex items-center gap-2.5">
-          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600/20 border border-indigo-500/40 text-indigo-400 font-bold text-sm">Y</span>
-          <h1 class="text-xl font-semibold tracking-tight text-white">Yantra MCP Hub</h1>
-          <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">Cloudflare Edge</span>
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-600 font-bold text-sm">Y</span>
+          <h1 class="text-xl font-semibold tracking-tight text-zinc-900">Yantra MCP Hub</h1>
+          <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Cloudflare Edge</span>
         </div>
-        <p class="text-sm text-zinc-400 mt-1">Unified Model Context Protocol gateway &amp; inspector</p>
+        <p class="text-sm text-zinc-600 mt-1">Unified Model Context Protocol gateway &amp; inspector</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <div id="authArea" class="flex items-center gap-2">
-          <a href="/yantra/api/oauth/google/login" id="googleSignInBtn" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-100 text-zinc-900 text-sm font-medium transition shadow-sm">
+          <a href="/yantra/api/oauth/google/login" id="googleSignInBtn" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-900 text-sm font-medium transition shadow-sm">
             <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/></svg>
             Sign in with Google
           </a>
         </div>
-        <button onclick="openModal()" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition">
+        <a href="/yantra/pricing" class="px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-700 text-sm font-medium transition">Pricing</a>
+        <button onclick="openModal()" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-zinc-900_KEEP text-sm font-medium transition">
           + Add MCP Server
         </button>
-        <button onclick="toggleJsonPanel()" class="px-3.5 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-sm font-medium transition">
+        <button onclick="toggleJsonPanel()" class="px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-100 border border-zinc-300 text-zinc-800 text-sm font-medium transition">
           Import / Export mcp.json
         </button>
       </div>
     </header>
 
-    <section class="mt-6 rounded-xl bg-zinc-900/80 border border-zinc-800 p-4 sm:p-5">
+    <main id="main-content">
+    <section class="mt-6 rounded-xl bg-white border border-zinc-200 p-4 sm:p-5">
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <div class="flex items-center gap-2">
             <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
-            <h2 class="text-sm font-semibold text-white">Unified Streamable HTTP MCP Endpoint</h2>
+            <h2 class="text-sm font-semibold text-zinc-900">Unified Streamable HTTP MCP Endpoint</h2>
           </div>
-          <p class="text-xs text-zinc-400 mt-1">Use this endpoint in Sarvam, Claude Desktop, Cursor, or any MCP client to discover and invoke connected tools.</p>
+          <p class="text-xs text-zinc-600 mt-1">Use this endpoint in Sarvam, Claude Desktop, Cursor, or any MCP client to discover and invoke connected tools.</p>
         </div>
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          <code id="gatewayUrl" class="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-xs sm:text-sm text-indigo-300 font-mono select-all">/yantra/mcp</code>
-          <button onclick="copyGatewayUrl(this)" class="px-3.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-white transition whitespace-nowrap">
+          <code id="gatewayUrl" class="px-3 py-2 rounded-lg bg-zinc-50 border border-zinc-200 text-xs sm:text-sm text-indigo-600 font-mono select-all">/yantra/mcp</code>
+          <button onclick="copyGatewayUrl(this)" class="px-3.5 py-2 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-xs font-medium text-zinc-900 transition whitespace-nowrap">
             Copy URL
           </button>
         </div>
       </div>
     </section>
 
-    <section id="jsonPanel" class="hidden mt-6 rounded-xl bg-zinc-900 border border-zinc-800 p-5">
+    <section id="jsonPanel" class="hidden mt-6 rounded-xl bg-white border border-zinc-200 p-5">
       <div class="flex items-center justify-between mb-3">
-        <h3 class="text-sm font-semibold text-white">mcp.json Configuration</h3>
-        <button onclick="toggleJsonPanel()" class="text-xs text-zinc-400 hover:text-white">Close</button>
+        <h3 class="text-sm font-semibold text-zinc-900">mcp.json Configuration</h3>
+        <button onclick="toggleJsonPanel()" class="text-xs text-zinc-600 hover:text-zinc-900">Close</button>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <div class="flex items-center justify-between mb-1.5">
-            <span class="text-xs text-zinc-400">Exported Config</span>
-            <button onclick="copyExportJson(this)" class="text-xs text-indigo-400 hover:text-indigo-300">Copy JSON</button>
+            <span class="text-xs text-zinc-600">Exported Config</span>
+            <button onclick="copyExportJson(this)" class="text-xs text-indigo-600 hover:text-indigo-600">Copy JSON</button>
           </div>
-          <pre id="exportJsonBox" class="h-44 overflow-auto rounded-lg bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-300 font-mono"></pre>
+          <pre id="exportJsonBox" class="h-44 overflow-auto rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-xs text-zinc-700 font-mono"></pre>
         </div>
         <div>
           <div class="flex items-center justify-between mb-1.5">
-            <span class="text-xs text-zinc-400">Paste mcp.json to Import</span>
-            <button onclick="importMcpJson()" class="text-xs text-emerald-400 hover:text-emerald-300 font-medium">Import Servers</button>
+            <span class="text-xs text-zinc-600">Paste mcp.json to Import</span>
+            <button onclick="importMcpJson()" class="text-xs text-emerald-700 hover:text-emerald-700 font-medium">Import Servers</button>
           </div>
-          <textarea id="importJsonBox" placeholder='{"mcpServers": {"bluesky": {"url": "https://bluesky.bot/api/mcp"}}}' class="w-full h-44 rounded-lg bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-200 font-mono focus:outline-none focus:border-indigo-500"></textarea>
+          <textarea id="importJsonBox" placeholder='{"mcpServers": {"bluesky": {"url": "https://bluesky.bot/api/mcp"}}}' class="w-full h-44 rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-xs text-zinc-800 font-mono focus:outline-none focus:border-indigo-500"></textarea>
         </div>
       </div>
     </section>
@@ -95,72 +98,72 @@
     <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div class="lg:col-span-5 space-y-4">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-zinc-200">Configured MCP Servers (<span id="serverCount">0</span>)</h2>
+          <h2 class="text-sm font-semibold text-zinc-800">Configured MCP Servers (<span id="serverCount">0</span>)</h2>
         </div>
         <div id="serversList" class="space-y-3"></div>
       </div>
 
       <div class="lg:col-span-7">
-        <div id="inspectorEmpty" class="rounded-xl bg-zinc-900/50 border border-zinc-800 p-10 text-center">
-          <p class="text-sm font-medium text-zinc-300">Select or connect an MCP server to inspect</p>
+        <div id="inspectorEmpty" class="rounded-xl bg-zinc-50 border border-zinc-200 p-10 text-center">
+          <p class="text-sm font-medium text-zinc-700">Select or connect an MCP server to inspect</p>
           <p class="text-xs text-zinc-500 mt-1">View discovered tools, resources, and prompts, or execute JSON-RPC tool calls live.</p>
         </div>
 
-        <div id="inspectorPanel" class="hidden rounded-xl bg-zinc-900 border border-zinc-800 p-5 space-y-5">
-          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-zinc-800">
+        <div id="inspectorPanel" class="hidden rounded-xl bg-white border border-zinc-200 p-5 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-zinc-200">
             <div>
-              <h3 id="inspName" class="text-base font-semibold text-white"></h3>
-              <p id="inspMeta" class="text-xs text-zinc-400 font-mono mt-0.5 break-all"></p>
+              <h3 id="inspName" class="text-base font-semibold text-zinc-900"></h3>
+              <p id="inspMeta" class="text-xs text-zinc-600 font-mono mt-0.5 break-all"></p>
             </div>
             <div class="flex items-center gap-2">
-              <button id="inspConnectBtn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white">Connect</button>
-              <button id="inspDeleteBtn" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-red-950 hover:text-red-300 text-xs font-medium text-zinc-300">Remove</button>
+              <button id="inspConnectBtn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-medium text-zinc-900_KEEP">Connect</button>
+              <button id="inspDeleteBtn" class="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-red-50 hover:text-red-700 text-xs font-medium text-zinc-700">Remove</button>
             </div>
           </div>
 
-          <div id="inspError" class="hidden rounded-lg bg-red-950/50 border border-red-800/60 p-3 text-xs text-red-300 font-mono"></div>
+          <div id="inspError" class="hidden rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-700 font-mono"></div>
 
           <div>
-            <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">Tools (<span id="toolCount">0</span>)</h4>
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-2">Tools (<span id="toolCount">0</span>)</h4>
             <div id="toolsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1"></div>
           </div>
 
-          <div id="toolRunner" class="hidden pt-4 border-t border-zinc-800 space-y-3">
+          <div id="toolRunner" class="hidden pt-4 border-t border-zinc-200 space-y-3">
             <div class="flex items-center justify-between">
               <div>
-                <span class="text-xs text-zinc-400">Selected Tool:</span>
-                <span id="runToolName" class="ml-1.5 text-sm font-mono font-semibold text-indigo-300"></span>
+                <span class="text-xs text-zinc-600">Selected Tool:</span>
+                <span id="runToolName" class="ml-1.5 text-sm font-mono font-semibold text-indigo-600"></span>
               </div>
-              <button onclick="executeSelectedTool()" id="runToolBtn" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white">
+              <button onclick="executeSelectedTool()" id="runToolBtn" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-zinc-900_KEEP">
                 Run Tool
               </button>
             </div>
-            <p id="runToolDesc" class="text-xs text-zinc-400"></p>
+            <p id="runToolDesc" class="text-xs text-zinc-600"></p>
             <div>
-              <label class="block text-xs text-zinc-400 mb-1">Arguments (JSON)</label>
-              <textarea id="runToolArgs" rows="4" class="w-full rounded-lg bg-zinc-950 border border-zinc-800 p-2.5 text-xs font-mono text-zinc-200 focus:outline-none focus:border-indigo-500">{}</textarea>
+              <label class="block text-xs text-zinc-600 mb-1">Arguments (JSON)</label>
+              <textarea id="runToolArgs" rows="4" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 p-2.5 text-xs font-mono text-zinc-800 focus:outline-none focus:border-indigo-500">{}</textarea>
             </div>
             <div>
-              <label class="block text-xs text-zinc-400 mb-1">Response</label>
-              <pre id="runToolOutput" class="max-h-64 overflow-auto rounded-lg bg-zinc-950 border border-zinc-800 p-3 text-xs font-mono text-emerald-300">Ready.</pre>
+              <label class="block text-xs text-zinc-600 mb-1">Response</label>
+              <pre id="runToolOutput" class="max-h-64 overflow-auto rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-xs font-mono text-emerald-700">Ready.</pre>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <section class="mt-10 pt-8 border-t border-zinc-800 space-y-4">
+    <section class="mt-10 pt-8 border-t border-zinc-200 space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 class="text-base font-semibold text-white">MCP Integration Catalog (<span id="catalogCount">0</span>)</h2>
-          <p class="text-xs text-zinc-400 mt-0.5">Search and quick-add templates across Aggregators, Social, Cloud, Developer, Databases, Productivity, AI, and Bridges.</p>
+          <h2 class="text-base font-semibold text-zinc-900">MCP Integration Catalog (<span id="catalogCount">0</span>)</h2>
+          <p class="text-xs text-zinc-600 mt-0.5">Search and quick-add templates across Aggregators, Social, Cloud, Developer, Databases, Productivity, AI, and Bridges.</p>
         </div>
         <input
           id="catalogSearchInput"
           type="text"
           oninput="setCatalogSearch(this.value)"
           placeholder="Search MCPs (e.g. supabase, vercel, github, exa)..."
-          class="w-full sm:w-72 rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-indigo-500"
+          class="w-full sm:w-72 rounded-lg bg-white border border-zinc-300 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-500 focus:outline-none focus:border-indigo-500"
         />
       </div>
       <div id="catalogCategories" class="flex flex-wrap gap-1.5"></div>
@@ -169,31 +172,31 @@
   </div>
 
   <div id="serverModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-    <div class="w-full max-w-md rounded-xl bg-zinc-900 border border-zinc-800 p-6 space-y-4">
+    <div class="w-full max-w-md rounded-xl bg-white border border-zinc-200 p-6 space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-semibold text-white">Add MCP Server</h3>
-        <button onclick="closeModal()" class="text-zinc-400 hover:text-white text-sm">✕</button>
+        <h3 class="text-base font-semibold text-zinc-900">Add MCP Server</h3>
+        <button onclick="closeModal()" class="text-zinc-600 hover:text-zinc-900 text-sm">✕</button>
       </div>
       <div class="space-y-3">
         <div>
-          <label class="block text-xs text-zinc-400 mb-1">Server Name</label>
-          <input id="fName" type="text" placeholder="Bluesky MCP" class="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500" />
+          <label class="block text-xs text-zinc-600 mb-1">Server Name</label>
+          <input id="fName" type="text" placeholder="Bluesky MCP" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:border-indigo-500" />
         </div>
         <div>
-          <label class="block text-xs text-zinc-400 mb-1">MCP Endpoint URL</label>
-          <input id="fUrl" type="url" placeholder="https://bluesky.bot/api/mcp" class="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-indigo-500" />
+          <label class="block text-xs text-zinc-600 mb-1">MCP Endpoint URL</label>
+          <input id="fUrl" type="url" placeholder="https://bluesky.bot/api/mcp" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm text-zinc-900 font-mono focus:outline-none focus:border-indigo-500" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs text-zinc-400 mb-1">Transport</label>
-            <select id="fTransport" class="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-white">
+            <label class="block text-xs text-zinc-600 mb-1">Transport</label>
+            <select id="fTransport" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm text-zinc-900">
               <option value="streamable-http">Streamable HTTP</option>
               <option value="sse">SSE</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs text-zinc-400 mb-1">Authentication</label>
-            <select id="fAuthType" onchange="toggleBearerInput()" class="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-white">
+            <label class="block text-xs text-zinc-600 mb-1">Authentication</label>
+            <select id="fAuthType" onchange="toggleBearerInput()" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm text-zinc-900">
               <option value="none">None</option>
               <option value="bearer">Bearer Token</option>
             </select>
@@ -201,24 +204,24 @@
         </div>
         <div id="fBearerWrap" class="hidden space-y-3">
           <div>
-            <label class="block text-xs text-zinc-400 mb-1">Bearer Token / API Key</label>
-            <input id="fBearer" type="password" placeholder="sk-... or Bearer token" class="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-indigo-500" />
+            <label class="block text-xs text-zinc-600 mb-1">Bearer Token / API Key</label>
+            <input id="fBearer" type="password" placeholder="sk-... or Bearer token" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm text-zinc-900 font-mono focus:outline-none focus:border-indigo-500" />
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label class="block text-xs text-zinc-400 mb-1">OAuth Client ID (optional)</label>
-              <input id="fClientId" type="text" placeholder="client_id" class="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-indigo-500" />
+              <label class="block text-xs text-zinc-600 mb-1">OAuth Client ID (optional)</label>
+              <input id="fClientId" type="text" placeholder="client_id" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-1.5 text-xs text-zinc-900 font-mono focus:outline-none focus:border-indigo-500" />
             </div>
             <div>
-              <label class="block text-xs text-zinc-400 mb-1">OAuth Client Secret (optional)</label>
-              <input id="fClientSecret" type="password" placeholder="client_secret" class="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-indigo-500" />
+              <label class="block text-xs text-zinc-600 mb-1">OAuth Client Secret (optional)</label>
+              <input id="fClientSecret" type="password" placeholder="client_secret" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-1.5 text-xs text-zinc-900 font-mono focus:outline-none focus:border-indigo-500" />
             </div>
           </div>
         </div>
       </div>
       <div class="flex justify-end gap-2 pt-2">
-        <button onclick="closeModal()" class="px-4 py-2 rounded-lg bg-zinc-800 text-xs font-medium text-zinc-300">Cancel</button>
-        <button onclick="saveServer()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white">Save &amp; Connect</button>
+        <button onclick="closeModal()" class="px-4 py-2 rounded-lg bg-zinc-100 text-xs font-medium text-zinc-700">Cancel</button>
+        <button onclick="saveServer()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-zinc-900">Save &amp; Connect</button>
       </div>
     </div>
   </div>
@@ -339,27 +342,27 @@
       for (const s of servers) {
         const isSelected = s.id === selectedServerId;
         const badgeClass = s.status === 'connected'
-          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
           : s.status === 'connecting'
-          ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+          ? 'bg-amber-50 text-amber-700 border-amber-200'
           : s.status === 'error'
-          ? 'bg-red-500/10 text-red-400 border-red-500/30'
-          : 'bg-zinc-800 text-zinc-400 border-zinc-700';
+          ? 'bg-red-50 text-red-600 border-red-200'
+          : 'bg-zinc-100 text-zinc-600 border-zinc-300';
 
         const card = document.createElement('div');
-        card.className = `rounded-xl p-4 border cursor-pointer transition ${isSelected ? 'bg-zinc-900 border-indigo-500/70' : 'bg-zinc-900/60 border-zinc-800 hover:border-zinc-700'}`;
+        card.className = `rounded-xl p-4 border cursor-pointer transition ${isSelected ? 'bg-white border-indigo-300' : 'bg-zinc-50 border-zinc-200 hover:border-zinc-300'}`;
         card.onclick = () => selectServer(s.id);
         card.innerHTML = `
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <h3 class="text-sm font-semibold text-white truncate">${escapeHtml(s.name)}</h3>
-              <p class="text-xs text-zinc-400 font-mono truncate mt-0.5">${escapeHtml(s.url)}</p>
+              <h3 class="text-sm font-semibold text-zinc-900 truncate">${escapeHtml(s.name)}</h3>
+              <p class="text-xs text-zinc-600 font-mono truncate mt-0.5">${escapeHtml(s.url)}</p>
             </div>
             <span class="text-[11px] font-medium px-2 py-0.5 rounded-full border ${badgeClass} shrink-0">${s.status}</span>
           </div>
-          <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-zinc-800/80 text-xs text-zinc-400">
+          <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-zinc-200 text-xs text-zinc-600">
             <span>${(s.tools || []).length} tools</span>
-            <button onclick="event.stopPropagation(); toggleConnection('${s.id}')" class="text-indigo-400 hover:text-indigo-300 font-medium">
+            <button onclick="event.stopPropagation(); toggleConnection('${s.id}')" class="text-indigo-600 hover:text-indigo-600 font-medium">
               ${s.status === 'connected' ? 'Disconnect' : 'Connect'}
             </button>
           </div>
@@ -420,11 +423,11 @@
       for (const t of tools) {
         const active = selectedTool && selectedTool.name === t.name;
         const btn = document.createElement('button');
-        btn.className = `text-left rounded-lg p-2.5 border transition ${active ? 'bg-indigo-950/40 border-indigo-500' : 'bg-zinc-950 border-zinc-800 hover:border-zinc-700'}`;
+        btn.className = `text-left rounded-lg p-2.5 border transition ${active ? 'bg-indigo-50 border-indigo-500' : 'bg-zinc-50 border-zinc-200 hover:border-zinc-300'}`;
         btn.onclick = () => selectTool(t);
         btn.innerHTML = `
-          <div class="text-xs font-mono font-semibold text-indigo-300 truncate">${escapeHtml(t.name)}</div>
-          <div class="text-[11px] text-zinc-400 line-clamp-2 mt-0.5">${escapeHtml(t.description || 'No description')}</div>
+          <div class="text-xs font-mono font-semibold text-indigo-600 truncate">${escapeHtml(t.name)}</div>
+          <div class="text-[11px] text-zinc-600 line-clamp-2 mt-0.5">${escapeHtml(t.description || 'No description')}</div>
         `;
         toolsGrid.appendChild(btn);
       }
@@ -554,7 +557,7 @@
       for (const cat of categories) {
         const active = selectedCatalogCategory === cat;
         const btn = document.createElement('button');
-        btn.className = `px-3 py-1 rounded-full text-xs font-medium border transition ${active ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'}`;
+        btn.className = `px-3 py-1 rounded-full text-xs font-medium border transition ${active ? 'bg-indigo-600 border-indigo-500 text-zinc-900' : 'bg-white border-zinc-200 text-zinc-600 hover:text-zinc-900'}`;
         btn.textContent = cat;
         btn.onclick = () => setCatalogCategory(cat);
         catsEl.appendChild(btn);
@@ -574,23 +577,23 @@
       const grid = document.getElementById('catalogGrid');
       grid.innerHTML = '';
       if (!filtered.length) {
-        grid.innerHTML = '<div class="col-span-full rounded-xl bg-zinc-900/50 border border-zinc-800 p-6 text-center text-xs text-zinc-400">No matching MCP templates found.</div>';
+        grid.innerHTML = '<div class="col-span-full rounded-xl bg-zinc-50 border border-zinc-200 p-6 text-center text-xs text-zinc-600">No matching MCP templates found.</div>';
         return;
       }
       for (const item of filtered) {
         const card = document.createElement('div');
-        card.className = 'rounded-xl bg-zinc-900/60 border border-zinc-800 p-4 flex flex-col justify-between gap-3';
+        card.className = 'rounded-xl bg-zinc-50 border border-zinc-200 p-4 flex flex-col justify-between gap-3';
         card.innerHTML = `
           <div>
             <div class="flex items-center justify-between gap-2">
-              <h3 class="text-sm font-semibold text-white">${escapeHtml(item.name)}</h3>
-              <span class="text-[11px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">${escapeHtml(item.category)}</span>
+              <h3 class="text-sm font-semibold text-zinc-900">${escapeHtml(item.name)}</h3>
+              <span class="text-[11px] px-2 py-0.5 rounded bg-zinc-100 text-zinc-600">${escapeHtml(item.category)}</span>
             </div>
-            <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">${escapeHtml(item.description)}</p>
+            <p class="text-xs text-zinc-600 mt-1.5 leading-relaxed">${escapeHtml(item.description)}</p>
           </div>
-          <div class="flex items-center justify-between pt-2 border-t border-zinc-800/80">
+          <div class="flex items-center justify-between pt-2 border-t border-zinc-200">
             <code class="text-[11px] text-zinc-500 truncate max-w-[190px]">${escapeHtml(item.defaultUrl)}</code>
-            <button onclick="openModalWithTemplate('${item.slug}')" class="text-xs font-medium text-indigo-400 hover:text-indigo-300">Use Template →</button>
+            <button onclick="openModalWithTemplate('${item.slug}')" class="text-xs font-medium text-indigo-600 hover:text-indigo-600">Use Template →</button>
           </div>
         `;
         grid.appendChild(card);
@@ -765,17 +768,17 @@
         if (data.authenticated && data.user) {
           currentUser = data.user;
           const syncBadge = dbConfigured
-            ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[10px]">TiDB Sync</span>'
+            ? '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px]">TiDB Sync</span>'
             : '';
           const avatarHtml = data.user.picture
-            ? `<img src="${escapeHtml(data.user.picture)}" alt="" class="w-6 h-6 rounded-full border border-zinc-700" referrerpolicy="no-referrer" />`
-            : `<span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">${escapeHtml((data.user.name || 'G')[0].toUpperCase())}</span>`;
+            ? `<img src="${escapeHtml(data.user.picture)}" alt="" class="w-6 h-6 rounded-full border border-zinc-300" referrerpolicy="no-referrer" />`
+            : `<span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-zinc-900">${escapeHtml((data.user.name || 'G')[0].toUpperCase())}</span>`;
           authArea.innerHTML = `
-            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-zinc-200">
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-zinc-300 text-xs text-zinc-800">
               ${avatarHtml}
               <span class="max-w-[150px] truncate" title="${escapeHtml(data.user.email)}">${escapeHtml(data.user.email || data.user.name)}</span>
               ${syncBadge}
-              <button onclick="logoutGoogle()" class="ml-1 text-zinc-400 hover:text-white underline">Sign out</button>
+              <button onclick="logoutGoogle()" class="ml-1 text-zinc-600 hover:text-zinc-900 underline">Sign out</button>
             </div>
           `;
           const userKey = getStorageKey();
