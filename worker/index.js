@@ -668,6 +668,18 @@ const GITHUB_TOOLS = [
       properties: {
         token: { type: "string", description: "Optional GitHub token to check" },
         returnTo: { type: "string", description: "Optional /yantra return path after OAuth (default /yantra)" },
+        reauthorize: { type: "boolean", description: "Set true to force a fresh GitHub OAuth reauthorization link even when already connected" },
+      },
+    },
+  },
+  {
+    name: "github_reauthorize_link",
+    description: "Return a one-click GitHub OAuth reauthorization link to refresh tokens, switch accounts, or grant updated repository/workflow permissions.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        token: { type: "string", description: "Optional GitHub token to check" },
+        returnTo: { type: "string", description: "Optional /yantra return path after OAuth (default /yantra)" },
       },
     },
   },
@@ -815,18 +827,35 @@ function getGithubConnectInfo(env, returnTo = "/yantra") {
   return { oauthConfigured, connectUrl, portalUrl: origin };
 }
 
+function getAggregatorMeta(slug, url = "") {
+  const s = String(slug || "").toLowerCase();
+  const u = String(url || "").toLowerCase();
+  if (s === "composio-mcp" || s === "composio" || u.includes("composio.dev")) {
+    return { isAggregator: true, providerSetupUrl: "https://mcp.composio.dev/" };
+  }
+  if (s === "zapier-mcp" || s === "zapier" || u.includes("zapier.com")) {
+    return { isAggregator: true, providerSetupUrl: "https://mcp.zapier.com/" };
+  }
+  return { isAggregator: false, providerSetupUrl: "" };
+}
+
 function buildServiceConnectUrl(env, meta = {}) {
-  const { portalUrl, connectUrl: ghConnectUrl, oauthConfigured } = getGithubConnectInfo(env, "/yantra");
+  const { portalUrl, connectUrl: ghConnectUrl, oauthConfigured } = getGithubConnectInfo(env, meta.returnTo || "/yantra");
   const slug = String(meta.slug || "").trim();
-  if ((slug === "github-remote-mcp" || slug === "github-mcp") && oauthConfigured) {
+  if ((slug === "github-remote-mcp" || slug === "github-mcp" || slug === "github") && oauthConfigured) {
+    if (meta.reauthorize) {
+      return `${ghConnectUrl}${ghConnectUrl.includes("?") ? "&" : "?"}reauthorize=1`;
+    }
     return ghConnectUrl;
   }
   const qs = new URLSearchParams();
   if (slug) qs.set("slug", slug);
+  if (meta.serverId) qs.set("serverId", String(meta.serverId));
   if (meta.name) qs.set("name", String(meta.name));
   if (meta.url) qs.set("url", String(meta.url));
   if (meta.transport) qs.set("transport", String(meta.transport));
   if (meta.authType) qs.set("authType", String(meta.authType));
+  if (meta.reauthorize) qs.set("reauthorize", "1");
   const query = qs.toString();
   return `${portalUrl}/api/connect${query ? `?${query}` : ""}`;
 }
@@ -917,7 +946,7 @@ function formatGithubToolError(err, hasToken, env, toolName = "") {
       : "reauthorize or verify token access";
     return (
       `${rawMsg}\n` +
-      `Next step: Call tool \`github_connect_link\` (with \`returnTo: "/yantra"\`) or open ${connectUrl} to ${actionHint} before retrying.`
+      `Next step: Call tool \`github_reauthorize_link\` or \`github_connect_link\` (with \`returnTo: "/yantra"\`) or open ${connectUrl} to ${actionHint} before retrying.`
     );
   }
 
@@ -1009,17 +1038,17 @@ function formatHubToolError(err, toolName, args, env, authCtx, serviceMeta = nul
   if (isGithubContext && isAuthFailureText(rawMsg)) {
     return (
       `${rawMsg}\n` +
-      `Next step: Call tool \`github_connect_link\` (with \`returnTo: "/yantra"\`) or open ${connectUrl} to connect or reauthorize GitHub before retrying.`
+      `Next step: Call tool \`github_reauthorize_link\` or \`github_connect_link\` (with \`returnTo: "/yantra"\`) or open ${connectUrl} to connect or reauthorize GitHub before retrying.`
     );
   }
 
   if (isAuthFailureText(rawMsg)) {
     const svcName = resolvedMeta?.name || (args?.serverId ? `server "${args.serverId}"` : "this MCP server");
     const hint = resolvedMeta?.authHint ? ` (${resolvedMeta.authHint})` : "";
-    const directUrl = buildServiceConnectUrl(env, resolvedMeta || { name: svcName, url: args?.url || "" });
+    const directUrl = buildServiceConnectUrl(env, { ...(resolvedMeta || { name: svcName, url: args?.url || "" }), reauthorize: true });
     return (
       `${rawMsg}\n` +
-      `Next step: ${svcName} requires authentication or reauthorization${hint}. Open ${directUrl} to connect or update credentials directly, or call \`hub_connect_service\` with a valid \`bearerToken\`, then retry ${toolName}.`
+      `Next step: ${svcName} requires authentication or reauthorization${hint}. Call \`hub_reauthorize_service\` (or \`hub_connect_service\`) or open ${directUrl} to update credentials directly, then retry ${toolName}.`
     );
   }
 
@@ -1461,8 +1490,9 @@ async function executeGithubTool(toolName, args, env, userSub) {
     return r.data ?? r.text;
   }
 
-  if (toolName === "github_connect_link") {
+  if (toolName === "github_connect_link" || toolName === "github_reauthorize_link") {
     const connected = Boolean(token);
+    const isReauth = toolName === "github_reauthorize_link" || Boolean(args.reauthorize);
     const origin = (env?.YANTRA_BASE_ORIGIN || "https://vidhak.com/yantra").replace(/\/+$/, "");
     const rawReturn = String(args.returnTo || "/yantra").trim();
     const safeReturn = rawReturn.startsWith("/yantra") ? rawReturn : "/yantra";
@@ -1473,16 +1503,25 @@ async function executeGithubTool(toolName, args, env, userSub) {
     const connectUrl = ghOauthConfigured
       ? `${origin}/api/oauth/github/login?return_to=${encodeURIComponent(safeReturn)}`
       : `${origin}`;
+    const reauthorizeUrl = ghOauthConfigured
+      ? `${connectUrl}&reauthorize=1`
+      : `${origin}`;
     return {
       connected,
+      reauthorize: isReauth,
       oauthConfigured: ghOauthConfigured,
       connectUrl,
+      reauthorizeUrl,
       portalUrl: `${origin}`,
-      message: connected
-        ? "GitHub is already connected for this request/account."
-        : ghOauthConfigured
-          ? `GitHub is not connected yet. Open this link to connect GitHub: ${connectUrl}`
-          : `GitHub OAuth is not configured on the Worker. Open the Yantra portal (${origin}) to save a GitHub token, pass \`token\`, or set \`GITHUB_TOKEN\` on vidhak-yantra-proxy.`,
+      message: isReauth
+        ? ghOauthConfigured
+          ? `Open this link to reauthorize GitHub and refresh permissions: ${reauthorizeUrl}`
+          : `GitHub OAuth is not configured on the Worker. Open the Yantra portal (${origin}) to update your GitHub token.`
+        : connected
+          ? `GitHub is already connected for this request/account. To switch accounts or refresh permissions, open: ${reauthorizeUrl}`
+          : ghOauthConfigured
+            ? `GitHub is not connected yet. Open this link to connect GitHub: ${connectUrl}`
+            : `GitHub OAuth is not configured on the Worker. Open the Yantra portal (${origin}) to save a GitHub token, pass \`token\`, or set \`GITHUB_TOKEN\` on vidhak-yantra-proxy.`,
     };
   }
 
@@ -2377,17 +2416,35 @@ async function handleMcpServer(request, env) {
           },
           {
             name: "hub_connect_service",
-            description: "Directly connect, save, and index any MCP server (from catalog slug, registry URL, or custom URL) or Telegram Bot into your Yantra account. Returns a one-click connect link if credentials are required.",
+            description: "Directly connect, save, and index any MCP server—including aggregators (Composio, Zapier), OAuth apps (GitHub), catalog services, or custom URLs—into your Yantra account. Returns a one-click connect link if credentials or endpoint setup are required.",
             inputSchema: {
               type: "object",
               properties: {
-                slug: { type: "string", description: "Catalog slug (e.g. 'telegram-bot', 'bluesky-mcp', 'notion-mcp', 'supabase-mcp', 'cloudflare-docs-mcp')" },
+                slug: { type: "string", description: "Catalog slug (e.g. 'composio-mcp', 'zapier-mcp', 'github-remote-mcp', 'telegram-bot', 'bluesky-mcp', 'notion-mcp', 'supabase-mcp')" },
                 url: { type: "string", description: "Remote MCP endpoint URL (optional if slug is in catalog)" },
                 name: { type: "string", description: "Display name for the connection" },
                 transport: { type: "string", description: "streamable-http or sse (default streamable-http)" },
                 authType: { type: "string", description: "none, bearer, or custom-headers" },
                 bearerToken: { type: "string", description: "Optional Bearer token / API key / Telegram Bot token" },
                 customHeaders: { type: "object", description: "Optional custom HTTP headers" },
+              },
+            },
+          },
+          {
+            name: "hub_reauthorize_service",
+            description: "Reauthorize or update credentials for any MCP server (including GitHub, Telegram Bot, aggregators like Composio/Zapier, or saved custom MCPs). Updates credentials immediately if provided, or returns a pre-filled one-click reauthorize link.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                serverId: { type: "string", description: "Saved MCP server ID or slug (e.g. 'composio-mcp', 'github-mcp', 'srv-...')" },
+                slug: { type: "string", description: "Catalog slug (e.g. 'composio-mcp', 'zapier-mcp', 'github-remote-mcp', 'telegram-bot')" },
+                url: { type: "string", description: "Optional updated remote MCP endpoint URL" },
+                name: { type: "string", description: "Optional updated display name" },
+                transport: { type: "string", description: "streamable-http or sse" },
+                authType: { type: "string", description: "none, bearer, or custom-headers" },
+                bearerToken: { type: "string", description: "Optional new Bearer token / API key / Telegram Bot token" },
+                customHeaders: { type: "object", description: "Optional updated custom HTTP headers" },
+                returnTo: { type: "string", description: "Optional /yantra return path for OAuth flows (default /yantra)" },
               },
             },
           },
@@ -2421,6 +2478,7 @@ async function handleMcpServer(request, env) {
         toolName === "hub_sync_saved_server" ||
         toolName === "hub_search_tools" ||
         toolName === "hub_connect_service" ||
+        toolName === "hub_reauthorize_service" ||
         toolName === "hub_remove_server"
       ) {
         try {
@@ -2536,8 +2594,17 @@ async function handleMcpServer(request, env) {
               args.serverId,
               args.limit
             );
+            let nextStep;
+            if (matches.length === 0) {
+              const qMeta = args.query ? inferServiceMeta(args.query) : null;
+              if (qMeta) {
+                nextStep = `${qMeta.name} has 0 indexed tools. Call \`hub_connect_service\` with \`slug: "${qMeta.slug}"\` to connect it or get a one-click connect link (or \`hub_sync_saved_server\` if already saved).`;
+              } else {
+                nextStep = "No matching indexed tools found. Call `hub_list_saved_servers` to check connected servers or `hub_connect_service` to connect a new MCP or aggregator.";
+              }
+            }
             return jsonRpcSuccess(id, {
-              content: [{ type: "text", text: JSON.stringify({ count: matches.length, tools: matches }, null, 2) }],
+              content: [{ type: "text", text: JSON.stringify({ count: matches.length, tools: matches, ...(nextStep ? { nextStep } : {}) }, null, 2) }],
             });
           }
 
@@ -2576,7 +2643,26 @@ async function handleMcpServer(request, env) {
             const bearerToken = String(args.bearerToken || "").trim();
             const customHeaders = args.customHeaders && typeof args.customHeaders === "object" ? args.customHeaders : undefined;
             const authType = String(args.authType || (bearerToken ? "bearer" : customHeaders ? "custom-headers" : cat?.authType || "none")).trim();
+            const isGithubSlug = slug === "github-remote-mcp" || slug === "github-mcp" || slug === "github";
+            if (isGithubSlug && !bearerToken) {
+              const { oauthConfigured, connectUrl: ghUrl } = getGithubConnectInfo(env, "/yantra");
+              return jsonRpcSuccess(id, {
+                content: [{ type: "text", text: JSON.stringify({
+                  connected: false,
+                  requiresAuth: true,
+                  slug: "github-remote-mcp",
+                  name: "GitHub",
+                  oauthConfigured,
+                  connectUrl: ghUrl,
+                  reauthorizeUrl: oauthConfigured ? `${ghUrl}&reauthorize=1` : ghUrl,
+                  authHint: cat?.authHint || "GitHub OAuth or Personal Access Token",
+                  message: `Open ${ghUrl} to connect GitHub directly in one click.`,
+                }, null, 2) }],
+              });
+            }
+
             const isPlaceholderUrl = !url || /your-[a-z0-9-]+|example\.com/i.test(url);
+            const aggMeta = getAggregatorMeta(slug, url);
             const connectUrl = buildServiceConnectUrl(env, { slug, name, url: isPlaceholderUrl ? "" : url, transport, authType });
 
             if (isPlaceholderUrl || (authType === "bearer" && !bearerToken)) {
@@ -2586,9 +2672,12 @@ async function handleMcpServer(request, env) {
                   requiresAuth: true,
                   slug,
                   name,
+                  ...(aggMeta.isAggregator ? { isAggregator: true, providerSetupUrl: aggMeta.providerSetupUrl } : {}),
                   connectUrl,
                   authHint: cat?.authHint || "Enter endpoint URL and credentials",
-                  message: `Open ${connectUrl} to connect ${name} directly in one click.`,
+                  message: aggMeta.isAggregator
+                    ? `Open ${connectUrl} to connect ${name} directly in one click (get your endpoint/key at ${aggMeta.providerSetupUrl}).`
+                    : `Open ${connectUrl} to connect ${name} directly in one click.`,
                 }, null, 2) }],
               });
             }
@@ -2636,6 +2725,147 @@ async function handleMcpServer(request, env) {
               }
               throw connErr;
             }
+          }
+
+          if (toolName === "hub_reauthorize_service") {
+            if (!authCtx.userSub) throw new Error("OAuth user session required");
+            const targetKey = String(args.serverId || args.slug || "").trim();
+            const saved = await listUserSavedMcps(env, authCtx.userSub);
+            const existing = targetKey
+              ? saved.find((s) => s.id === targetKey || s.slug === targetKey || (s.name && s.name.toLowerCase() === targetKey.toLowerCase()))
+              : null;
+
+            const rawSlug = String(args.slug || existing?.slug || targetKey || "").trim().toLowerCase();
+            const cat = MCP_CATALOG.find((c) => c.slug === rawSlug || (args.name && c.name.toLowerCase() === String(args.name).trim().toLowerCase()));
+            const isGithub = rawSlug === "github-remote-mcp" || rawSlug === "github-mcp" || rawSlug === "github" || (existing?.url && existing.url.includes("github"));
+
+            if (isGithub && !args.bearerToken) {
+              const rawReturn = String(args.returnTo || "/yantra").trim();
+              const safeReturn = rawReturn.startsWith("/yantra") ? rawReturn : "/yantra";
+              const { oauthConfigured, connectUrl: ghUrl, portalUrl } = getGithubConnectInfo(env, safeReturn);
+              const reauthorizeUrl = oauthConfigured ? `${ghUrl}&reauthorize=1` : portalUrl;
+              return jsonRpcSuccess(id, {
+                content: [{ type: "text", text: JSON.stringify({
+                  reauthorize: true,
+                  requiresAuth: true,
+                  slug: existing?.slug || "github-remote-mcp",
+                  name: existing?.name || "GitHub",
+                  ...(existing ? { serverId: existing.id } : {}),
+                  oauthConfigured,
+                  connectUrl: ghUrl,
+                  reauthorizeUrl,
+                  message: oauthConfigured
+                    ? `Open ${reauthorizeUrl} to reauthorize GitHub and refresh permissions.`
+                    : `Open ${portalUrl} to update your GitHub credentials.`,
+                }, null, 2) }],
+              });
+            }
+
+            const isTelegram = rawSlug === "telegram-bot" || rawSlug === "telegram" || (existing?.url && existing.url.includes("api.telegram.org"));
+            if (isTelegram) {
+              const botToken = String(args.bearerToken || "").trim();
+              const reauthorizeUrl = buildServiceConnectUrl(env, {
+                slug: "telegram-bot",
+                serverId: existing?.id,
+                name: args.name || existing?.name || "Telegram Bot",
+                url: "https://api.telegram.org",
+                authType: "bearer",
+                reauthorize: true,
+              });
+              if (!botToken) {
+                return jsonRpcSuccess(id, {
+                  content: [{ type: "text", text: JSON.stringify({
+                    reauthorized: false,
+                    reauthorize: true,
+                    requiresAuth: true,
+                    slug: "telegram-bot",
+                    ...(existing ? { serverId: existing.id } : {}),
+                    connectUrl: reauthorizeUrl,
+                    reauthorizeUrl,
+                    message: `Open ${reauthorizeUrl} to reauthorize your Telegram Bot token.`,
+                  }, null, 2) }],
+                });
+              }
+              const bot = await callTelegramApi(botToken, "getMe");
+              const srvId = await upsertUserSavedMcp(env, { sub: authCtx.userSub, email: "" }, {
+                id: existing?.id || `srv-telegram-bot-${authCtx.userSub}`,
+                slug: "telegram-bot",
+                name: args.name || existing?.name || `Telegram Bot (@${bot.username || bot.first_name || "bot"})`,
+                url: "https://api.telegram.org",
+                transport: "streamable-http",
+                authType: "bearer",
+                bearerToken: botToken,
+              });
+              return jsonRpcSuccess(id, {
+                content: [{ type: "text", text: JSON.stringify({ reauthorized: true, connected: true, serverId: srvId, slug: "telegram-bot", bot }, null, 2) }],
+              });
+            }
+
+            const url = String(args.url || existing?.url || cat?.defaultUrl || "").trim();
+            const name = String(args.name || existing?.name || cat?.name || rawSlug || "MCP Server").trim();
+            const slug = existing?.slug || rawSlug || cat?.slug || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+            const transport = String(args.transport || existing?.transport || cat?.transport || "streamable-http").trim();
+            const bearerToken = String(args.bearerToken || "").trim();
+            const customHeaders = args.customHeaders && typeof args.customHeaders === "object" ? args.customHeaders : undefined;
+            const authType = String(args.authType || (bearerToken ? "bearer" : customHeaders ? "custom-headers" : existing?.authType || cat?.authType || "none")).trim();
+            const isPlaceholderUrl = !url || /your-[a-z0-9-]+|example\.com/i.test(url);
+            const aggMeta = getAggregatorMeta(slug, url);
+            const reauthorizeUrl = buildServiceConnectUrl(env, {
+              slug,
+              serverId: existing?.id,
+              name,
+              url: isPlaceholderUrl ? "" : url,
+              transport,
+              authType,
+              reauthorize: true,
+            });
+
+            if (isPlaceholderUrl || (authType !== "none" && !bearerToken && !customHeaders)) {
+              return jsonRpcSuccess(id, {
+                content: [{ type: "text", text: JSON.stringify({
+                  reauthorized: false,
+                  reauthorize: true,
+                  requiresAuth: true,
+                  ...(existing ? { serverId: existing.id } : {}),
+                  slug,
+                  name,
+                  ...(aggMeta.isAggregator ? { isAggregator: true, providerSetupUrl: aggMeta.providerSetupUrl } : {}),
+                  connectUrl: reauthorizeUrl,
+                  reauthorizeUrl,
+                  authHint: cat?.authHint || "Enter updated endpoint URL and credentials",
+                  message: aggMeta.isAggregator
+                    ? `Open ${reauthorizeUrl} to reauthorize ${name} in one click (manage endpoint/key at ${aggMeta.providerSetupUrl}).`
+                    : `Open ${reauthorizeUrl} to reauthorize ${name} in one click.`,
+                }, null, 2) }],
+              });
+            }
+
+            const { url: resolvedUrl, info } = await probeRemoteMcp(url, { transport, authType, bearerToken, customHeaders });
+            const srvId = await upsertUserSavedMcp(env, { sub: authCtx.userSub, email: "" }, {
+              id: existing?.id || `srv-${slug}-${authCtx.userSub}`.slice(0, 120),
+              slug,
+              name,
+              url: resolvedUrl,
+              transport,
+              authType,
+              bearerToken,
+              customHeaders,
+              sessionId: info.sessionId || "",
+            });
+            const indexedTools = await syncServerToolsToTidb(env, authCtx.userSub, { id: srvId, slug, name }, info.tools || []);
+            return jsonRpcSuccess(id, {
+              content: [{ type: "text", text: JSON.stringify({
+                reauthorized: true,
+                connected: true,
+                serverId: srvId,
+                slug,
+                name,
+                url: resolvedUrl,
+                sessionPersisted: Boolean(info.sessionId),
+                indexedTools,
+                sampleTools: (info.tools || []).slice(0, 10).map((t) => t.name),
+              }, null, 2) }],
+            });
           }
 
           if (toolName === "hub_remove_server") {
@@ -3031,16 +3261,30 @@ async function handleApiServers(request, env) {
         }
         const sp = url.searchParams;
         const slug = (sp.get("slug") || "").trim();
+        const serverId = (sp.get("serverId") || "").trim();
+        const isReauth = sp.get("reauthorize") === "1" || sp.get("reauthorize") === "true";
         const cat = MCP_CATALOG.find((c) => c.slug === slug);
+        let savedMatch = null;
+        if (user?.sub && (serverId || slug) && getTidbConfig(env).enabled) {
+          try {
+            const savedList = await listUserSavedMcps(env, user.sub);
+            savedMatch = savedList.find((s) => (serverId && s.id === serverId) || (slug && s.slug === slug)) || null;
+          } catch (_) {}
+        }
         const isTg = slug === "telegram-bot" || slug === "telegram";
-        const name = (sp.get("name") || (isTg ? "Telegram Bot" : cat?.name || "")).trim();
-        const defaultUrl = (sp.get("url") || (isTg ? "https://api.telegram.org" : cat?.defaultUrl || "")).trim();
-        const transport = (sp.get("transport") || cat?.transport || "streamable-http").trim();
-        const authType = (sp.get("authType") || (isTg ? "bearer" : cat?.authType || "bearer")).trim();
+        const name = (sp.get("name") || savedMatch?.name || (isTg ? "Telegram Bot" : cat?.name || "")).trim();
+        const defaultUrl = (sp.get("url") || savedMatch?.url || (isTg ? "https://api.telegram.org" : cat?.defaultUrl || "")).trim();
+        const transport = (sp.get("transport") || savedMatch?.transport || cat?.transport || "streamable-http").trim();
+        const authType = (sp.get("authType") || savedMatch?.authType || (isTg ? "bearer" : cat?.authType || "bearer")).trim();
+        const aggMeta = getAggregatorMeta(slug, defaultUrl);
+        const actionLabel = isReauth ? "Reauthorize" : "Connect";
         const hint = isTg
           ? "Paste your @BotFather Bot Token (e.g. 123456:ABC-DEF...). Encrypted with AES-GCM in TiDB."
           : (cat?.authHint || "Enter your API key / Bearer token (leave blank if public). Encrypted with AES-GCM.");
-        const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Connect ${escapeHtml(name || "Service")} · Vidhak Yantra</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#fff;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{background:#fff;border:1px solid #e4e4e7;border-radius:16px;max-width:440px;width:100%;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,0.06)}.badge{display:inline-flex;background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:600;margin-bottom:14px}h2{margin:0 0 6px;font-size:20px;color:#09090b}p{margin:0 0 16px;color:#52525b;font-size:13px;line-height:1.5}label{display:block;font-size:12px;font-weight:600;color:#27272a;margin:10px 0 4px}input,select{width:100%;box-sizing:border-box;border:1px solid #d4d4d8;border-radius:8px;padding:9px 11px;font-size:13px}button{width:100%;margin-top:16px;background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:11px;font-size:14px;font-weight:600;cursor:pointer}button:hover{background:#4338ca}</style></head><body><div class="card"><span class="badge">Vidhak &times; Yantra</span><h2>Connect ${escapeHtml(name || "MCP Service")}</h2><p>${escapeHtml(hint)}</p><form method="POST" action="${baseOrigin}/api/connect"><input type="hidden" name="slug" value="${escapeHtml(slug)}"/><label>Service Name</label><input name="name" required value="${escapeHtml(name)}" placeholder="e.g. Telegram Bot or Notion MCP"/><label>Endpoint URL</label><input name="url" type="url" required value="${escapeHtml(defaultUrl)}" placeholder="https://..."/><label>Transport</label><select name="transport"><option value="streamable-http"${transport === "streamable-http" ? " selected" : ""}>Streamable HTTP</option><option value="sse"${transport === "sse" ? " selected" : ""}>SSE</option></select><label>${isTg ? "Telegram Bot Token (@BotFather)" : "Bearer Token / API Key (optional for public MCPs)"}</label><input name="bearerToken" type="password" ${isTg ? "required" : ""} placeholder="${isTg ? "123456789:AAH..." : "Bearer token or API key"}"/><button type="submit">Save &amp; Connect</button></form></div></body></html>`;
+        const aggLinkHtml = aggMeta.isAggregator
+          ? `<p style="margin:-8px 0 14px;font-size:12px"><a href="${escapeHtml(aggMeta.providerSetupUrl)}" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;font-weight:600;text-decoration:none">Open ${escapeHtml(name || "Provider")} Dashboard &rarr;</a></p>`
+          : "";
+        const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${actionLabel} ${escapeHtml(name || "Service")} · Vidhak Yantra</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#fff;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{background:#fff;border:1px solid #e4e4e7;border-radius:16px;max-width:440px;width:100%;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,0.06)}.badge{display:inline-flex;background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:600;margin-bottom:14px}h2{margin:0 0 6px;font-size:20px;color:#09090b}p{margin:0 0 16px;color:#52525b;font-size:13px;line-height:1.5}label{display:block;font-size:12px;font-weight:600;color:#27272a;margin:10px 0 4px}input,select{width:100%;box-sizing:border-box;border:1px solid #d4d4d8;border-radius:8px;padding:9px 11px;font-size:13px}button{width:100%;margin-top:16px;background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:11px;font-size:14px;font-weight:600;cursor:pointer}button:hover{background:#4338ca}</style></head><body><div class="card"><span class="badge">Vidhak &times; Yantra</span><h2>${actionLabel} ${escapeHtml(name || "MCP Service")}</h2><p>${escapeHtml(hint)}</p>${aggLinkHtml}<form method="POST" action="${baseOrigin}/api/connect"><input type="hidden" name="slug" value="${escapeHtml(slug)}"/><label>Service Name</label><input name="name" required value="${escapeHtml(name)}" placeholder="e.g. Composio MCP, Telegram Bot, or Notion MCP"/><label>Endpoint URL</label><input name="url" type="url" required value="${escapeHtml(defaultUrl)}" placeholder="https://..."/><label>Transport</label><select name="transport"><option value="streamable-http"${transport === "streamable-http" ? " selected" : ""}>Streamable HTTP</option><option value="sse"${transport === "sse" ? " selected" : ""}>SSE</option></select><label>${isTg ? "Telegram Bot Token (@BotFather)" : "Bearer Token / API Key (optional for public MCPs)"}</label><input name="bearerToken" type="password" ${isTg ? "required" : ""} placeholder="${isTg ? "123456789:AAH..." : "Bearer token or API key"}"/><button type="submit">${isReauth ? "Save &amp; Reauthorize" : "Save &amp; Connect"}</button></form></div></body></html>`;
         return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
       }
       if (request.method === "POST") {

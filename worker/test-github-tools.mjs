@@ -825,6 +825,166 @@ async function runTests() {
     assert.deepEqual(seenCallSessionHeaders, ["sess-1", "sess-1", "sess-2", "sess-2"]);
   }
 
+  // 16. github_reauthorize_link, aggregator connect/search guidance, and hub_reauthorize_service
+  {
+    const savedRows = new Map();
+    const env = {
+      TIDB_PASSWORD: "pw",
+      GOOGLE_CLIENT_ID: "gid",
+      GOOGLE_CLIENT_SECRET: "gsec",
+      YANTRA_BASE_ORIGIN: "https://vidhak.com/yantra",
+      GITHUB_OAUTH_CLIENT_ID: "gh-client-id",
+      GITHUB_OAUTH_CLIENT_SECRET: "gh-client-secret",
+    };
+
+    const { workerExport, executeGithubTool, signPayload, getSigningSecret } = (() => {
+      const transformed = source
+        .replace(/^export default\s*\{/m, "const workerExport = {")
+        + "\nreturn { workerExport, executeGithubTool, signPayload, getSigningSecret };";
+      const sandbox = {
+        console, Date, Math, JSON, URL, URLSearchParams, TextEncoder, TextDecoder,
+        AbortController, setTimeout, clearTimeout,
+        atob: (b64) => Buffer.from(b64, "base64").toString("binary"),
+        btoa: (bin) => Buffer.from(bin, "binary").toString("base64"),
+        crypto: globalThis.crypto,
+        fetch: async (url, init = {}) => {
+          const u = String(url);
+          if (u.includes("/v1beta/sql")) {
+            const body = JSON.parse(init.body || "{}");
+            const q = body.query || "";
+            if (/INSERT INTO .*user_mcp_connections/i.test(q)) {
+              const vals = q.split(/VALUES\s*\(/i)[1].split(/\)\s*ON DUPLICATE KEY/i)[0];
+              const m = vals.match(/'((?:\\'|[^'])*)'/g).map((s) => s.slice(1, -1).replace(/\\'/g, "'"));
+              savedRows.set(m[0], {
+                id: m[0], user_sub: m[1], mcp_slug: m[3], display_name: m[4],
+                server_url: m[5], transport: m[6], auth_type: m[7],
+                encrypted_secret: m[8], iv: m[9],
+              });
+              return new Response(JSON.stringify({ types: [], rows: [], rowsAffected: 1 }), { status: 200, headers: { "Content-Type": "application/json" } });
+            }
+            if (/SELECT id, mcp_slug/i.test(q)) {
+              const rows = Array.from(savedRows.values()).map((r) => [
+                r.id, r.mcp_slug, r.display_name, r.server_url, r.transport, r.auth_type, r.encrypted_secret, r.iv, 1, 1,
+              ]);
+              return new Response(JSON.stringify({
+                types: [
+                  { name: "id" }, { name: "mcp_slug" }, { name: "display_name" }, { name: "server_url" },
+                  { name: "transport" }, { name: "auth_type" }, { name: "encrypted_secret" }, { name: "iv" },
+                  { name: "created_at" }, { name: "updated_at" }
+                ],
+                rows,
+              }), { status: 200, headers: { "Content-Type": "application/json" } });
+            }
+            return new Response(JSON.stringify({ types: [], rows: [], rowsAffected: 1 }), { status: 200, headers: { "Content-Type": "application/json" } });
+          }
+          if (u === "https://mcp.composio.dev/srv-123") {
+            const auth = init.headers?.Authorization || init.headers?.authorization || "";
+            if (auth !== "Bearer fresh-composio-key") {
+              return new Response("Unauthorized", { status: 401 });
+            }
+            const rpc = JSON.parse(init.body || "{}");
+            if (rpc.method === "initialize") {
+              return new Response(JSON.stringify({
+                jsonrpc: "2.0", id: rpc.id,
+                result: { protocolVersion: "2025-03-26", serverInfo: { name: "Composio", version: "1.0" }, capabilities: {} },
+              }), { status: 200, headers: { "Content-Type": "application/json", "Mcp-Session-Id": "comp-sess-1" } });
+            }
+            if (rpc.method === "notifications/initialized") {
+              return new Response(null, { status: 202 });
+            }
+            if (rpc.method === "tools/list") {
+              return new Response(JSON.stringify({
+                jsonrpc: "2.0", id: rpc.id,
+                result: { tools: [{ name: "COMPOSIO_SEARCH_TOOLS", description: "Search Composio tools", inputSchema: { type: "object" } }] },
+              }), { status: 200, headers: { "Content-Type": "application/json" } });
+            }
+            return new Response(JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result: { resources: [], prompts: [] } }), { status: 200, headers: { "Content-Type": "application/json" } });
+          }
+          throw new Error(`Unexpected fetch URL: ${u}`);
+        },
+      };
+      return new Function(...Object.keys(sandbox), transformed)(...Object.values(sandbox));
+    })();
+
+    const ghReauth = await executeGithubTool("github_reauthorize_link", { token: "gho_existing" }, env, "sub-16");
+    assert.equal(ghReauth.connected, true);
+    assert.equal(ghReauth.reauthorize, true);
+    assert.ok(ghReauth.reauthorizeUrl.includes("/api/oauth/github/login"));
+    assert.ok(ghReauth.reauthorizeUrl.includes("reauthorize=1"));
+
+    const secret = await getSigningSecret(env);
+    const accessToken = await signPayload({ type: "access_token", sub: "u16", exp: Date.now() + 60000 }, secret);
+    const sessionToken = await signPayload({ type: "user_session", sub: "u16", email: "u16@example.com", name: "User 16", exp: Date.now() + 60000 }, secret);
+
+    // 16a. hub_search_tools for 'composio' with 0 indexed tools returns nextStep guidance
+    const searchRes = await workerExport.fetch(new Request("https://example.invalid/yantra/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: "s1", method: "tools/call", params: { name: "hub_search_tools", arguments: { query: "composio" } } }),
+    }), env);
+    const searchData = JSON.parse((await searchRes.json()).result.content[0].text);
+    assert.equal(searchData.count, 0);
+    assert.ok(searchData.nextStep.includes("hub_connect_service"));
+    assert.ok(searchData.nextStep.includes("composio-mcp"));
+
+    // 16b. hub_connect_service for composio-mcp returns aggregator setup metadata + one-click connectUrl
+    const connRes = await workerExport.fetch(new Request("https://example.invalid/yantra/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: "c1", method: "tools/call", params: { name: "hub_connect_service", arguments: { slug: "composio-mcp" } } }),
+    }), env);
+    const connData = JSON.parse((await connRes.json()).result.content[0].text);
+    assert.equal(connData.isAggregator, true);
+    assert.equal(connData.providerSetupUrl, "https://mcp.composio.dev/");
+    assert.ok(connData.connectUrl.includes("/api/connect?slug=composio-mcp"));
+
+    // 16c. Connect composio-mcp with valid URL & token, then reauthorize via hub_reauthorize_service
+    const connOk = await workerExport.fetch(new Request("https://example.invalid/yantra/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({
+        jsonrpc: "2.0", id: "c2", method: "tools/call",
+        params: { name: "hub_connect_service", arguments: { slug: "composio-mcp", url: "https://mcp.composio.dev/srv-123", bearerToken: "fresh-composio-key" } },
+      }),
+    }), env);
+    const connOkData = JSON.parse((await connOk.json()).result.content[0].text);
+    assert.equal(connOkData.connected, true);
+    assert.equal(connOkData.indexedTools, 1);
+
+    // 16d. hub_reauthorize_service without new token returns pre-filled reauthorizeUrl
+    const reauthLinkRes = await workerExport.fetch(new Request("https://example.invalid/yantra/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: "r1", method: "tools/call", params: { name: "hub_reauthorize_service", arguments: { serverId: "composio-mcp" } } }),
+    }), env);
+    const reauthLinkData = JSON.parse((await reauthLinkRes.json()).result.content[0].text);
+    assert.equal(reauthLinkData.reauthorize, true);
+    assert.equal(reauthLinkData.isAggregator, true);
+    assert.ok(reauthLinkData.reauthorizeUrl.includes("reauthorize=1"));
+    assert.ok(reauthLinkData.reauthorizeUrl.includes("srv-123"));
+
+    // 16e. hub_reauthorize_service for GitHub returns GitHub OAuth reauthorizeUrl
+    const ghHubReauthRes = await workerExport.fetch(new Request("https://example.invalid/yantra/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: "r2", method: "tools/call", params: { name: "hub_reauthorize_service", arguments: { slug: "github-remote-mcp" } } }),
+    }), env);
+    const ghHubReauthData = JSON.parse((await ghHubReauthRes.json()).result.content[0].text);
+    assert.equal(ghHubReauthData.reauthorize, true);
+    assert.ok(ghHubReauthData.reauthorizeUrl.includes("/api/oauth/github/login"));
+    assert.ok(ghHubReauthData.reauthorizeUrl.includes("reauthorize=1"));
+
+    // 16f. GET /yantra/api/connect?slug=composio-mcp&reauthorize=1 pre-fills saved URL & renders Reauthorize UI
+    const reauthPageRes = await workerExport.fetch(new Request("https://example.invalid/yantra/api/connect?slug=composio-mcp&reauthorize=1", {
+      headers: { Cookie: `yantra_session=${sessionToken}` },
+    }), env);
+    assert.equal(reauthPageRes.status, 200);
+    const reauthHtml = await reauthPageRes.text();
+    assert.ok(reauthHtml.includes("Reauthorize Composio MCP"));
+    assert.ok(reauthHtml.includes("https://mcp.composio.dev/srv-123"));
+    assert.ok(reauthHtml.includes("https://mcp.composio.dev/"));
+  }
+
   console.log("All worker/test-github-tools.mjs tests passed.");
 }
 
