@@ -995,7 +995,7 @@ async function runTests() {
     assert.ok(html.includes("/ month"));
     assert.ok(html.includes("Custom"));
     assert.ok(html.includes("connect@vidhak.com"));
-    assert.ok(html.includes("Invest in what makes you better."));
+    assert.ok(html.includes("Spend to grow, not just to own."));
     assert.ok(html.includes("Free"));
     assert.ok(html.includes("certain usage limits only"));
   }
