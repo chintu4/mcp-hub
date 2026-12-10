@@ -149,6 +149,10 @@ export default function PricingPage() {
                     <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                     Fast TiDB tool indexing &amp; search
                   </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                    Dedicated customer support — requests accepted immediately
+                  </li>
                 </ul>
               </CardContent>
             </div>
