@@ -143,6 +143,35 @@ const GITHUB_TOOLS = [
     },
   },
   {
+    name: "github_patch_file",
+    description: "Patch an existing file in a GitHub repository using search-and-replace edits (ideal for large files without re-sending the entire content).",
+    inputSchema: {
+      type: "object",
+      required: ["owner", "repo", "path", "edits", "message"],
+      properties: {
+        token: { type: "string", description: "GitHub token (optional)" },
+        owner: { type: "string", description: "Repository owner" },
+        repo: { type: "string", description: "Repository name" },
+        path: { type: "string", description: "File path in repo" },
+        edits: {
+          type: "array",
+          description: "Ordered list of { search, replace, replaceAll? } edits to apply",
+          items: {
+            type: "object",
+            required: ["search", "replace"],
+            properties: {
+              search: { type: "string", description: "Exact substring to find" },
+              replace: { type: "string", description: "Replacement string" },
+              replaceAll: { type: "boolean", description: "Replace all occurrences instead of requiring a unique match (default false)" },
+            },
+          },
+        },
+        message: { type: "string", description: "Commit message" },
+        branch: { type: "string", description: "Target branch (defaults to repo default branch)" },
+      },
+    },
+  },
+  {
     name: "github_list_workflows",
     description: "List all GitHub Actions workflows in a repository.",
     inputSchema: {
@@ -361,7 +390,7 @@ function formatGithubToolError(err, hasToken, env, toolName = "") {
   }
 
   if (/GitHub API (401|403)/.test(rawMsg)) {
-    const actionHint = toolName === "github_upsert_file" || toolName === "github_trigger_workflow"
+    const actionHint = toolName === "github_upsert_file" || toolName === "github_patch_file" || toolName === "github_trigger_workflow"
       ? "reauthorize and grant repository write/workflow permissions"
       : "reauthorize or verify token access";
     return (
@@ -569,6 +598,85 @@ async function executeGithubTool(toolName, args, env, userSub) {
       sha: r.data?.content?.sha,
       commit_sha: r.data?.commit?.sha,
       commit_url: r.data?.commit?.html_url,
+    };
+  }
+
+  if (toolName === "github_patch_file") {
+    if (!owner || !repo || !args.path || !args.message || !Array.isArray(args.edits) || args.edits.length === 0) {
+      throw new Error("owner, repo, path, edits (non-empty array), and message are required");
+    }
+    const cleanPath = String(args.path).replace(/^\/+/, "");
+    const refQuery = args.branch ? `?ref=${encodeURIComponent(String(args.branch))}` : "";
+    const existing = await callGithubRest(
+      token,
+      "GET",
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${cleanPath}${refQuery}`
+    );
+    if (!existing?.data || Array.isArray(existing.data) || !existing.data.sha) {
+      throw new Error(`Target path is not a file: ${cleanPath}`);
+    }
+    let b64Raw = existing.data.encoding === "base64" && existing.data.content ? String(existing.data.content) : "";
+    if (!b64Raw) {
+      const blobRes = await callGithubRest(
+        token,
+        "GET",
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/blobs/${encodeURIComponent(existing.data.sha)}`
+      );
+      b64Raw = blobRes?.data?.encoding === "base64" && blobRes?.data?.content ? String(blobRes.data.content) : "";
+    }
+    if (!b64Raw) {
+      throw new Error(`Unable to read base64 content for ${cleanPath}`);
+    }
+    const cleanB64 = b64Raw.replace(/\s+/g, "");
+    const originalText = new TextDecoder().decode(
+      b64urlDecodeToBytes(cleanB64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""))
+    );
+    let updatedText = originalText;
+    for (let i = 0; i < args.edits.length; i++) {
+      const edit = args.edits[i] || {};
+      const search = edit.search;
+      const replace = edit.replace;
+      const replaceAll = Boolean(edit.replaceAll);
+      if (typeof search !== "string" || search.length === 0 || typeof replace !== "string") {
+        throw new Error(`Edit #${i + 1}: search (non-empty string) and replace (string) are required`);
+      }
+      const parts = updatedText.split(search);
+      const count = parts.length - 1;
+      if (count === 0) {
+        throw new Error(`Edit #${i + 1}: search string not found in ${cleanPath}`);
+      }
+      if (!replaceAll && count > 1) {
+        throw new Error(`Edit #${i + 1}: search string matched ${count} times in ${cleanPath}; provide more context or set replaceAll: true`);
+      }
+      updatedText = replaceAll ? parts.join(replace) : updatedText.replace(search, () => replace);
+    }
+    if (updatedText === originalText) {
+      return {
+        changed: false,
+        editsApplied: 0,
+        path: existing.data.path || cleanPath,
+        sha: existing.data.sha,
+      };
+    }
+    const payload = {
+      message: String(args.message),
+      content: toBase64Utf8(updatedText),
+      sha: existing.data.sha,
+    };
+    if (args.branch) payload.branch = String(args.branch);
+    const putRes = await callGithubRest(
+      token,
+      "PUT",
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${cleanPath}`,
+      payload
+    );
+    return {
+      changed: true,
+      editsApplied: args.edits.length,
+      path: putRes.data?.content?.path || cleanPath,
+      sha: putRes.data?.content?.sha,
+      commit_sha: putRes.data?.commit?.sha,
+      commit_url: putRes.data?.commit?.html_url,
     };
   }
 
