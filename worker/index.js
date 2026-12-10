@@ -3754,6 +3754,7 @@ async function handleApiServers(request, env) {
             <li>One-click OAuth &amp; reauthorization flows</li>
             <li>AES-GCM encrypted credential vault</li>
             <li>Fast TiDB tool indexing &amp; search</li>
+            <li>Dedicated customer support &mdash; requests accepted immediately</li>
           </ul>
         </div>
         <a class="cta primary" href="${baseOrigin}">Get Started for &#8377;1/month</a>
