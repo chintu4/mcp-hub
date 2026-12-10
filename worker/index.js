@@ -3659,6 +3659,109 @@ async function handleApiServers(request, env) {
       }
     }
 
+    if ((subPath === "/pricing" || subPath === "/pricing/") && request.method === "GET") {
+      const pricingHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pricing · Vidhak Yantra MCP Hub</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #fff; color: #18181b; margin: 0; }
+    header { border-bottom: 1px solid #e4e4e7; background: rgba(255,255,255,0.95); }
+    .nav { max-width: 1040px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #09090b; font-weight: 600; font-size: 16px; }
+    .badge { display: inline-flex; background: #eef2ff; color: #4338ca; border: 1px solid #c7d2fe; border-radius: 9999px; padding: 3px 10px; font-size: 11px; font-weight: 600; }
+    .nav-links { display: flex; align-items: center; gap: 12px; }
+    .nav-link { text-decoration: none; font-size: 13px; font-weight: 500; color: #52525b; padding: 6px 12px; border-radius: 8px; border: 1px solid #e4e4e7; }
+    .nav-link:hover { background: #fafafa; color: #09090b; }
+    main { max-width: 960px; margin: 0 auto; padding: 56px 24px 72px; }
+    .hero { text-align: center; max-width: 620px; margin: 0 auto 44px; }
+    .hero h1 { font-size: 36px; line-height: 1.15; margin: 12px 0 12px; color: #09090b; letter-spacing: -0.02em; }
+    .hero p { font-size: 16px; line-height: 1.6; color: #52525b; margin: 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 24px; }
+    .card { border: 1px solid #e4e4e7; border-radius: 16px; padding: 28px; background: #fff; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 8px 24px rgba(0,0,0,0.04); }
+    .card.featured { border-color: #6366f1; box-shadow: 0 12px 32px rgba(79,70,229,0.10); }
+    .plan-name { font-size: 14px; font-weight: 600; color: #4f46e5; text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 8px; }
+    .price-row { display: flex; align-items: baseline; gap: 6px; margin: 8px 0 10px; }
+    .price { font-size: 40px; font-weight: 700; color: #09090b; letter-spacing: -0.02em; }
+    .period { font-size: 14px; color: #71717a; }
+    .desc { font-size: 14px; color: #52525b; line-height: 1.5; margin: 0 0 20px; }
+    ul { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 10px; font-size: 14px; color: #27272a; }
+    li::before { content: "✓ "; color: #4f46e5; font-weight: 700; }
+    .cta { display: block; text-align: center; text-decoration: none; padding: 12px 16px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+    .cta.primary { background: #4f46e5; color: #fff; }
+    .cta.primary:hover { background: #4338ca; }
+    .cta.secondary { background: #fff; color: #18181b; border: 1px solid #d4d4d8; }
+    .cta.secondary:hover { background: #fafafa; }
+    .footer-note { text-align: center; margin-top: 36px; font-size: 13px; color: #71717a; }
+    .footer-note a { color: #4f46e5; text-decoration: none; font-weight: 500; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav">
+      <a class="brand" href="${baseOrigin}">
+        <span>Yantra MCP Hub</span>
+        <span class="badge">Vidhak</span>
+      </a>
+      <div class="nav-links">
+        <a class="nav-link" href="${baseOrigin}">Dashboard</a>
+      </div>
+    </div>
+  </header>
+  <main>
+    <div class="hero">
+      <span class="badge">Simple, Transparent Pricing</span>
+      <h1>One gateway for all your MCPs &amp; aggregators</h1>
+      <p>Connect GitHub, Composio, Zapier, databases, and custom MCP servers in seconds with encrypted credentials and OAuth 2.1.</p>
+    </div>
+    <div class="grid">
+      <div class="card featured">
+        <div>
+          <p class="plan-name">Individual</p>
+          <div class="price-row">
+            <span class="price">&#8377;1</span>
+            <span class="period">/ month</span>
+          </div>
+          <p class="desc">Just &#8377;1 per month for personal AI workflows, aggregators, and remote MCP tools.</p>
+          <ul>
+            <li>Unlimited MCP &amp; aggregator connections</li>
+            <li>One-click OAuth &amp; reauthorization flows</li>
+            <li>AES-GCM encrypted credential vault</li>
+            <li>Fast TiDB tool indexing &amp; search</li>
+          </ul>
+        </div>
+        <a class="cta primary" href="${baseOrigin}">Get Started for &#8377;1/month</a>
+      </div>
+      <div class="card">
+        <div>
+          <p class="plan-name">Business</p>
+          <div class="price-row">
+            <span class="price">Custom</span>
+          </div>
+          <p class="desc">For teams and enterprises needing shared B2B workspaces, custom integrations, and dedicated support.</p>
+          <ul>
+            <li>Shared organization workspaces &amp; RBAC</li>
+            <li>Custom MCP connectors &amp; aggregator bridges</li>
+            <li>Dedicated Cloudflare &amp; TiDB deployment</li>
+            <li>Priority onboarding &amp; SLA support</li>
+          </ul>
+        </div>
+        <a class="cta secondary" href="mailto:connect@vidhak.com?subject=Vidhak%20Yantra%20Business%20Plan">Contact connect@vidhak.com</a>
+      </div>
+    </div>
+    <p class="footer-note">Questions or custom business requirements? Reach out at <a href="mailto:connect@vidhak.com">connect@vidhak.com</a>.</p>
+  </main>
+</body>
+</html>`;
+      return new Response(pricingHtml, {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+      });
+    }
+
     const pagesOrigin = env?.PAGES_ORIGIN || DEFAULT_PAGES_ORIGIN;
     const assetPath = subPath === "" || subPath === "/" ? "/" : subPath;
     const target = new URL(assetPath, pagesOrigin);
