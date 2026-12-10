@@ -3721,7 +3721,7 @@ async function handleApiServers(request, env) {
     <div class="hero">
       <span class="badge">Simple, Transparent Pricing</span>
       <h1>One gateway for all your MCPs &amp; aggregators</h1>
-      <p style="margin:10px 0 8px;font-size:18px;font-weight:600;font-style:italic;color:#4f46e5;">&ldquo;Invest in what makes you better.&rdquo;</p>
+      <p style="margin:10px 0 8px;font-size:18px;font-weight:600;font-style:italic;color:#4f46e5;">&ldquo;Spend to grow, not just to own.&rdquo;</p>
       <p>Start free with basic limits, or unlock unlimited MCPs and aggregators for just &#8377;1/month.</p>
     </div>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr));">
