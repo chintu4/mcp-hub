@@ -8,31 +8,410 @@ const CORS_HEADERS = {
   "Access-Control-Expose-Headers": "Mcp-Session-Id",
 };
 
-const MCP_CATALOG = [
+const MCP_DIRECTORIES = [
   {
-    slug: "bluesky-mcp",
-    name: "Bluesky MCP",
-    category: "Social",
-    description: "Search Bluesky posts, read feeds, inspect profiles, and publish posts via AT Protocol / Bluesky MCP.",
-    defaultUrl: "https://bluesky.bot/api/mcp",
-    transport: "streamable-http",
-    authType: "none",
-    authHint: "Public read-only Bluesky MCP or Bearer token if required",
+    name: "GitHub MCP Registry",
+    url: "https://github.com/mcp",
+    apiUrl: "https://registry.modelcontextprotocol.io/v0.1/servers",
+    description: "Official MCP Registry with 1,140+ listed servers. Searchable directly via hub_search_registry.",
   },
+  {
+    name: "MCPwell",
+    url: "https://mcpwell.com/",
+    description: "Large searchable directory including Cloudflare, GitHub, Supabase, and hosted MCP servers.",
+  },
+  {
+    name: "MCP Catalog",
+    url: "https://mcpcatalog.dev/servers",
+    description: "Browse MCP servers by category including social, cloud, databases, and DevOps.",
+  },
+  {
+    name: "Official-first MCP Index",
+    url: "https://github.com/alainchen/awesome-mcp-skills",
+    description: "Curated index focused on official vendor-maintained MCP integrations.",
+  },
+];
+
+const MCP_CATALOG = [
   {
     slug: "composio-mcp",
     name: "Composio MCP",
     category: "Aggregator",
-    description: "Connect your Composio-hosted MCP endpoint (GitHub, Gmail, Slack, Notion, Linear, and 250+ apps).",
+    publisherType: "official",
+    description: "[Official Aggregator] Connect your Composio-hosted MCP endpoint (GitHub, Gmail, Google Drive, Slack, Notion, Linear, X, Reddit, and 250+ apps).",
     defaultUrl: "https://mcp.composio.dev/your-server-id",
     transport: "streamable-http",
     authType: "bearer",
-    authHint: "Optional API key / Bearer token if your endpoint requires auth",
+    authHint: "Composio API key / Bearer token",
+  },
+  {
+    slug: "zapier-mcp",
+    name: "Zapier MCP",
+    category: "Aggregator",
+    publisherType: "official",
+    description: "[Official Aggregator] Access 7,000+ app actions (Gmail, Slack, Notion, Google Drive, X, LinkedIn, CRM) from a single Zapier MCP endpoint.",
+    defaultUrl: "https://mcp.zapier.com/api/mcp/s/your-server-key/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Zapier MCP server key / Bearer token",
+  },
+  {
+    slug: "bluesky-mcp",
+    name: "Bluesky MCP",
+    category: "Social",
+    publisherType: "community",
+    description: "[Community] Search Bluesky posts, read feeds, and inspect profiles via AT Protocol / Bluesky MCP.",
+    defaultUrl: "https://bluesky.bot/api/mcp",
+    transport: "streamable-http",
+    authType: "none",
+    authHint: "Public read-only Bluesky MCP (no auth required)",
+  },
+  {
+    slug: "weir-x-reddit-mcp",
+    name: "X (Twitter) & Reddit MCP (Weir)",
+    category: "Social",
+    publisherType: "community",
+    description: "[Community] Read-only search and data access for X (Twitter) and Reddit posts, threads, profiles, and monitors.",
+    defaultUrl: "https://api.weirapp.io/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Weir OAuth or Bearer API key (verify permissions before connecting)",
+  },
+  {
+    slug: "x-twitter-bridge",
+    name: "X (Twitter) MCP (Bridge)",
+    category: "Social",
+    publisherType: "community",
+    description: "[Community / Bridge] Connect a self-hosted X/Twitter MCP server via supergateway + Cloudflare Tunnel. Verify publisher before granting account access.",
+    defaultUrl: "https://your-x-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Protect tunnel with Bearer token or custom header",
+  },
+  {
+    slug: "reddit-bridge",
+    name: "Reddit MCP (Bridge)",
+    category: "Social",
+    publisherType: "community",
+    description: "[Community / Bridge] Browse subreddits, posts, and comments via a self-hosted Reddit MCP tunnel.",
+    defaultUrl: "https://your-reddit-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Protect tunnel with Bearer token or custom header",
+  },
+  {
+    slug: "linkedin-bridge",
+    name: "LinkedIn MCP (Bridge)",
+    category: "Social",
+    publisherType: "community",
+    description: "[Community / Bridge] Access LinkedIn profiles, posts, and job search via local/tunnel MCP or Composio.",
+    defaultUrl: "https://your-linkedin-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Protect tunnel with Bearer token or custom header",
+  },
+  {
+    slug: "discord-bridge",
+    name: "Discord MCP (Bridge)",
+    category: "Social",
+    publisherType: "community",
+    description: "[Community / Bridge] Read and send Discord messages, manage channels, and inspect servers via Discord Bot MCP.",
+    defaultUrl: "https://your-discord-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Protect tunnel with Bearer token or custom header",
+  },
+  {
+    slug: "telegram-bridge",
+    name: "Telegram MCP (Bridge)",
+    category: "Social",
+    publisherType: "community",
+    description: "[Community / Bridge] Read chats and send messages via Telegram Bot API / MTProto MCP tunnel.",
+    defaultUrl: "https://your-telegram-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Protect tunnel with Bearer token or custom header",
+  },
+  {
+    slug: "cloudflare-api-mcp",
+    name: "Cloudflare API MCP",
+    category: "Cloud",
+    publisherType: "official",
+    description: "[Official] Full Cloudflare API (2,500+ endpoints across Workers, Pages, R2, DNS, Zero Trust) via Search & Execute.",
+    defaultUrl: "https://mcp.cloudflare.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Cloudflare OAuth or scoped API token",
+  },
+  {
+    slug: "cloudflare-docs-mcp",
+    name: "Cloudflare Docs MCP",
+    category: "Cloud",
+    publisherType: "official",
+    description: "[Official] Search Cloudflare developer documentation, Workers guides, and API references.",
+    defaultUrl: "https://docs.mcp.cloudflare.com/mcp",
+    transport: "streamable-http",
+    authType: "none",
+    authHint: "Public endpoint (no auth required)",
+  },
+  {
+    slug: "aws-mcp-bridge",
+    name: "AWS MCP (Bridge)",
+    category: "Cloud",
+    publisherType: "official",
+    description: "[Official / Bridge] Expose awslabs.aws-api-mcp-server or Bedrock KB Retrieval over HTTPS via supergateway.",
+    defaultUrl: "https://your-aws-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Scope IAM credentials on the host and protect tunnel",
+  },
+  {
+    slug: "azure-mcp-bridge",
+    name: "Azure MCP (Bridge)",
+    category: "Cloud",
+    publisherType: "official",
+    description: "[Official / Bridge] Expose Microsoft @azure/mcp (Storage, Cosmos DB, AKS, Azure CLI) over HTTPS via supergateway.",
+    defaultUrl: "https://your-azure-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Protect tunnel with Bearer token or custom header",
+  },
+  {
+    slug: "gcp-mcp-bridge",
+    name: "Google Cloud MCP (Bridge)",
+    category: "Cloud",
+    publisherType: "official",
+    description: "[Official / Bridge] Manage Compute Engine, GKE, BigQuery, and Cloud Run via Google Cloud MCP tunnel.",
+    defaultUrl: "https://your-gcp-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Protect tunnel with Bearer token or custom header",
+  },
+  {
+    slug: "github-remote-mcp",
+    name: "GitHub MCP",
+    category: "Developer",
+    publisherType: "official",
+    description: "[Official] Manage repositories, pull requests, issues, Actions, and code search via remote GitHub MCP.",
+    defaultUrl: "https://api.githubcopilot.com/mcp/",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "GitHub Personal Access Token (PAT) or OAuth",
+  },
+  {
+    slug: "gitlab-mcp",
+    name: "GitLab MCP",
+    category: "Developer",
+    publisherType: "official",
+    description: "[Official] Manage GitLab projects, issues, merge requests, and CI/CD pipelines.",
+    defaultUrl: "https://gitlab.com/api/v4/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "GitLab Personal Access Token or OAuth Bearer token",
+  },
+  {
+    slug: "sentry-mcp",
+    name: "Sentry MCP",
+    category: "Developer",
+    publisherType: "official",
+    description: "[Official] Inspect Sentry issues, stack traces, and releases across your projects.",
+    defaultUrl: "https://mcp.sentry.dev/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Sentry OAuth or auth token",
+  },
+  {
+    slug: "deepwiki-mcp",
+    name: "DeepWiki MCP",
+    category: "Developer",
+    publisherType: "official",
+    description: "[Official] Ask questions and explore architecture docs for any public GitHub repository.",
+    defaultUrl: "https://mcp.deepwiki.com/mcp",
+    transport: "streamable-http",
+    authType: "none",
+    authHint: "Public endpoint (no auth required)",
+  },
+  {
+    slug: "context7-mcp",
+    name: "Context7 MCP",
+    category: "Developer",
+    publisherType: "official",
+    description: "[Official] Fetch up-to-date, version-specific documentation and code examples for libraries.",
+    defaultUrl: "https://mcp.context7.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Optional Context7 API key as Bearer token",
+  },
+  {
+    slug: "docker-mcp-bridge",
+    name: "Docker MCP (Bridge)",
+    category: "Developer",
+    publisherType: "official",
+    description: "[Official / Bridge] Manage Docker containers, images, compose stacks, and volumes via Docker MCP Toolkit tunnel.",
+    defaultUrl: "https://your-docker-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Protect tunnel with Bearer token or custom header",
+  },
+  {
+    slug: "kubernetes-mcp-bridge",
+    name: "Kubernetes MCP (Bridge)",
+    category: "Developer",
+    publisherType: "community",
+    description: "[Community / Bridge] Inspect Kubernetes pods, logs, deployments, and namespaces via tunnel bridge.",
+    defaultUrl: "https://your-k8s-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Use read-only kubeconfig and protect tunnel",
+  },
+  {
+    slug: "supabase-mcp",
+    name: "Supabase MCP",
+    category: "Databases",
+    publisherType: "official",
+    description: "[Official] Run SQL, inspect schemas, manage migrations, Edge Functions, Auth, and Storage on Supabase.",
+    defaultUrl: "https://mcp.supabase.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Supabase OAuth or Personal Access Token",
+  },
+  {
+    slug: "postgres-mcp-bridge",
+    name: "PostgreSQL MCP (Bridge)",
+    category: "Databases",
+    publisherType: "official",
+    description: "[Official / Bridge] Schema inspection and guarded SQL queries against PostgreSQL via supergateway.",
+    defaultUrl: "https://your-postgres-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Use read-only DB role and protect tunnel",
+  },
+  {
+    slug: "mongodb-mcp-bridge",
+    name: "MongoDB MCP (Bridge)",
+    category: "Databases",
+    publisherType: "official",
+    description: "[Official / Bridge] Query MongoDB / Atlas collections, infer schemas, and run aggregation pipelines.",
+    defaultUrl: "https://your-mongodb-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Protect tunnel with Bearer token or custom header",
+  },
+  {
+    slug: "redis-mcp-bridge",
+    name: "Redis MCP (Bridge)",
+    category: "Databases",
+    publisherType: "official",
+    description: "[Official / Bridge] Read/write Redis keys, hashes, streams, and inspect server stats via tunnel bridge.",
+    defaultUrl: "https://your-redis-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Protect tunnel with Bearer token or custom header",
+  },
+  {
+    slug: "notion-mcp",
+    name: "Notion MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description: "[Official] Search pages, update databases, and manage Notion workspace content.",
+    defaultUrl: "https://mcp.notion.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Notion Integration / OAuth Bearer token",
+  },
+  {
+    slug: "linear-mcp",
+    name: "Linear MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description: "[Official] Create and update Linear issues, projects, cycles, and team workflows.",
+    defaultUrl: "https://mcp.linear.app/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Linear API key or OAuth Bearer token",
+  },
+  {
+    slug: "atlassian-mcp",
+    name: "Atlassian (Jira & Confluence) MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description: "[Official] Search and update Jira issues, Confluence pages, and Compass components.",
+    defaultUrl: "https://mcp.atlassian.com/v2/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Atlassian OAuth 2.1 or API token",
+  },
+  {
+    slug: "slack-mcp-bridge",
+    name: "Slack MCP (Bridge)",
+    category: "Productivity",
+    publisherType: "community",
+    description: "[Community / Bridge] Read channels, post messages, and search threads (or use Composio MCP).",
+    defaultUrl: "https://your-slack-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Protect tunnel with Bearer token or custom header",
+  },
+  {
+    slug: "gmail-mcp-bridge",
+    name: "Gmail MCP (Bridge)",
+    category: "Productivity",
+    publisherType: "community",
+    description: "[Community / Bridge] Search threads, read messages, and create drafts (or use Composio MCP).",
+    defaultUrl: "https://your-gmail-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Protect tunnel with Bearer token or custom header",
+  },
+  {
+    slug: "gdrive-mcp-bridge",
+    name: "Google Drive MCP (Bridge)",
+    category: "Productivity",
+    publisherType: "community",
+    description: "[Community / Bridge] Search and read Google Drive files and Docs (or use Composio MCP).",
+    defaultUrl: "https://your-gdrive-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Protect tunnel with Bearer token or custom header",
+  },
+  {
+    slug: "huggingface-mcp",
+    name: "Hugging Face MCP",
+    category: "AI",
+    publisherType: "official",
+    description: "[Official] Search models, datasets, Spaces, and papers, and invoke Gradio Spaces via Hugging Face MCP.",
+    defaultUrl: "https://huggingface.co/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Hugging Face User Access Token",
+  },
+  {
+    slug: "openai-mcp-bridge",
+    name: "OpenAI MCP (Bridge)",
+    category: "AI",
+    publisherType: "community",
+    description: "[Community / Bridge] Access OpenAI Responses, Assistants, Vector Stores, and Embeddings via tunnel bridge.",
+    defaultUrl: "https://your-openai-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Protect tunnel with Bearer token or custom header",
+  },
+  {
+    slug: "anthropic-mcp-bridge",
+    name: "Anthropic MCP (Bridge)",
+    category: "AI",
+    publisherType: "community",
+    description: "[Community / Bridge] Access Anthropic Messages, Batches, and Files API via tunnel bridge.",
+    defaultUrl: "https://your-anthropic-tunnel.trycloudflare.com/sse",
+    transport: "sse",
+    authType: "none",
+    authHint: "Protect tunnel with Bearer token or custom header",
   },
   {
     slug: "cloudflare-worker-mcp",
     name: "Cloudflare Worker MCP",
     category: "Custom / Edge",
+    publisherType: "custom",
     description: "Remote Streamable HTTP or SSE MCP server deployed on Cloudflare Workers.",
     defaultUrl: "https://your-worker.workers.dev/mcp",
     transport: "streamable-http",
@@ -40,40 +419,22 @@ const MCP_CATALOG = [
     authHint: "Bearer token or OAuth access token",
   },
   {
-    slug: "github-remote-mcp",
-    name: "GitHub MCP",
-    category: "Developer Tools",
-    description: "Manage repositories, pull requests, issues, and code search via remote GitHub MCP.",
-    defaultUrl: "https://api.githubcopilot.com/mcp/",
+    slug: "vercel-mcp",
+    name: "Vercel Hosted MCP",
+    category: "Custom / Edge",
+    publisherType: "custom",
+    description: "Any Next.js / TypeScript MCP server deployed on Vercel (/mcp or /api/mcp).",
+    defaultUrl: "https://your-app.vercel.app/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "GitHub Personal Access Token (PAT)",
-  },
-  {
-    slug: "linear-mcp",
-    name: "Linear MCP",
-    category: "Productivity",
-    description: "Create and update Linear issues, projects, cycles, and team workflows.",
-    defaultUrl: "https://mcp.linear.app/mcp",
-    transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Linear API key or OAuth Bearer token",
-  },
-  {
-    slug: "notion-mcp",
-    name: "Notion MCP",
-    category: "Knowledge Base",
-    description: "Search pages, update databases, and manage Notion workspace content.",
-    defaultUrl: "https://mcp.notion.com/mcp",
-    transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Notion Integration / OAuth Bearer token",
+    authType: "none",
+    authHint: "Add Bearer token or custom headers if protected",
   },
   {
     slug: "custom-sse-bridge",
     name: "Local / Tunnel Bridge (SSE)",
     category: "Bridge",
-    description: "Connect to a local stdio MCP exposed over HTTPS via supergateway + Cloudflare Tunnel / ngrok.",
+    publisherType: "custom",
+    description: "Connect to any local stdio MCP exposed over HTTPS via supergateway + Cloudflare Tunnel / ngrok.",
     defaultUrl: "https://your-tunnel-url.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -314,9 +675,31 @@ const GITHUB_TOOLS = [
 
 const HUB_TOOLS = [
   {
+    name: "hub_search_registry",
+    description:
+      "Search the Official MCP Registry (registry.modelcontextprotocol.io, 1,140+ servers powering github.com/mcp) by keyword (min 3 chars) or list latest servers with remote URLs and package info.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: {
+          type: "string",
+          description: "Search term (min 3 characters, e.g. 'cloudflare', 'supabase', 'twitter', 'slack', 'postgres'). Omit to list latest servers.",
+        },
+        limit: {
+          type: "number",
+          description: "Max servers to return (default 20, max 50)",
+        },
+        cursor: {
+          type: "string",
+          description: "Optional pagination cursor from previous response",
+        },
+      },
+    },
+  },
+  {
     name: "hub_list_catalog",
     description:
-      "List available MCP integration templates in the MCP Hub (including Bluesky MCP, Composio, GitHub, Linear, Notion).",
+      "List available MCP integration templates in the MCP Hub (Social, Cloud, Developer, Databases, Productivity, AI, Aggregators) and external MCP directories.",
     inputSchema: { type: "object", properties: {} },
   },
   {
@@ -411,7 +794,7 @@ function formatHubToolError(err, toolName, args, env, authCtx) {
   const targetUrl = String(args?.url || "").toLowerCase();
   const isGithubContext = toolName.startsWith("github_") || targetUrl.includes("github");
 
-  if (/OAuth user session required/i.test(rawMsg) || (!authCtx?.userSub && (toolName === "hub_list_saved_servers" || toolName === "hub_call_saved_tool"))) {
+  if (/OAuth user session required/i.test(rawMsg) || (!authCtx?.userSub && (toolName === "hub_list_saved_servers" || toolName === "hub_call_saved_tool" || toolName === "hub_sync_saved_server" || toolName === "hub_search_tools"))) {
     return (
       `${rawMsg}\n` +
       `Next step: Sign in at ${portalUrl} (or open ${connectUrl} to connect your account) before calling ${toolName}.`
@@ -1110,8 +1493,136 @@ async function ensureTidbSchema(env) {
     )`,
     dbIdent
   );
+  await execTidbSql(
+    env,
+    `CREATE TABLE IF NOT EXISTS \`${dbIdent}\`.user_mcp_tools (
+      id VARCHAR(255) PRIMARY KEY,
+      user_sub VARCHAR(128) NOT NULL,
+      server_id VARCHAR(128) NOT NULL,
+      server_name VARCHAR(255) NOT NULL DEFAULT '',
+      tool_name VARCHAR(255) NOT NULL,
+      description TEXT,
+      input_schema_json MEDIUMTEXT,
+      updated_at BIGINT NOT NULL,
+      INDEX idx_user_tools_sub (user_sub),
+      INDEX idx_user_tools_srv (user_sub, server_id)
+    )`,
+    dbIdent
+  );
   tidbSchemaReady = true;
   return true;
+}
+
+async function syncServerToolsToTidb(env, userSub, server, tools) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled || !userSub || !server?.id || !Array.isArray(tools)) return 0;
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  await execTidbSql(
+    env,
+    `DELETE FROM \`${dbIdent}\`.user_mcp_tools WHERE user_sub = ${sqlVal(userSub)} AND server_id = ${sqlVal(server.id)}`,
+    dbIdent
+  );
+  const now = Date.now();
+  const batchSize = 50;
+  for (let i = 0; i < tools.length; i += batchSize) {
+    const chunk = tools.slice(i, i + batchSize);
+    const values = chunk.map((t) => {
+      const tName = String(t.name || "").slice(0, 250);
+      const rowId = `${userSub}:${server.id}:${tName}`.slice(0, 250);
+      const desc = String(t.description || "").slice(0, 2000);
+      const schemaJson = JSON.stringify(t.inputSchema || {}).slice(0, 60000);
+      return `(${sqlVal(rowId)}, ${sqlVal(userSub)}, ${sqlVal(server.id)}, ${sqlVal(String(server.name || server.slug || server.id).slice(0, 250))}, ${sqlVal(tName)}, ${sqlVal(desc)}, ${sqlVal(schemaJson)}, ${sqlVal(now)})`;
+    });
+    if (values.length > 0) {
+      await execTidbSql(
+        env,
+        `INSERT INTO \`${dbIdent}\`.user_mcp_tools (id, user_sub, server_id, server_name, tool_name, description, input_schema_json, updated_at) VALUES ${values.join(", ")}`,
+        dbIdent
+      );
+    }
+  }
+  return tools.length;
+}
+
+async function searchUserToolsInTidb(env, userSub, query, serverId, limit = 10) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled || !userSub) return [];
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  const q = String(query || "").trim();
+  const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 30);
+  const clauses = [`user_sub = ${sqlVal(userSub)}`];
+  if (serverId) clauses.push(`server_id = ${sqlVal(String(serverId).trim())}`);
+  if (q) {
+    const likePattern = `%${q.replace(/[%_]/g, "\\$&")}%`;
+    clauses.push(`(tool_name LIKE ${sqlVal(likePattern)} OR description LIKE ${sqlVal(likePattern)} OR server_name LIKE ${sqlVal(likePattern)})`);
+  }
+  const { rows } = await execTidbSql(
+    env,
+    `SELECT server_id, server_name, tool_name, description, input_schema_json, updated_at
+     FROM \`${dbIdent}\`.user_mcp_tools
+     WHERE ${clauses.join(" AND ")}
+     ORDER BY updated_at DESC
+     LIMIT ${safeLimit}`,
+    dbIdent
+  );
+  return rows.map((r) => {
+    let inputSchema = {};
+    try { inputSchema = JSON.parse(r.input_schema_json || "{}"); } catch {}
+    return {
+      serverId: r.server_id,
+      serverName: r.server_name,
+      toolName: r.tool_name,
+      description: r.description,
+      inputSchema,
+    };
+  });
+}
+
+async function searchOfficialMcpRegistry({ query = "", limit = 20, cursor = "" }) {
+  const q = String(query || "").trim();
+  if (q && q.length < 3) {
+    throw new Error("Search query must be at least 3 characters (or omit query to list latest servers)");
+  }
+  const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 50);
+  const qs = new URLSearchParams({ limit: String(safeLimit) });
+  if (q) qs.set("search", q);
+  if (cursor) qs.set("cursor", String(cursor).trim());
+  const res = await fetch(`https://registry.modelcontextprotocol.io/v0.1/servers?${qs.toString()}`, {
+    headers: {
+      Accept: "application/json",
+      "User-Agent": "vidhak-yantra-mcp-hub",
+    },
+  });
+  if (!res.ok) {
+    throw new Error(`Official MCP Registry HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  const servers = (data.servers || []).map((entry) => {
+    const s = entry.server || entry;
+    const meta = entry._meta?.["io.modelcontextprotocol.registry/official"] || {};
+    return {
+      name: s.name,
+      title: s.title || s.name,
+      description: s.description,
+      version: s.version,
+      repositoryUrl: s.repository?.url || null,
+      remotes: (s.remotes || []).map((r) => ({ type: r.type, url: r.url })),
+      packages: (s.packages || []).map((pkg) => ({
+        registryType: pkg.registryType,
+        identifier: pkg.identifier,
+        transport: pkg.transport?.type,
+      })),
+      updatedAt: meta.updatedAt || null,
+    };
+  });
+  return {
+    count: servers.length,
+    nextCursor: data.metadata?.nextCursor || null,
+    directories: MCP_DIRECTORIES,
+    servers,
+  };
 }
 
 async function listUserSavedMcps(env, userSub) {
@@ -1501,6 +2012,29 @@ async function handleMcpServer(request, env) {
                 arguments: { type: "object", description: "JSON arguments for the tool" },
               },
             },
+          },
+          {
+            name: "hub_sync_saved_server",
+            description: "Connect to one of your saved MCP servers and index all of its tools into Yantra's TiDB tool index for fast search across 2,000+ tools.",
+            inputSchema: {
+              type: "object",
+              required: ["serverId"],
+              properties: {
+                serverId: { type: "string", description: "Saved MCP server ID or slug" },
+              },
+            },
+          },
+          {
+            name: "hub_search_tools",
+            description: "Search across all indexed tools from your saved MCP servers (supports 2,000+ tools without bloating tools/list) and return matching tool schemas for hub_call_saved_tool.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                query: { type: "string", description: "Keyword to match tool name, description, or server name" },
+                serverId: { type: "string", description: "Optional saved server ID to filter" },
+                limit: { type: "number", description: "Max matching tools to return (default 10, max 30)" },
+              },
+            },
           }
         );
       }
@@ -1512,16 +2046,30 @@ async function handleMcpServer(request, env) {
       const args = params?.arguments ?? {};
 
       if (
+        toolName === "hub_search_registry" ||
         toolName === "hub_list_catalog" ||
         toolName === "hub_connect_and_list_tools" ||
         toolName === "hub_call_remote_tool" ||
         toolName === "hub_list_saved_servers" ||
-        toolName === "hub_call_saved_tool"
+        toolName === "hub_call_saved_tool" ||
+        toolName === "hub_sync_saved_server" ||
+        toolName === "hub_search_tools"
       ) {
         try {
+          if (toolName === "hub_search_registry") {
+            const regRes = await searchOfficialMcpRegistry({
+              query: args.query,
+              limit: args.limit,
+              cursor: args.cursor,
+            });
+            return jsonRpcSuccess(id, {
+              content: [{ type: "text", text: JSON.stringify(regRes, null, 2) }],
+            });
+          }
+
           if (toolName === "hub_list_catalog") {
             return jsonRpcSuccess(id, {
-              content: [{ type: "text", text: JSON.stringify(MCP_CATALOG, null, 2) }],
+              content: [{ type: "text", text: JSON.stringify({ catalog: MCP_CATALOG, directories: MCP_DIRECTORIES }, null, 2) }],
             });
           }
 
@@ -1574,6 +2122,48 @@ async function handleMcpServer(request, env) {
             }));
             return jsonRpcSuccess(id, {
               content: [{ type: "text", text: JSON.stringify(summary, null, 2) }],
+            });
+          }
+
+          if (toolName === "hub_sync_saved_server") {
+            if (!authCtx.userSub) throw new Error("OAuth user session required");
+            const targetKey = String(args.serverId ?? "").trim();
+            if (!targetKey) throw new Error("serverId is required");
+            const saved = await listUserSavedMcps(env, authCtx.userSub);
+            const match = saved.find((s) => s.id === targetKey || s.slug === targetKey);
+            if (!match) throw new Error(`Saved server not found: ${targetKey}`);
+            const info = await connectRemoteMcp({
+              url: match.url,
+              transport: match.transport,
+              authType: match.authType,
+              bearerToken: match.bearerToken,
+              customHeaders: match.customHeaders,
+            });
+            const indexedCount = await syncServerToolsToTidb(env, authCtx.userSub, match, info.tools || []);
+            return jsonRpcSuccess(id, {
+              content: [{
+                type: "text",
+                text: JSON.stringify({
+                  serverId: match.id,
+                  name: match.name,
+                  indexedTools: indexedCount,
+                  sampleTools: (info.tools || []).slice(0, 10).map((t) => t.name),
+                }, null, 2),
+              }],
+            });
+          }
+
+          if (toolName === "hub_search_tools") {
+            if (!authCtx.userSub) throw new Error("OAuth user session required");
+            const matches = await searchUserToolsInTidb(
+              env,
+              authCtx.userSub,
+              args.query,
+              args.serverId,
+              args.limit
+            );
+            return jsonRpcSuccess(id, {
+              content: [{ type: "text", text: JSON.stringify({ count: matches.length, tools: matches }, null, 2) }],
             });
           }
 
