@@ -531,6 +531,142 @@ async function runTests() {
     assert.equal(putCalled, false);
   }
 
+
+  // 14. hub_connect_service directly connects public MCP, returns one-click connectUrl for auth-required & Telegram, and hub_remove_server cleans up
+  {
+    const tidbQueries = [];
+    const { workerExport, signPayload, getSigningSecret } = (() => {
+      const transformed = source
+        .replace(/^export default\s*\{/m, "const workerExport = {")
+        + "\nreturn { workerExport, signPayload, getSigningSecret };";
+      const sandbox = {
+        console, Date, Math, JSON, URL, URLSearchParams, TextEncoder, TextDecoder,
+        AbortController, setTimeout, clearTimeout,
+        atob: (b64) => Buffer.from(b64, "base64").toString("binary"),
+        btoa: (bin) => Buffer.from(bin, "binary").toString("base64"),
+        crypto: globalThis.crypto,
+        fetch: async (url, init = {}) => {
+          const u = String(url);
+          if (u.includes("/v1beta/sql")) {
+            const body = JSON.parse(init.body || "{}");
+            tidbQueries.push(body.query || "");
+            if (/SELECT id, mcp_slug/i.test(body.query)) {
+              return new Response(JSON.stringify({
+                types: [
+                  { name: "id" }, { name: "mcp_slug" }, { name: "display_name" }, { name: "server_url" },
+                  { name: "transport" }, { name: "auth_type" }, { name: "encrypted_secret" }, { name: "iv" },
+                  { name: "created_at" }, { name: "updated_at" }
+                ],
+                rows: [["srv-bluesky-mcp-u1", "bluesky-mcp", "Bluesky MCP", "https://bluesky.bot/api/mcp", "streamable-http", "none", "", "", 1, 1]],
+              }), { status: 200, headers: { "Content-Type": "application/json" } });
+            }
+            return new Response(JSON.stringify({ types: [], rows: [], rowsAffected: 1 }), { status: 200, headers: { "Content-Type": "application/json" } });
+          }
+          if (u === "https://bluesky.bot/api/mcp") {
+            const rpc = JSON.parse(init.body || "{}");
+            if (rpc.method === "initialize") {
+              return new Response(JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result: { protocolVersion: "2025-03-26", serverInfo: { name: "bluesky", version: "1.0" }, capabilities: {} } }), { status: 200, headers: { "Content-Type": "application/json" } });
+            }
+            if (rpc.method === "tools/list") {
+              return new Response(JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result: { tools: [{ name: "search_posts", description: "Search Bluesky", inputSchema: { type: "object" } }] } }), { status: 200, headers: { "Content-Type": "application/json" } });
+            }
+            return new Response(JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result: { resources: [], prompts: [] } }), { status: 200, headers: { "Content-Type": "application/json" } });
+          }
+          if (u.startsWith("https://api.telegram.org/bot")) {
+            return new Response(JSON.stringify({ ok: true, result: { id: 123, username: "yantra_test_bot", first_name: "YantraBot" } }), { status: 200, headers: { "Content-Type": "application/json" } });
+          }
+          return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+        },
+      };
+      return new Function(...Object.keys(sandbox), transformed)(...Object.values(sandbox));
+    })();
+
+    const env = { TIDB_PASSWORD: "pw", GOOGLE_CLIENT_ID: "gid", GOOGLE_CLIENT_SECRET: "gsec" };
+    const secret = await getSigningSecret(env);
+    const accessToken = await signPayload({ type: "access_token", sub: "u1", exp: Date.now() + 60000 }, secret);
+    const sessionToken = await signPayload({ type: "user_session", sub: "u1", email: "u1@example.com", name: "User One", exp: Date.now() + 60000 }, secret);
+
+    // 14a. Public catalog service connects and indexes tools directly
+    const pubRes = await workerExport.fetch(new Request("https://example.invalid/yantra/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: "conn-pub", method: "tools/call", params: { name: "hub_connect_service", arguments: { slug: "bluesky-mcp" } } }),
+    }), env);
+    assert.equal(pubRes.status, 200);
+    const pubBody = JSON.parse((await pubRes.json()).result.content[0].text);
+    assert.equal(pubBody.connected, true);
+    assert.equal(pubBody.indexedTools, 1);
+
+    // 14b. Auth-required service returns prefilled one-click connectUrl
+    const notionRes = await workerExport.fetch(new Request("https://example.invalid/yantra/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: "conn-notion", method: "tools/call", params: { name: "hub_connect_service", arguments: { slug: "notion-mcp" } } }),
+    }), env);
+    const notionBody = JSON.parse((await notionRes.json()).result.content[0].text);
+    assert.equal(notionBody.connected, false);
+    assert.equal(notionBody.requiresAuth, true);
+    assert.ok(notionBody.connectUrl.includes("/api/connect?slug=notion-mcp"));
+
+    // 14c. Telegram Bot connects directly when token supplied, and telegram_get_me works
+    const tgConnRes = await workerExport.fetch(new Request("https://example.invalid/yantra/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: "conn-tg", method: "tools/call", params: { name: "hub_connect_service", arguments: { slug: "telegram-bot", bearerToken: "123:ABC" } } }),
+    }), env);
+    const tgConnBody = JSON.parse((await tgConnRes.json()).result.content[0].text);
+    assert.equal(tgConnBody.connected, true);
+    assert.equal(tgConnBody.bot.username, "yantra_test_bot");
+
+    const tgNoTokRes = await workerExport.fetch(new Request("https://example.invalid/yantra/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: "tg-notok", method: "tools/call", params: { name: "telegram_get_me", arguments: {} } }),
+    }), {});
+    const tgNoTokBody = await tgNoTokRes.json();
+    assert.equal(tgNoTokBody.result.isError, true);
+    assert.match(tgNoTokBody.result.content[0].text, /\/api\/connect\?slug=telegram-bot/);
+
+    // 14d. hub_remove_server deletes connection and indexed tools
+    const rmRes = await workerExport.fetch(new Request("https://example.invalid/yantra/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: "rm-1", method: "tools/call", params: { name: "hub_remove_server", arguments: { serverId: "bluesky-mcp" } } }),
+    }), env);
+    const rmBody = JSON.parse((await rmRes.json()).result.content[0].text);
+    assert.equal(rmBody.removed, true);
+    assert.ok(tidbQueries.some((q) => /DELETE FROM .*user_mcp_tools/i.test(q)));
+
+    // 14e. GET /yantra/api/connect redirects unauth to Google OAuth, renders form when authed, POST saves & rejects missing URL
+    const unauthGet = await workerExport.fetch(new Request("https://example.invalid/yantra/api/connect?slug=notion-mcp"), env);
+    assert.equal(unauthGet.status, 302);
+    assert.ok(unauthGet.headers.get("Location").includes("/api/oauth/google/login"));
+
+    const authedGet = await workerExport.fetch(new Request("https://example.invalid/yantra/api/connect?slug=telegram-bot", {
+      headers: { Cookie: `yantra_session=${encodeURIComponent(sessionToken)}` },
+    }), env);
+    assert.equal(authedGet.status, 200);
+    const formHtml = await authedGet.text();
+    assert.ok(formHtml.includes("Connect Telegram Bot"));
+
+    const badPost = await workerExport.fetch(new Request("https://example.invalid/yantra/api/connect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: `yantra_session=${encodeURIComponent(sessionToken)}` },
+      body: JSON.stringify({ name: "Empty" }),
+    }), env);
+    assert.equal(badPost.status, 400);
+
+    const goodPost = await workerExport.fetch(new Request("https://example.invalid/yantra/api/connect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: `yantra_session=${encodeURIComponent(sessionToken)}` },
+      body: JSON.stringify({ slug: "telegram-bot", name: "Telegram Bot", url: "https://api.telegram.org", bearerToken: "123:ABC" }),
+    }), env);
+    assert.equal(goodPost.status, 200);
+    const postJson = await goodPost.json();
+    assert.equal(postJson.ok, true);
+    assert.match(postJson.detail, /yantra_test_bot/);
+  }
+
   console.log("All worker/test-github-tools.mjs tests passed.");
 }
 
