@@ -51,7 +51,7 @@ export default function PricingPage() {
         </div>
       </header>
 
-      <main id="main-content" className="mx-auto max-w-5xl px-4 py-14 sm:px-6">
+      <main id="main-content" className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
           <Badge variant="secondary" className="border-indigo-200 bg-indigo-50 text-indigo-700">
             Simple, Transparent Pricing
@@ -59,18 +59,70 @@ export default function PricingPage() {
           <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
             One gateway for all your MCPs &amp; aggregators
           </h1>
-          <p className="mt-3 text-base text-muted-foreground">
-            Connect GitHub, Composio, Zapier, databases, and custom MCP servers in seconds with encrypted credentials and OAuth 2.1.
+          <blockquote className="mt-3 text-lg font-medium italic text-primary">
+            “Invest in what makes you better.”
+          </blockquote>
+          <p className="mt-2 text-base text-muted-foreground">
+            Start free with basic limits, or unlock unlimited MCPs and aggregators for just ₹1/month.
           </p>
         </div>
 
-        <div className="mt-12 grid gap-6 md:grid-cols-2">
+        <div className="mt-12 grid gap-6 md:grid-cols-3">
+          <Card className="flex flex-col justify-between">
+            <div>
+              <CardHeader>
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Starter
+                </p>
+                <CardTitle className="mt-2 flex items-baseline gap-1.5 text-4xl font-bold tracking-tight">
+                  <span>Free</span>
+                </CardTitle>
+                <CardDescription className="pt-1">
+                  Try Yantra MCP Hub with certain usage limits only.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ul className="space-y-3 text-sm text-zinc-700">
+                  <li className="flex items-center gap-2">
+                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                    Up to 2 connected MCP servers
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                    Limited monthly tool calls
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                    AES-GCM encrypted credential vault
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                    Standard OAuth 2.1 access
+                  </li>
+                </ul>
+              </CardContent>
+            </div>
+            <CardFooter>
+              <Link
+                href="/"
+                className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-full")}
+              >
+                Start Free (Limited)
+              </Link>
+            </CardFooter>
+          </Card>
+
           <Card className="flex flex-col justify-between border-indigo-300 ring-1 ring-indigo-100">
             <div>
               <CardHeader>
-                <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-                  Individual
-                </p>
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                    Individual
+                  </p>
+                  <Badge variant="secondary" className="border-indigo-200 bg-indigo-50 text-[10px] text-indigo-700">
+                    Best Value
+                  </Badge>
+                </div>
                 <CardTitle className="mt-2 flex items-baseline gap-1.5 text-4xl font-bold tracking-tight">
                   <span>₹1</span>
                   <span className="text-sm font-normal text-muted-foreground">/ month</span>
