@@ -788,32 +788,100 @@ function formatGithubToolError(err, hasToken, env, toolName = "") {
   return rawMsg;
 }
 
-function formatHubToolError(err, toolName, args, env, authCtx) {
+function inferServiceMeta(targetKeyOrUrl, matchedServer = null) {
+  if (matchedServer) {
+    const cat = MCP_CATALOG.find(
+      (c) =>
+        c.slug === matchedServer.slug ||
+        (matchedServer.url && c.defaultUrl && matchedServer.url.toLowerCase().includes(new URL(c.defaultUrl).hostname))
+    );
+    return {
+      name: matchedServer.name || cat?.name || matchedServer.slug || "this MCP service",
+      slug: matchedServer.slug || cat?.slug || "",
+      url: matchedServer.url || cat?.defaultUrl || "",
+      authHint: cat?.authHint || "valid Bearer token or OAuth credentials",
+    };
+  }
+  const needle = String(targetKeyOrUrl || "").trim().toLowerCase();
+  if (!needle) return null;
+  const cat = MCP_CATALOG.find(
+    (c) =>
+      c.slug.toLowerCase() === needle ||
+      c.name.toLowerCase().includes(needle) ||
+      needle.includes(c.slug.replace(/-mcp(-bridge)?$/, "")) ||
+      (c.defaultUrl && !c.defaultUrl.includes("your-") && needle.includes(c.defaultUrl.replace(/^https?:\/\//, "").split("/")[0]))
+  );
+  if (!cat) return null;
+  return {
+    name: cat.name,
+    slug: cat.slug,
+    url: cat.defaultUrl,
+    authHint: cat.authHint || "valid Bearer token or OAuth credentials",
+  };
+}
+
+function isAuthFailureText(msg) {
+  return /HTTP (401|403)|\b(401|403)\b|unauthorized|forbidden|invalid[_ ]?token|expired[_ ]?token|missing[_ ]?(token|auth|credentials)|authentication (failed|required)|bearer|oauth/i.test(
+    String(msg || "")
+  );
+}
+
+function enrichRemoteToolResult(resData, serviceMeta, env, toolName) {
+  if (!resData || typeof resData !== "object" || !resData.isError) return resData;
+  const textParts = Array.isArray(resData.content)
+    ? resData.content.map((c) => (c && typeof c.text === "string" ? c.text : "")).filter(Boolean)
+    : [];
+  const combined = textParts.join("\n");
+  if (!isAuthFailureText(combined) || combined.includes("Next step:")) return resData;
+  const guided = formatHubToolError(new Error(combined), toolName, { url: serviceMeta?.url }, env, {}, serviceMeta);
+  return {
+    ...resData,
+    content: [{ type: "text", text: guided }],
+  };
+}
+
+function formatHubToolError(err, toolName, args, env, authCtx, serviceMeta = null) {
   const rawMsg = err instanceof Error ? err.message : String(err || "Tool execution failed");
+  if (rawMsg.includes("Next step:")) return rawMsg;
   const { connectUrl, portalUrl } = getGithubConnectInfo(env, "/yantra");
-  const targetUrl = String(args?.url || "").toLowerCase();
-  const isGithubContext = toolName.startsWith("github_") || targetUrl.includes("github");
+  const targetUrl = String(args?.url || serviceMeta?.url || "").toLowerCase();
+  const targetKey = String(args?.serverId || args?.url || "").trim();
+  const resolvedMeta = serviceMeta || inferServiceMeta(targetKey);
+  const isGithubContext = toolName.startsWith("github_") || targetUrl.includes("github") || resolvedMeta?.slug === "github-remote-mcp";
 
   if (/OAuth user session required/i.test(rawMsg) || (!authCtx?.userSub && (toolName === "hub_list_saved_servers" || toolName === "hub_call_saved_tool" || toolName === "hub_sync_saved_server" || toolName === "hub_search_tools"))) {
     return (
       `${rawMsg}\n` +
-      `Next step: Sign in at ${portalUrl} (or open ${connectUrl} to connect your account) before calling ${toolName}.`
+      `Next step: Sign in to Vidhak Yantra at ${portalUrl} (or open ${connectUrl} to connect your account) before calling ${toolName}.`
     );
   }
 
-  if (isGithubContext && (/401|403|unauthorized|forbidden|token/i.test(rawMsg))) {
-    if (!rawMsg.includes("github_connect_link")) {
+  if (/Saved server not found/i.test(rawMsg)) {
+    if (resolvedMeta) {
       return (
         `${rawMsg}\n` +
-        `Next step: Call tool \`github_connect_link\` (with \`returnTo: "/yantra"\`) or open ${connectUrl} to connect or reauthorize GitHub before retrying.`
+        `Next step: ${resolvedMeta.name} is not connected yet. Ask the user to connect ${resolvedMeta.name} in the Vidhak Yantra portal (${portalUrl}) using endpoint ${resolvedMeta.url} (${resolvedMeta.authHint}), or call \`hub_call_remote_tool\` with a valid \`bearerToken\`.`
       );
     }
-  }
-
-  if (/HTTP (401|403)|unauthorized|forbidden|bearer/i.test(rawMsg)) {
     return (
       `${rawMsg}\n` +
-      `Next step: Check credentials or connection settings in the Yantra portal (${portalUrl}) or pass a valid token/header before retrying ${toolName}.`
+      `Next step: Call \`hub_list_saved_servers\` to see connected servers, or \`hub_list_catalog\` / \`hub_search_registry\` to find the service and connect it in Vidhak Yantra (${portalUrl}).`
+    );
+  }
+
+  if (isGithubContext && isAuthFailureText(rawMsg)) {
+    return (
+      `${rawMsg}\n` +
+      `Next step: Call tool \`github_connect_link\` (with \`returnTo: "/yantra"\`) or open ${connectUrl} to connect or reauthorize GitHub before retrying.`
+    );
+  }
+
+  if (isAuthFailureText(rawMsg)) {
+    const svcName = resolvedMeta?.name || (args?.serverId ? `server "${args.serverId}"` : "this MCP server");
+    const hint = resolvedMeta?.authHint ? ` (${resolvedMeta.authHint})` : "";
+    return (
+      `${rawMsg}\n` +
+      `Next step: ${svcName} requires authentication or reauthorization${hint}. Ask the user to connect or update its credentials in the Vidhak Yantra portal (${portalUrl}), or pass a valid \`bearerToken\` to \`hub_call_remote_tool\`, then retry ${toolName}.`
     );
   }
 
@@ -2094,7 +2162,7 @@ async function handleMcpServer(request, env) {
             if (!url || !remoteTool) throw new Error("url and toolName are required");
             const remoteArgs = args.arguments ?? {};
             const bearerToken = args.bearerToken ? String(args.bearerToken) : undefined;
-            const res = await callRemoteMcpTool(
+            const rawRes = await callRemoteMcpTool(
               {
                 url,
                 transport: "streamable-http",
@@ -2104,8 +2172,10 @@ async function handleMcpServer(request, env) {
               remoteTool,
               remoteArgs
             );
+            const res = enrichRemoteToolResult(rawRes, inferServiceMeta(url), env, toolName);
             return jsonRpcSuccess(id, {
               content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
+              ...(res?.isError ? { isError: true } : {}),
             });
           }
 
@@ -2180,20 +2250,31 @@ async function handleMcpServer(request, env) {
               throw new Error(`Saved server not found: ${targetKey}`);
             }
             const remoteArgs = args.arguments ?? {};
-            const res = await callRemoteMcpTool(
-              {
-                url: match.url,
-                transport: match.transport,
-                authType: match.authType,
-                bearerToken: match.bearerToken,
-                customHeaders: match.customHeaders,
-              },
-              remoteTool,
-              remoteArgs
-            );
-            return jsonRpcSuccess(id, {
-              content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
-            });
+            const svcMeta = inferServiceMeta(match.url, match);
+            try {
+              const rawRes = await callRemoteMcpTool(
+                {
+                  url: match.url,
+                  transport: match.transport,
+                  authType: match.authType,
+                  bearerToken: match.bearerToken,
+                  customHeaders: match.customHeaders,
+                },
+                remoteTool,
+                remoteArgs
+              );
+              const res = enrichRemoteToolResult(rawRes, svcMeta, env, toolName);
+              return jsonRpcSuccess(id, {
+                content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
+                ...(res?.isError ? { isError: true } : {}),
+              });
+            } catch (callErr) {
+              const guided = formatHubToolError(callErr, toolName, args, env, authCtx, svcMeta);
+              return jsonRpcSuccess(id, {
+                content: [{ type: "text", text: guided }],
+                isError: true,
+              });
+            }
           }
         } catch (err) {
           const msg = formatHubToolError(err, toolName, args, env, authCtx);
