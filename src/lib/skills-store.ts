@@ -1,0 +1,191 @@
+import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import type { SkillTier } from "@/lib/agent-guidance";
+
+export interface SkillMcpAttachment {
+  serverId?: string;
+  slug?: string;
+  url?: string;
+  serverName?: string;
+  toolNames?: string[];
+}
+
+export interface AgentSkill {
+  id: string;
+  name: string;
+  description: string;
+  instructions: string;
+  tier: SkillTier;
+  attachedMcps: SkillMcpAttachment[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+const DATA_FILE = path.join(process.cwd(), ".data", "skills.json");
+let memorySkills: AgentSkill[] = [];
+let loadedFromDisk = false;
+
+function normalizeAttachments(raw: unknown): SkillMcpAttachment[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SkillMcpAttachment[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Record<string, unknown>;
+    const serverId = obj.serverId ? String(obj.serverId).trim() : undefined;
+    const slug = obj.slug ? String(obj.slug).trim() : undefined;
+    const url = obj.url ? String(obj.url).trim() : undefined;
+    const serverName = obj.serverName ? String(obj.serverName).trim() : undefined;
+    const toolNames = Array.isArray(obj.toolNames)
+      ? obj.toolNames.map((t) => String(t).trim()).filter(Boolean)
+      : [];
+    if (serverId || slug || url || toolNames.length > 0) {
+      out.push({ serverId, slug, url, serverName, toolNames });
+    }
+  }
+  return out;
+}
+
+export function normalizeSkillTier(raw: unknown): SkillTier {
+  const val = String(raw || "low")
+    .trim()
+    .toLowerCase();
+  if (val === "weak" || val === "low" || val === "high" || val === "max") {
+    return val;
+  }
+  return "low";
+}
+
+async function readSkills(): Promise<AgentSkill[]> {
+  if (loadedFromDisk) return memorySkills;
+  try {
+    const raw = await fs.readFile(DATA_FILE, "utf8");
+    const parsed = JSON.parse(raw) as AgentSkill[];
+    if (Array.isArray(parsed)) {
+      memorySkills = parsed;
+    }
+  } catch {
+    // file does not exist yet or read-only filesystem
+  }
+  loadedFromDisk = true;
+  return memorySkills;
+}
+
+async function persistSkills(next: AgentSkill[]): Promise<void> {
+  memorySkills = next;
+  loadedFromDisk = true;
+  try {
+    await fs.mkdir(path.dirname(DATA_FILE), { recursive: true });
+    await fs.writeFile(DATA_FILE, JSON.stringify(next, null, 2), "utf8");
+  } catch {
+    // fallback to in-memory store on read-only serverless environments
+  }
+}
+
+export async function listSkills(): Promise<AgentSkill[]> {
+  return readSkills();
+}
+
+export async function upsertSkill(input: {
+  id?: string;
+  name: string;
+  description?: string;
+  instructions: string;
+  tier?: SkillTier;
+  attachedMcps?: SkillMcpAttachment[];
+}): Promise<AgentSkill> {
+  const existing = await readSkills();
+  const now = Date.now();
+  const cleanName = input.name.trim();
+  const idx = existing.findIndex(
+    (s) => (input.id && s.id === input.id) || s.name.toLowerCase() === cleanName.toLowerCase(),
+  );
+
+  const skill: AgentSkill = {
+    id: idx >= 0 ? existing[idx].id : input.id || `skill-${crypto.randomBytes(6).toString("hex")}`,
+    name: cleanName,
+    description: (input.description || "").trim(),
+    instructions: input.instructions.trim(),
+    tier: normalizeSkillTier(input.tier),
+    attachedMcps: normalizeAttachments(input.attachedMcps),
+    createdAt: idx >= 0 ? existing[idx].createdAt : now,
+    updatedAt: now,
+  };
+
+  const next = idx >= 0 ? existing.map((s, i) => (i === idx ? skill : s)) : [skill, ...existing];
+  await persistSkills(next);
+  return skill;
+}
+
+export async function deleteSkill(idOrName: string): Promise<boolean> {
+  const needle = idOrName.trim().toLowerCase();
+  const existing = await readSkills();
+  const next = existing.filter(
+    (s) => s.id.toLowerCase() !== needle && s.name.toLowerCase() !== needle,
+  );
+  if (next.length === existing.length) return false;
+  await persistSkills(next);
+  return true;
+}
+
+export function matchSkillsForContext(
+  skills: AgentSkill[],
+  ctx: {
+    serverId?: string;
+    slug?: string;
+    url?: string;
+    toolName?: string;
+    query?: string;
+  },
+): { attached: AgentSkill[]; independent: AgentSkill[] } {
+  const targetUrl = (ctx.url || "").trim().toLowerCase();
+  const targetServerId = (ctx.serverId || "").trim().toLowerCase();
+  const targetSlug = (ctx.slug || "").trim().toLowerCase();
+  const targetTool = (ctx.toolName || "").trim().toLowerCase();
+  const queryTokens = (ctx.query || "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 2);
+
+  const attached: AgentSkill[] = [];
+  const independent: AgentSkill[] = [];
+
+  for (const skill of skills) {
+    if (skill.attachedMcps.length === 0) {
+      if (queryTokens.length === 0) {
+        independent.push(skill);
+      } else {
+        const hay = `${skill.name} ${skill.description} ${skill.instructions}`.toLowerCase();
+        if (queryTokens.some((tok) => hay.includes(tok))) {
+          independent.push(skill);
+        }
+      }
+      continue;
+    }
+
+    const matchesAttachment = skill.attachedMcps.some((att) => {
+      const attServerMatch =
+        (targetServerId && att.serverId?.toLowerCase() === targetServerId) ||
+        (targetSlug && att.slug?.toLowerCase() === targetSlug) ||
+        (targetUrl &&
+          att.url &&
+          (targetUrl.includes(att.url.toLowerCase()) || att.url.toLowerCase().includes(targetUrl)));
+
+      const attTools = (att.toolNames || []).map((t) => t.toLowerCase());
+      const toolMatch =
+        attTools.length === 0 || (targetTool ? attTools.includes(targetTool) : true);
+
+      if (attServerMatch && toolMatch) return true;
+      if (!att.serverId && !att.slug && !att.url && targetTool && attTools.includes(targetTool)) {
+        return true;
+      }
+      return false;
+    });
+
+    if (matchesAttachment) {
+      attached.push(skill);
+    }
+  }
+
+  return { attached, independent };
+}

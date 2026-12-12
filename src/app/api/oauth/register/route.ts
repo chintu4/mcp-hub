@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
+import { validateRedirectUri } from "@/lib/oauth";
 
 export async function POST(req: NextRequest) {
   try {
@@ -11,12 +12,30 @@ export async function POST(req: NextRequest) {
       token_endpoint_auth_method?: string;
     };
 
+    const redirectUris = Array.isArray(body.redirect_uris) ? body.redirect_uris : [];
+    for (const uri of redirectUris) {
+      if (typeof uri !== "string") {
+        return NextResponse.json({ error: "invalid_redirect_uri" }, { status: 400 });
+      }
+      try {
+        validateRedirectUri(uri);
+      } catch (err) {
+        return NextResponse.json(
+          {
+            error: "invalid_redirect_uri",
+            error_description: err instanceof Error ? err.message : "Invalid redirect_uri",
+          },
+          { status: 400 },
+        );
+      }
+    }
+
     const clientId = `mcp_client_${crypto.randomBytes(12).toString("hex")}`;
     const response = {
       client_id: clientId,
       client_id_issued_at: Math.floor(Date.now() / 1000),
       client_name: body.client_name || "MCP Client",
-      redirect_uris: Array.isArray(body.redirect_uris) ? body.redirect_uris : [],
+      redirect_uris: redirectUris,
       grant_types: body.grant_types || ["authorization_code", "refresh_token"],
       response_types: body.response_types || ["code"],
       token_endpoint_auth_method: body.token_endpoint_auth_method || "none",

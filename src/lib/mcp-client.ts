@@ -1,3 +1,4 @@
+import { assertSafeRemoteUrl } from "@/lib/url-safety";
 import type {
   McpAuthType,
   McpPrompt,
@@ -25,9 +26,21 @@ export interface McpRequestOptions {
   bearerToken?: string;
   customHeaders?: Record<string, string>;
   sessionId?: string;
+  messagesEndpoint?: string;
 }
 
 const PROTOCOL_VERSION = "2025-03-26";
+const MAX_REDIRECTS = 3;
+const TRANSIENT_STATUSES = new Set([429, 502, 503, 504]);
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isEndpointMismatchError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err || "");
+  return /HTTP (404|405)\b|SSE handshake failed: HTTP (404|405)\b/i.test(msg);
+}
 
 function buildHeaders(
   opts: McpRequestOptions,
@@ -55,6 +68,55 @@ function buildHeaders(
   }
 
   return headers;
+}
+
+async function safeFetch(
+  rawUrl: string,
+  init: RequestInit,
+  redirectCount = 0,
+  allowTransientRetry = true,
+): Promise<Response> {
+  const safeUrl = await assertSafeRemoteUrl(rawUrl);
+  let res = await fetch(safeUrl.toString(), {
+    ...init,
+    redirect: "manual",
+  });
+
+  if (allowTransientRetry && TRANSIENT_STATUSES.has(res.status)) {
+    await res.body?.cancel().catch(() => {});
+    await delay(350);
+    res = await fetch(safeUrl.toString(), {
+      ...init,
+      redirect: "manual",
+    });
+  }
+
+  if ([301, 302, 303, 307, 308].includes(res.status)) {
+    if (redirectCount >= MAX_REDIRECTS) {
+      throw new Error("Too many redirects from MCP endpoint");
+    }
+    const location = res.headers.get("location");
+    if (!location) {
+      throw new Error(`HTTP ${res.status} redirect missing Location header`);
+    }
+    const nextUrl = new URL(location, safeUrl);
+    const nextHeaders = new Headers(init.headers);
+    if (nextUrl.origin !== safeUrl.origin) {
+      nextHeaders.delete("authorization");
+      nextHeaders.delete("x-api-key");
+    }
+    const nextInit: RequestInit = {
+      ...init,
+      headers: nextHeaders,
+    };
+    if (res.status === 303 && init.method !== "GET" && init.method !== "HEAD") {
+      nextInit.method = "GET";
+      nextInit.body = undefined;
+    }
+    return safeFetch(nextUrl.toString(), nextInit, redirectCount + 1);
+  }
+
+  return res;
 }
 
 function parseSsePayloads<T>(rawText: string): JsonRpcResponse<T> | null {
@@ -115,7 +177,7 @@ async function sendJsonRpc<T = unknown>(
   const timeout = setTimeout(() => controller.abort(), 25000);
 
   try {
-    const response = await fetch(opts.url, {
+    const response = await safeFetch(opts.url, {
       method: "POST",
       headers: buildHeaders(opts),
       body: JSON.stringify(body),
@@ -171,69 +233,398 @@ async function sendJsonRpc<T = unknown>(
   }
 }
 
-export async function connectMcpServer(opts: McpRequestOptions): Promise<{
+interface SsePendingWaiter {
+  resolve: (rpc: JsonRpcResponse<unknown>) => void;
+  reject: (err: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+async function withLegacySseSession<T>(
+  opts: McpRequestOptions,
+  fn: (session: {
+    messagesUrl: string;
+    request: <R = unknown>(
+      method: string,
+      params?: Record<string, unknown>,
+      isNotification?: boolean,
+    ) => Promise<R | null>;
+  }) => Promise<T>,
+): Promise<T> {
+  const controller = new AbortController();
+  const handshakeTimer = setTimeout(() => controller.abort(), 25000);
+  const sseHeaders = buildHeaders(opts, {
+    Accept: "text/event-stream",
+    "Cache-Control": "no-cache",
+  });
+  delete sseHeaders["Content-Type"];
+
+  const response = await safeFetch(opts.url, {
+    method: "GET",
+    headers: sseHeaders,
+    signal: controller.signal,
+  });
+
+  if (!response.ok || !response.body) {
+    clearTimeout(handshakeTimer);
+    const errorText = await response.text().catch(() => "");
+    throw new Error(
+      `SSE handshake failed: HTTP ${response.status} ${response.statusText}${
+        errorText ? `: ${errorText.slice(0, 300)}` : ""
+      }`,
+    );
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const pending = new Map<string, SsePendingWaiter>();
+  let endpointResolve: ((url: string) => void) | null = null;
+  let endpointReject: ((err: Error) => void) | null = null;
+
+  const endpointPromise = new Promise<string>((resolve, reject) => {
+    endpointResolve = resolve;
+    endpointReject = reject;
+  });
+
+  let buffer = "";
+  let currentEvent = "message";
+  let dataLines: string[] = [];
+
+  const dispatchEvent = () => {
+    if (dataLines.length === 0) {
+      currentEvent = "message";
+      return;
+    }
+    const payload = dataLines.join("\n").trim();
+    const eventName = currentEvent;
+    currentEvent = "message";
+    dataLines = [];
+    if (!payload) return;
+
+    if (eventName === "endpoint" && endpointResolve) {
+      try {
+        const resolved = new URL(payload, response.url || opts.url).toString();
+        const resolveFn = endpointResolve;
+        endpointResolve = null;
+        endpointReject = null;
+        clearTimeout(handshakeTimer);
+        resolveFn(resolved);
+      } catch (err) {
+        if (endpointReject) {
+          const rejectFn = endpointReject;
+          endpointResolve = null;
+          endpointReject = null;
+          rejectFn(err instanceof Error ? err : new Error("Invalid SSE endpoint event"));
+        }
+      }
+      return;
+    }
+
+    try {
+      const rpc = JSON.parse(payload) as JsonRpcResponse<unknown>;
+      if (rpc && rpc.id !== undefined && rpc.id !== null) {
+        const waiter = pending.get(String(rpc.id));
+        if (waiter) {
+          pending.delete(String(rpc.id));
+          clearTimeout(waiter.timer);
+          waiter.resolve(rpc);
+        }
+      }
+    } catch {
+      // ignore non-JSON SSE messages
+    }
+  };
+
+  const pumpLoop = (async () => {
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let newlineIdx = buffer.indexOf("\n");
+        while (newlineIdx !== -1) {
+          const line = buffer.slice(0, newlineIdx).replace(/\r$/, "");
+          buffer = buffer.slice(newlineIdx + 1);
+          if (line === "") {
+            dispatchEvent();
+          } else if (line.startsWith("event:")) {
+            currentEvent = line.slice(6).trim();
+          } else if (line.startsWith("data:")) {
+            dataLines.push(line.slice(5).trimStart());
+          }
+          newlineIdx = buffer.indexOf("\n");
+        }
+      }
+      dispatchEvent();
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error("SSE stream closed");
+      if (endpointReject) {
+        const rejectFn = endpointReject;
+        endpointResolve = null;
+        endpointReject = null;
+        rejectFn(error);
+      }
+      for (const [id, waiter] of pending.entries()) {
+        pending.delete(id);
+        clearTimeout(waiter.timer);
+        waiter.reject(error);
+      }
+    }
+  })();
+
+  try {
+    const rawEndpoint = await endpointPromise;
+    const safeEndpoint = (await assertSafeRemoteUrl(rawEndpoint)).toString();
+
+    const request = async <R = unknown>(
+      method: string,
+      params?: Record<string, unknown>,
+      isNotification = false,
+    ): Promise<R | null> => {
+      const id = isNotification
+        ? undefined
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const body: Record<string, unknown> = { jsonrpc: "2.0", method };
+      if (id !== undefined) body.id = id;
+      if (params !== undefined) body.params = params;
+
+      let waitPromise: Promise<JsonRpcResponse<unknown>> | null = null;
+      if (id !== undefined) {
+        waitPromise = new Promise<JsonRpcResponse<unknown>>((resolve, reject) => {
+          const timer = setTimeout(() => {
+            pending.delete(id);
+            reject(new Error(`Timed out waiting for SSE response to ${method}`));
+          }, 20000);
+          pending.set(id, { resolve, reject, timer });
+        });
+      }
+
+      const postRes = await safeFetch(safeEndpoint, {
+        method: "POST",
+        headers: buildHeaders(opts),
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+
+      if (!postRes.ok) {
+        if (id !== undefined) {
+          const waiter = pending.get(id);
+          if (waiter) {
+            pending.delete(id);
+            clearTimeout(waiter.timer);
+          }
+        }
+        const errText = await postRes.text().catch(() => "");
+        throw new Error(
+          `HTTP ${postRes.status} ${postRes.statusText}${
+            errText ? `: ${errText.slice(0, 300)}` : ""
+          }`,
+        );
+      }
+
+      if (isNotification || !waitPromise) {
+        return null;
+      }
+
+      const ct = postRes.headers.get("content-type") || "";
+      const directText = await postRes.text().catch(() => "");
+      if (postRes.status === 200 && directText.trim() && ct.includes("application/json")) {
+        const directRpc = JSON.parse(directText) as JsonRpcResponse<R>;
+        const waiter = pending.get(id as string);
+        if (waiter) {
+          pending.delete(id as string);
+          clearTimeout(waiter.timer);
+        }
+        if (directRpc.error) {
+          throw new Error(`MCP Error ${directRpc.error.code}: ${directRpc.error.message}`);
+        }
+        return (directRpc.result ?? null) as R | null;
+      }
+
+      const rpc = (await waitPromise) as JsonRpcResponse<R>;
+      if (rpc.error) {
+        throw new Error(`MCP Error ${rpc.error.code}: ${rpc.error.message}`);
+      }
+      return (rpc.result ?? null) as R | null;
+    };
+
+    return await fn({ messagesUrl: safeEndpoint, request });
+  } finally {
+    clearTimeout(handshakeTimer);
+    for (const [id, waiter] of pending.entries()) {
+      pending.delete(id);
+      clearTimeout(waiter.timer);
+    }
+    controller.abort();
+    await reader.cancel().catch(() => {});
+    await pumpLoop.catch(() => {});
+  }
+}
+
+async function initStreamableSession(opts: McpRequestOptions): Promise<{
+  initRes: {
+    data: {
+      protocolVersion?: string;
+      capabilities?: Record<string, unknown>;
+      serverInfo?: { name?: string; version?: string };
+    } | null;
+    sessionId?: string;
+  };
   sessionId?: string;
-  serverInfo: McpServerInfo;
-  tools: McpTool[];
-  resources: McpResource[];
-  prompts: McpPrompt[];
 }> {
   const initRes = await sendJsonRpc<{
     protocolVersion?: string;
     capabilities?: Record<string, unknown>;
     serverInfo?: { name?: string; version?: string };
-  }>(opts, "initialize", {
+  }>({ ...opts, sessionId: undefined }, "initialize", {
     protocolVersion: PROTOCOL_VERSION,
     capabilities: {
       roots: { listChanged: false },
       sampling: {},
     },
     clientInfo: {
-      name: "mcp-hub-vercel",
+      name: "mcp-hub",
       version: "0.1.0",
     },
   });
 
   const sessionId = initRes.sessionId;
-  const sessionOpts: McpRequestOptions = { ...opts, sessionId };
+  await sendJsonRpc({ ...opts, sessionId }, "notifications/initialized", {}, true).catch(
+    () => null,
+  );
+  return { initRes, sessionId };
+}
 
-  await sendJsonRpc(sessionOpts, "notifications/initialized", {}, true).catch(() => null);
+export async function connectMcpServer(opts: McpRequestOptions): Promise<{
+  sessionId?: string;
+  messagesEndpoint?: string;
+  resolvedUrl?: string;
+  resolvedTransport?: McpTransport;
+  serverInfo: McpServerInfo;
+  tools: McpTool[];
+  resources: McpResource[];
+  prompts: McpPrompt[];
+}> {
+  const normalizedUrl = opts.url.trim();
+  const preferredTransport: McpTransport =
+    opts.transport === "sse" ||
+    (/\/sse\/?$/i.test(normalizedUrl) && opts.transport !== "streamable-http")
+      ? "sse"
+      : opts.transport;
 
-  const [toolsRes, resourcesRes, promptsRes] = await Promise.all([
-    sendJsonRpc<{ tools?: McpTool[] }>(sessionOpts, "tools/list", {}).catch(() => ({
-      data: { tools: [] },
-    })),
-    sendJsonRpc<{ resources?: McpResource[] }>(sessionOpts, "resources/list", {}).catch(() => ({
-      data: { resources: [] },
-    })),
-    sendJsonRpc<{ prompts?: McpPrompt[] }>(sessionOpts, "prompts/list", {}).catch(() => ({
-      data: { prompts: [] },
-    })),
-  ]);
+  const attemptConnect = async (candidateUrl: string, candidateTransport: McpTransport) => {
+    const candidateOpts: McpRequestOptions = {
+      ...opts,
+      url: candidateUrl,
+      transport: candidateTransport,
+    };
+    if (candidateTransport === "sse") {
+      return withLegacySseSession(candidateOpts, async ({ messagesUrl, request }) => {
+        const initData = await request<{
+          protocolVersion?: string;
+          capabilities?: Record<string, unknown>;
+          serverInfo?: { name?: string; version?: string };
+        }>("initialize", {
+          protocolVersion: PROTOCOL_VERSION,
+          capabilities: {
+            roots: { listChanged: false },
+            sampling: {},
+          },
+          clientInfo: {
+            name: "mcp-hub",
+            version: "0.1.0",
+          },
+        });
 
-  return {
-    sessionId,
-    serverInfo: {
-      name: initRes.data?.serverInfo?.name,
-      version: initRes.data?.serverInfo?.version,
-      protocolVersion: initRes.data?.protocolVersion,
-      capabilities: initRes.data?.capabilities,
-    },
-    tools: toolsRes.data?.tools ?? [],
-    resources: resourcesRes.data?.resources ?? [],
-    prompts: promptsRes.data?.prompts ?? [],
+        await request("notifications/initialized", {}, true).catch(() => null);
+
+        const [toolsData, resourcesData, promptsData] = await Promise.all([
+          request<{ tools?: McpTool[] }>("tools/list", {}).catch(() => ({ tools: [] })),
+          request<{ resources?: McpResource[] }>("resources/list", {}).catch(() => ({
+            resources: [],
+          })),
+          request<{ prompts?: McpPrompt[] }>("prompts/list", {}).catch(() => ({ prompts: [] })),
+        ]);
+
+        return {
+          messagesEndpoint: messagesUrl,
+          resolvedUrl: candidateUrl,
+          resolvedTransport: candidateTransport,
+          serverInfo: {
+            name: initData?.serverInfo?.name,
+            version: initData?.serverInfo?.version,
+            protocolVersion: initData?.protocolVersion,
+            capabilities: initData?.capabilities,
+          },
+          tools: toolsData?.tools ?? [],
+          resources: resourcesData?.resources ?? [],
+          prompts: promptsData?.prompts ?? [],
+        };
+      });
+    }
+
+    const { initRes, sessionId } = await initStreamableSession(candidateOpts);
+    const sessionOpts: McpRequestOptions = { ...candidateOpts, sessionId };
+
+    const [toolsRes, resourcesRes, promptsRes] = await Promise.all([
+      sendJsonRpc<{ tools?: McpTool[] }>(sessionOpts, "tools/list", {}).catch(() => ({
+        data: { tools: [] },
+      })),
+      sendJsonRpc<{ resources?: McpResource[] }>(sessionOpts, "resources/list", {}).catch(() => ({
+        data: { resources: [] },
+      })),
+      sendJsonRpc<{ prompts?: McpPrompt[] }>(sessionOpts, "prompts/list", {}).catch(() => ({
+        data: { prompts: [] },
+      })),
+    ]);
+
+    return {
+      sessionId,
+      resolvedUrl: candidateUrl,
+      resolvedTransport: candidateTransport,
+      serverInfo: {
+        name: initRes.data?.serverInfo?.name,
+        version: initRes.data?.serverInfo?.version,
+        protocolVersion: initRes.data?.protocolVersion,
+        capabilities: initRes.data?.capabilities,
+      },
+      tools: toolsRes.data?.tools ?? [],
+      resources: resourcesRes.data?.resources ?? [],
+      prompts: promptsRes.data?.prompts ?? [],
+    };
   };
+
+  try {
+    return await attemptConnect(normalizedUrl, preferredTransport);
+  } catch (firstErr) {
+    if (!isEndpointMismatchError(firstErr)) throw firstErr;
+
+    const parsed = new URL(normalizedUrl);
+    if (
+      preferredTransport === "streamable-http" &&
+      (parsed.pathname === "/" || parsed.pathname === "")
+    ) {
+      try {
+        return await attemptConnect(`${parsed.origin}/mcp`, "streamable-http");
+      } catch {
+        // continue to alternate transport fallback
+      }
+    }
+
+    const alternateTransport: McpTransport =
+      preferredTransport === "streamable-http" ? "sse" : "streamable-http";
+    return attemptConnect(normalizedUrl, alternateTransport);
+  }
 }
 
 export async function disconnectMcpServer(
   opts: McpRequestOptions,
 ): Promise<{ terminated: boolean }> {
-  if (!opts.sessionId) {
+  if (!opts.sessionId || opts.transport === "sse") {
     return { terminated: true };
   }
 
   try {
-    const res = await fetch(opts.url, {
+    const res = await safeFetch(opts.url, {
       method: "DELETE",
       headers: buildHeaders(opts),
     });
@@ -243,14 +634,67 @@ export async function disconnectMcpServer(
   }
 }
 
+export async function callMcpToolWithSession(
+  opts: McpRequestOptions,
+  toolName: string,
+  args: Record<string, unknown>,
+): Promise<{ data: unknown; sessionId?: string }> {
+  if (opts.transport === "sse") {
+    const data = await withLegacySseSession(opts, async ({ request }) => {
+      await request("initialize", {
+        protocolVersion: PROTOCOL_VERSION,
+        capabilities: {
+          roots: { listChanged: false },
+          sampling: {},
+        },
+        clientInfo: {
+          name: "mcp-hub",
+          version: "0.1.0",
+        },
+      });
+      await request("notifications/initialized", {}, true).catch(() => null);
+      return request("tools/call", {
+        name: toolName,
+        arguments: args,
+      });
+    });
+    return { data };
+  }
+
+  let activeSessionId = opts.sessionId?.trim() || undefined;
+  if (!activeSessionId) {
+    const initialized = await initStreamableSession(opts);
+    activeSessionId = initialized.sessionId;
+  }
+
+  try {
+    const res = await sendJsonRpc({ ...opts, sessionId: activeSessionId }, "tools/call", {
+      name: toolName,
+      arguments: args,
+    });
+    return { data: res.data, sessionId: res.sessionId ?? activeSessionId };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err || "");
+    const isSessionExpired =
+      /HTTP (400|404|410)\b|session.{0,24}(expired|invalid|not found|unknown|missing|required)|invalid.{0,20}session|mcp-session-id/i.test(
+        msg,
+      );
+    if (!isSessionExpired) throw err;
+
+    const { sessionId: freshSessionId } = await initStreamableSession(opts);
+    const retryRes = await sendJsonRpc({ ...opts, sessionId: freshSessionId }, "tools/call", {
+      name: toolName,
+      arguments: args,
+    });
+    return { data: retryRes.data, sessionId: retryRes.sessionId ?? freshSessionId };
+  }
+}
+
 export async function callMcpTool(
   opts: McpRequestOptions,
   toolName: string,
   args: Record<string, unknown>,
 ): Promise<unknown> {
-  const res = await sendJsonRpc(opts, "tools/call", {
-    name: toolName,
-    arguments: args,
-  });
+  const res = await callMcpToolWithSession(opts, toolName, args);
   return res.data;
 }

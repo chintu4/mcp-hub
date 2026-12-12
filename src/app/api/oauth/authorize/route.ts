@@ -1,5 +1,19 @@
+import crypto from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
-import { signPayload } from "@/lib/oauth";
+import { signPayload, timingSafeEqualStr, validateRedirectUri, verifyPayload } from "@/lib/oauth";
+
+const TX_COOKIE_NAME = "mcp_oauth_tx";
+
+interface AuthorizeTxPayload {
+  type: "authorize_tx";
+  csrf: string;
+  clientId: string;
+  redirectUri: string;
+  codeChallenge: string;
+  codeChallengeMethod: string;
+  scope: string;
+  exp: number;
+}
 
 function escapeHtml(str: string): string {
   return str
@@ -15,7 +29,7 @@ export async function GET(req: NextRequest) {
   const redirectUri = sp.get("redirect_uri") || "";
   const state = sp.get("state") || "";
   const codeChallenge = sp.get("code_challenge") || "";
-  const codeChallengeMethod = sp.get("code_challenge_method") || "S256";
+  const codeChallengeMethod = sp.get("code_challenge_method") || "";
   const scope = sp.get("scope") || "mcp:tools";
 
   if (!redirectUri) {
@@ -24,6 +38,40 @@ export async function GET(req: NextRequest) {
       { status: 400 },
     );
   }
+
+  try {
+    validateRedirectUri(redirectUri);
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error: "invalid_request",
+        error_description: err instanceof Error ? err.message : "Invalid redirect_uri",
+      },
+      { status: 400 },
+    );
+  }
+
+  if (!codeChallenge || codeChallengeMethod !== "S256") {
+    return NextResponse.json(
+      {
+        error: "invalid_request",
+        error_description: "PKCE with code_challenge_method=S256 is required",
+      },
+      { status: 400 },
+    );
+  }
+
+  const csrf = crypto.randomBytes(24).toString("base64url");
+  const txToken = signPayload<AuthorizeTxPayload>({
+    type: "authorize_tx",
+    csrf,
+    clientId,
+    redirectUri,
+    codeChallenge,
+    codeChallengeMethod,
+    scope,
+    exp: Date.now() + 10 * 60 * 1000,
+  });
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -50,55 +98,72 @@ export async function GET(req: NextRequest) {
       <div style="margin-top:6px;"><strong>Scope:</strong> ${escapeHtml(scope)}</div>
     </div>
     <form method="POST" action="/api/oauth/authorize">
-      <input type="hidden" name="client_id" value="${escapeHtml(clientId)}" />
-      <input type="hidden" name="redirect_uri" value="${escapeHtml(redirectUri)}" />
+      <input type="hidden" name="csrf" value="${escapeHtml(csrf)}" />
       <input type="hidden" name="state" value="${escapeHtml(state)}" />
-      <input type="hidden" name="code_challenge" value="${escapeHtml(codeChallenge)}" />
-      <input type="hidden" name="code_challenge_method" value="${escapeHtml(codeChallengeMethod)}" />
-      <input type="hidden" name="scope" value="${escapeHtml(scope)}" />
       <button type="submit">Approve &amp; Connect</button>
     </form>
   </div>
 </body>
 </html>`;
 
-  return new NextResponse(html, {
+  const res = new NextResponse(html, {
     status: 200,
-    headers: { "Content-Type": "text/html; charset=utf-8" },
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
   });
+  res.cookies.set(TX_COOKIE_NAME, txToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/api/oauth/authorize",
+    maxAge: 600,
+  });
+  return res;
 }
 
 export async function POST(req: NextRequest) {
   const formData = await req.formData();
-  const clientId = String(formData.get("client_id") || "");
-  const redirectUri = String(formData.get("redirect_uri") || "");
+  const csrf = String(formData.get("csrf") || "");
   const state = String(formData.get("state") || "");
-  const codeChallenge = String(formData.get("code_challenge") || "");
-  const codeChallengeMethod = String(formData.get("code_challenge_method") || "S256");
-  const scope = String(formData.get("scope") || "mcp:tools");
+  const txCookie = req.cookies.get(TX_COOKIE_NAME)?.value || "";
 
-  if (!redirectUri) {
+  const tx = txCookie ? verifyPayload<AuthorizeTxPayload>(txCookie) : null;
+  if (tx?.type !== "authorize_tx" || !csrf || !timingSafeEqualStr(csrf, tx.csrf)) {
     return NextResponse.json(
-      { error: "invalid_request", error_description: "Missing redirect_uri" },
+      { error: "invalid_request", error_description: "Invalid or expired authorization session" },
+      { status: 400 },
+    );
+  }
+
+  let target: URL;
+  try {
+    target = validateRedirectUri(tx.redirectUri);
+  } catch {
+    return NextResponse.json(
+      { error: "invalid_request", error_description: "Invalid redirect_uri" },
       { status: 400 },
     );
   }
 
   const code = signPayload({
     type: "auth_code",
-    clientId,
-    redirectUri,
-    codeChallenge,
-    codeChallengeMethod,
-    scope,
+    jti: crypto.randomUUID(),
+    clientId: tx.clientId,
+    redirectUri: tx.redirectUri,
+    codeChallenge: tx.codeChallenge,
+    codeChallengeMethod: tx.codeChallengeMethod,
+    scope: tx.scope,
     exp: Date.now() + 5 * 60 * 1000,
   });
 
-  const target = new URL(redirectUri);
   target.searchParams.set("code", code);
   if (state) {
     target.searchParams.set("state", state);
   }
 
-  return NextResponse.redirect(target.toString(), 302);
+  const res = NextResponse.redirect(target.toString(), 302);
+  res.cookies.delete({ name: TX_COOKIE_NAME, path: "/api/oauth/authorize" });
+  return res;
 }

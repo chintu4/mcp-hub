@@ -3,6 +3,7 @@ import { signPayload, verifyPayload, verifyPkceS256 } from "@/lib/oauth";
 
 interface AuthCodePayload {
   type: "auth_code";
+  jti?: string;
   clientId: string;
   redirectUri: string;
   codeChallenge: string;
@@ -16,6 +17,33 @@ interface RefreshPayload {
   clientId: string;
   scope: string;
   exp: number;
+}
+
+const consumedAuthCodes = new Map<string, number>();
+
+function consumeAuthCode(jti: string | undefined, exp: number): boolean {
+  if (!jti) return true;
+  const now = Date.now();
+  for (const [key, expiresAt] of consumedAuthCodes.entries()) {
+    if (expiresAt <= now) consumedAuthCodes.delete(key);
+  }
+  if (consumedAuthCodes.has(jti)) {
+    return false;
+  }
+  consumedAuthCodes.set(jti, exp);
+  return true;
+}
+
+function extractClientIdFromBasicAuth(req: NextRequest): string | null {
+  const auth = req.headers.get("authorization") || "";
+  if (!auth.startsWith("Basic ")) return null;
+  try {
+    const decoded = Buffer.from(auth.slice(6).trim(), "base64").toString("utf8");
+    const idx = decoded.indexOf(":");
+    return idx >= 0 ? decodeURIComponent(decoded.slice(0, idx)) : null;
+  } catch {
+    return null;
+  }
 }
 
 async function parseTokenBody(req: NextRequest): Promise<Record<string, string>> {
@@ -35,6 +63,8 @@ async function parseTokenBody(req: NextRequest): Promise<Record<string, string>>
 export async function POST(req: NextRequest) {
   const body = await parseTokenBody(req);
   const grantType = body.grant_type;
+  const basicClientId = extractClientIdFromBasicAuth(req);
+  const requestClientId = basicClientId || body.client_id || "";
 
   if (grantType === "authorization_code") {
     const code = body.code;
@@ -56,20 +86,42 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (redirectUri && payload.redirectUri && redirectUri !== payload.redirectUri) {
+    if (!consumeAuthCode(payload.jti, payload.exp)) {
+      return NextResponse.json(
+        { error: "invalid_grant", error_description: "Authorization code has already been used" },
+        { status: 400 },
+      );
+    }
+
+    if (
+      requestClientId &&
+      payload.clientId &&
+      payload.clientId !== "unknown_client" &&
+      requestClientId !== payload.clientId
+    ) {
+      return NextResponse.json(
+        { error: "invalid_grant", error_description: "client_id mismatch" },
+        { status: 400 },
+      );
+    }
+
+    if (!redirectUri || redirectUri !== payload.redirectUri) {
       return NextResponse.json(
         { error: "invalid_grant", error_description: "redirect_uri mismatch" },
         { status: 400 },
       );
     }
 
-    if (payload.codeChallenge) {
-      if (!codeVerifier || !verifyPkceS256(codeVerifier, payload.codeChallenge)) {
-        return NextResponse.json(
-          { error: "invalid_grant", error_description: "PKCE verification failed" },
-          { status: 400 },
-        );
-      }
+    if (
+      !payload.codeChallenge ||
+      payload.codeChallengeMethod !== "S256" ||
+      !codeVerifier ||
+      !verifyPkceS256(codeVerifier, payload.codeChallenge)
+    ) {
+      return NextResponse.json(
+        { error: "invalid_grant", error_description: "PKCE verification failed" },
+        { status: 400 },
+      );
     }
 
     const accessToken = signPayload({
@@ -104,6 +156,18 @@ export async function POST(req: NextRequest) {
     if (payload?.type !== "refresh_token") {
       return NextResponse.json(
         { error: "invalid_grant", error_description: "Invalid refresh_token" },
+        { status: 400 },
+      );
+    }
+
+    if (
+      requestClientId &&
+      payload.clientId &&
+      payload.clientId !== "unknown_client" &&
+      requestClientId !== payload.clientId
+    ) {
+      return NextResponse.json(
+        { error: "invalid_grant", error_description: "client_id mismatch" },
         { status: 400 },
       );
     }

@@ -61,6 +61,18 @@ const MCP_CATALOG = [
     authHint: "Zapier MCP server key / Bearer token",
   },
   {
+    slug: "pipedream-mcp",
+    name: "Pipedream MCP",
+    category: "Aggregator",
+    publisherType: "official",
+    description:
+      "[Official Aggregator] Access 2,500+ APIs and 10,000+ prebuilt tools with dedicated remote MCP endpoints.",
+    defaultUrl: "https://mcp.pipedream.com",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Pipedream OAuth or API token",
+  },
+  {
     slug: "bluesky-mcp",
     name: "Bluesky MCP",
     category: "Social",
@@ -951,6 +963,91 @@ const BLOGGER_TOOLS = [
 
 const HUB_TOOLS = [
   {
+    name: "hub_add_skill",
+    description:
+      "Create or update an agent skill. Attach it to one or multiple MCP servers/tools so it is automatically suggested whenever that MCP or tool is called—or leave attachedMcps empty for an independent skill.",
+    inputSchema: {
+      type: "object",
+      required: ["name", "instructions"],
+      properties: {
+        name: { type: "string", description: "Skill name" },
+        description: { type: "string", description: "When to use this skill" },
+        instructions: { type: "string", description: "Step-by-step instructions for the agent" },
+        tier: {
+          type: "string",
+          enum: ["low", "weak", "high", "max"],
+          description: "Skill effort tier (default: low)",
+        },
+        attachedMcps: {
+          type: "array",
+          description:
+            "Optional MCP servers/tools to attach this skill to ({ serverId?, slug?, url?, serverName?, toolNames?: string[] }). Omit for an independent skill.",
+          items: {
+            type: "object",
+            properties: {
+              serverId: { type: "string" },
+              slug: { type: "string" },
+              url: { type: "string" },
+              serverName: { type: "string" },
+              toolNames: { type: "array", items: { type: "string" } },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: "hub_list_skills",
+    description:
+      "List custom agent skills (MCP-attached or independent). Supports optional filtering by serverId, url, toolName, query, or standaloneOnly.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        serverId: { type: "string" },
+        url: { type: "string" },
+        toolName: { type: "string" },
+        query: { type: "string" },
+        standaloneOnly: { type: "boolean" },
+      },
+    },
+  },
+  {
+    name: "hub_remove_skill",
+    description: "Delete a saved skill by id or name.",
+    inputSchema: {
+      type: "object",
+      required: ["idOrName"],
+      properties: {
+        idOrName: { type: "string", description: "Skill ID or exact name" },
+      },
+    },
+  },
+  {
+    name: "hub_route_tool",
+    description:
+      "Self-routing and skill recommender: searches saved tools, built-in tools (GitHub, Telegram, Blogger), catalog connectors, and aggregators (Composio, Zapier, Pipedream), recommends skill tiers (low, weak, high, max), and optionally executes the best matched tool.",
+    inputSchema: {
+      type: "object",
+      required: ["query"],
+      properties: {
+        query: {
+          type: "string",
+          description:
+            "Task intent, service, or tool name (e.g. 'create github issue', 'send telegram', 'slack')",
+        },
+        arguments: {
+          type: "object",
+          description: "Optional arguments if execute=true",
+        },
+        execute: {
+          type: "boolean",
+          description:
+            "If true and an exact/single saved or built-in tool matches, execute it directly",
+        },
+      },
+    },
+  },
+  {
     name: "hub_search_registry",
     description:
       "Search the Official MCP Registry (registry.modelcontextprotocol.io, 1,140+ servers powering github.com/mcp) by keyword (min 3 chars) or list latest servers with remote URLs and package info.",
@@ -991,6 +1088,11 @@ const HUB_TOOLS = [
           type: "string",
           description: "Remote MCP endpoint URL (http:// or https://)",
         },
+        transport: {
+          type: "string",
+          enum: ["streamable-http", "sse"],
+          description: "MCP transport (streamable-http or sse)",
+        },
         bearerToken: {
           type: "string",
           description: "Optional Bearer token for authentication",
@@ -1008,6 +1110,15 @@ const HUB_TOOLS = [
         url: { type: "string", description: "Remote MCP endpoint URL" },
         toolName: { type: "string", description: "Name of the tool to invoke" },
         arguments: { type: "object", description: "JSON arguments for the tool" },
+        transport: {
+          type: "string",
+          enum: ["streamable-http", "sse"],
+          description: "MCP transport (streamable-http or sse)",
+        },
+        sessionId: {
+          type: "string",
+          description: "Optional Mcp-Session-Id from a prior connect call",
+        },
         bearerToken: {
           type: "string",
           description: "Optional Bearer token for authentication",
@@ -1049,6 +1160,9 @@ function getAggregatorMeta(slug, url = "") {
   }
   if (s === "zapier-mcp" || s === "zapier" || u.includes("zapier.com")) {
     return { isAggregator: true, providerSetupUrl: "https://mcp.zapier.com/" };
+  }
+  if (s === "pipedream-mcp" || s === "pipedream" || u.includes("pipedream.com")) {
+    return { isAggregator: true, providerSetupUrl: "https://mcp.pipedream.com/" };
   }
   return { isAggregator: false, providerSetupUrl: "" };
 }
@@ -1115,7 +1229,9 @@ async function resolveTelegramToken(explicitToken, env, userSub) {
           s.url?.includes("api.telegram.org"),
       );
       if (tgSrv?.bearerToken?.trim()) return tgSrv.bearerToken.trim();
-    } catch {}
+    } catch {
+      // ignore saved Telegram lookup failure and fall back to env
+    }
   }
   return (env?.TELEGRAM_BOT_TOKEN || "").trim();
 }
@@ -1198,7 +1314,9 @@ async function resolveBloggerAuth(explicitToken, env, userSub) {
           savedServer: bSrv,
         };
       }
-    } catch {}
+    } catch {
+      // ignore saved Blogger lookup failure and fall back to env
+    }
   }
   return { token: (env?.BLOGGER_ACCESS_TOKEN || "").trim(), refreshToken: "", savedServer: null };
 }
@@ -1354,6 +1472,7 @@ async function executeBloggerTool(toolName, args, env, userSub) {
     if (/Blogger API (401|403)/.test(rawMsg)) {
       throw new Error(
         `${rawMsg}\nNext step: Open ${reauthorizeUrl} to reauthorize Google Blogger permissions, then retry.`,
+        { cause: err },
       );
     }
     throw err;
@@ -1430,6 +1549,107 @@ function isAuthFailureText(msg) {
   return /HTTP (401|403)|\b(401|403)\b|unauthorized|forbidden|invalid[_ ]?token|expired[_ ]?token|missing[_ ]?(token|auth|credentials)|authentication (failed|required)|bearer|oauth/i.test(
     String(msg || ""),
   );
+}
+
+function normalizeWorkerToolArgs(rawArgs) {
+  if (rawArgs === undefined || rawArgs === null || rawArgs === "") return {};
+  if (typeof rawArgs === "string") {
+    const trimmed = rawArgs.trim();
+    if (!trimmed) return {};
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+    } catch {
+      return {};
+    }
+    return {};
+  }
+  if (typeof rawArgs === "object" && !Array.isArray(rawArgs)) return rawArgs;
+  return {};
+}
+
+function findClosestWorkerTools(requestedName, availableTools, limit = 3) {
+  const norm = (s) =>
+    String(s || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
+  const needle = norm(requestedName);
+  if (!needle) return (availableTools || []).slice(0, limit);
+  const words = String(requestedName || "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  return [...(availableTools || [])]
+    .map((t) => {
+      const cand = norm(t.name);
+      const hay = `${t.name} ${t.description || ""}`.toLowerCase();
+      const score =
+        cand === needle
+          ? 100
+          : cand.includes(needle) || needle.includes(cand)
+            ? 70
+            : words.reduce((acc, w) => (hay.includes(w) ? acc + 15 : acc), 0);
+      return { tool: t, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((x) => ({ name: x.tool.name, description: x.tool.description || "" }));
+}
+
+function buildWorkerAgentGuidance({
+  intent = "",
+  toolName = "",
+  errorText = "",
+  matchedCatalog = [],
+}) {
+  const text = `${intent} ${toolName} ${errorText}`.toLowerCase();
+  const isAuth = isAuthFailureText(text);
+  const isErr = Boolean(errorText);
+  const isComplex =
+    /debug|migrate|deploy|refactor|multi|orchestrat|workflow|delete|drop|refund|payment|publish|write|create|update|patch/.test(
+      text,
+    );
+  const isRead =
+    !isErr && !isComplex && /list|get|search|read|catalog|ping|inspect|discover|status/.test(text);
+
+  let skillTier = "low";
+  let tierReason = "Simple discovery or single-step read operation.";
+  let recommendedSkills = ["fast-lookup", "schema-inspection"];
+  if (isErr && isAuth) {
+    skillTier = "high";
+    tierReason = "Auth failure requires OAuth/Bearer recovery or aggregator fallback.";
+    recommendedSkills = ["oauth-recovery", "aggregator-fallback"];
+  } else if (isErr) {
+    skillTier = "max";
+    tierReason = "Execution error; escalate to full diagnostic reasoning and fallback routing.";
+    recommendedSkills = ["investigate-first", "self-healing-retry", "aggregator-fallback"];
+  } else if (isComplex) {
+    skillTier = "high";
+    tierReason = "State-changing or multi-step operation requires schema checks and verification.";
+    recommendedSkills = ["safe-execution", "parameter-validation", "verify-and-stop"];
+  } else if (isRead) {
+    skillTier = "weak";
+    tierReason = "Lightweight read/search call can run with minimal reasoning effort.";
+    recommendedSkills = ["direct-read"];
+  }
+
+  const suggestedTools = [];
+  if (matchedCatalog.length > 0) {
+    suggestedTools.push({
+      tool: "hub_connect_service",
+      reason: `Connect ${matchedCatalog[0].name} (${matchedCatalog[0].slug}) to index its tools.`,
+      arguments: { slug: matchedCatalog[0].slug },
+    });
+  }
+  if (isErr) {
+    suggestedTools.push({
+      tool: "hub_route_tool",
+      reason: "Reroute to an alternative saved tool, built-in integration, or aggregator.",
+      arguments: { query: intent || toolName },
+    });
+  }
+  return { skillTier, tierReason, recommendedSkills, suggestedTools };
 }
 
 function enrichRemoteToolResult(resData, serviceMeta, env, toolName) {
@@ -1532,7 +1752,9 @@ async function resolveGithubToken(explicitToken, env, userSub) {
       if (ghSrv?.bearerToken?.trim()) {
         return ghSrv.bearerToken.trim();
       }
-    } catch {}
+    } catch {
+      // ignore saved GitHub lookup failure and fall back to env
+    }
   }
   return (env?.GITHUB_TOKEN || env?.GITHUB_OAUTH_TOKEN || "").trim();
 }
@@ -2291,8 +2513,193 @@ async function ensureTidbSchema(env) {
     )`,
     dbIdent,
   );
+  await execTidbSql(
+    env,
+    `CREATE TABLE IF NOT EXISTS \`${dbIdent}\`.user_agent_skills (
+      id VARCHAR(128) PRIMARY KEY,
+      user_sub VARCHAR(128) NOT NULL,
+      name VARCHAR(255) NOT NULL,
+      description TEXT,
+      instructions MEDIUMTEXT NOT NULL,
+      tier VARCHAR(16) NOT NULL DEFAULT 'low',
+      attached_mcps_json MEDIUMTEXT,
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      INDEX idx_user_skills_sub (user_sub)
+    )`,
+    dbIdent,
+  );
   tidbSchemaReady = true;
   return true;
+}
+
+function normalizeSkillTierWorker(raw) {
+  const val = String(raw || "low")
+    .trim()
+    .toLowerCase();
+  return val === "weak" || val === "low" || val === "high" || val === "max" ? val : "low";
+}
+
+function normalizeSkillAttachmentsWorker(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const serverId = item.serverId ? String(item.serverId).trim() : undefined;
+    const slug = item.slug ? String(item.slug).trim() : undefined;
+    const url = item.url ? String(item.url).trim() : undefined;
+    const serverName = item.serverName ? String(item.serverName).trim() : undefined;
+    const toolNames = Array.isArray(item.toolNames)
+      ? item.toolNames.map((t) => String(t).trim()).filter(Boolean)
+      : [];
+    if (serverId || slug || url || toolNames.length > 0) {
+      out.push({ serverId, slug, url, serverName, toolNames });
+    }
+  }
+  return out;
+}
+
+async function listUserSkillsInTidb(env, userSub) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled || !userSub) return [];
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  const { rows } = await execTidbSql(
+    env,
+    `SELECT id, name, description, instructions, tier, attached_mcps_json, created_at, updated_at
+     FROM \`${dbIdent}\`.user_agent_skills
+     WHERE user_sub = ${sqlVal(userSub)}
+     ORDER BY updated_at DESC`,
+    dbIdent,
+  );
+  return rows.map((r) => {
+    let attachedMcps = [];
+    try {
+      const parsed = JSON.parse(r.attached_mcps_json || "[]");
+      if (Array.isArray(parsed)) attachedMcps = parsed;
+    } catch {
+      // ignore invalid attachment JSON
+    }
+    return {
+      id: r.id,
+      name: r.name,
+      description: r.description || "",
+      instructions: r.instructions || "",
+      tier: normalizeSkillTierWorker(r.tier),
+      attachedMcps,
+      createdAt: Number(r.created_at) || 0,
+      updatedAt: Number(r.updated_at) || 0,
+    };
+  });
+}
+
+async function upsertUserSkillInTidb(env, userSub, input) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled || !userSub) throw new Error("TiDB not configured");
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  const existing = await listUserSkillsInTidb(env, userSub);
+  const cleanName = String(input.name || "").trim();
+  const prev = existing.find(
+    (s) => (input.id && s.id === input.id) || s.name.toLowerCase() === cleanName.toLowerCase(),
+  );
+  const id = prev ? prev.id : input.id || `skill-${crypto.randomUUID().slice(0, 12)}`;
+  const now = Date.now();
+  const skill = {
+    id,
+    name: cleanName,
+    description: String(input.description || "").trim(),
+    instructions: String(input.instructions || "").trim(),
+    tier: normalizeSkillTierWorker(input.tier),
+    attachedMcps: normalizeSkillAttachmentsWorker(input.attachedMcps),
+    createdAt: prev ? prev.createdAt : now,
+    updatedAt: now,
+  };
+  await execTidbSql(
+    env,
+    `INSERT INTO \`${dbIdent}\`.user_agent_skills (id, user_sub, name, description, instructions, tier, attached_mcps_json, created_at, updated_at)
+     VALUES (${sqlVal(skill.id)}, ${sqlVal(userSub)}, ${sqlVal(skill.name)}, ${sqlVal(skill.description)}, ${sqlVal(skill.instructions)}, ${sqlVal(skill.tier)}, ${sqlVal(JSON.stringify(skill.attachedMcps))}, ${sqlVal(skill.createdAt)}, ${sqlVal(skill.updatedAt)})
+     ON DUPLICATE KEY UPDATE
+       name = VALUES(name),
+       description = VALUES(description),
+       instructions = VALUES(instructions),
+       tier = VALUES(tier),
+       attached_mcps_json = VALUES(attached_mcps_json),
+       updated_at = VALUES(updated_at)`,
+    dbIdent,
+  );
+  return skill;
+}
+
+async function deleteUserSkillInTidb(env, userSub, idOrName) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled || !userSub) return false;
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  const existing = await listUserSkillsInTidb(env, userSub);
+  const needle = String(idOrName || "")
+    .trim()
+    .toLowerCase();
+  const match = existing.find(
+    (s) => s.id.toLowerCase() === needle || s.name.toLowerCase() === needle,
+  );
+  if (!match) return false;
+  await execTidbSql(
+    env,
+    `DELETE FROM \`${dbIdent}\`.user_agent_skills WHERE user_sub = ${sqlVal(userSub)} AND id = ${sqlVal(match.id)}`,
+    dbIdent,
+  );
+  return true;
+}
+
+function matchWorkerSkillsForContext(skills, ctx) {
+  const targetUrl = String(ctx.url || "")
+    .trim()
+    .toLowerCase();
+  const targetServerId = String(ctx.serverId || "")
+    .trim()
+    .toLowerCase();
+  const targetSlug = String(ctx.slug || "")
+    .trim()
+    .toLowerCase();
+  const targetTool = String(ctx.toolName || "")
+    .trim()
+    .toLowerCase();
+  const queryTokens = String(ctx.query || "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 2);
+  const attached = [];
+  const independent = [];
+  for (const skill of skills || []) {
+    const atts = Array.isArray(skill.attachedMcps) ? skill.attachedMcps : [];
+    if (atts.length === 0) {
+      if (queryTokens.length === 0) independent.push(skill);
+      else {
+        const hay = `${skill.name} ${skill.description} ${skill.instructions}`.toLowerCase();
+        if (queryTokens.some((tok) => hay.includes(tok))) independent.push(skill);
+      }
+      continue;
+    }
+    const hits = atts.some((att) => {
+      const attServerMatch =
+        (targetServerId && att.serverId?.toLowerCase() === targetServerId) ||
+        (targetSlug && att.slug?.toLowerCase() === targetSlug) ||
+        (targetUrl &&
+          att.url &&
+          (targetUrl.includes(att.url.toLowerCase()) || att.url.toLowerCase().includes(targetUrl)));
+      const attTools = (att.toolNames || []).map((t) => t.toLowerCase());
+      const toolMatch =
+        attTools.length === 0 || (targetTool ? attTools.includes(targetTool) : true);
+      if (attServerMatch && toolMatch) return true;
+      if (!att.serverId && !att.slug && !att.url && targetTool && attTools.includes(targetTool)) {
+        return true;
+      }
+      return false;
+    });
+    if (hits) attached.push(skill);
+  }
+  return { attached, independent };
 }
 
 async function syncServerToolsToTidb(env, userSub, server, tools) {
@@ -2355,7 +2762,9 @@ async function searchUserToolsInTidb(env, userSub, query, serverId, limit = 10) 
     let inputSchema = {};
     try {
       inputSchema = JSON.parse(r.input_schema_json || "{}");
-    } catch {}
+    } catch {
+      // fallback to empty schema when cached JSON is invalid
+    }
     return {
       serverId: r.server_id,
       serverName: r.server_name,
@@ -2636,7 +3045,9 @@ function parseSsePayloads(rawText) {
       if (payload && payload !== "[DONE]") {
         try {
           lastParsed = JSON.parse(payload);
-        } catch {}
+        } catch {
+          // ignore non-JSON SSE keepalive/comment frames
+        }
       }
     }
   }
@@ -2645,10 +3056,27 @@ function parseSsePayloads(rawText) {
     if (payload && payload !== "[DONE]") {
       try {
         lastParsed = JSON.parse(payload);
-      } catch {}
+      } catch {
+        // ignore trailing non-JSON SSE fragment
+      }
     }
   }
   return lastParsed;
+}
+
+function isPrivateIpv4Str(ip) {
+  const parts = ip.split(".").map((n) => Number.parseInt(n, 10));
+  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
+  const [a, b] = parts;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 192 && b === 0) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  if (a >= 224) return true;
+  return false;
 }
 
 function assertSafeRemoteUrl(rawUrl) {
@@ -2656,20 +3084,79 @@ function assertSafeRemoteUrl(rawUrl) {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error("Only http:// and https:// MCP endpoints are supported.");
   }
-  const host = parsed.hostname.toLowerCase();
+  if (parsed.username || parsed.password) {
+    throw new Error("MCP endpoint URL must not include embedded credentials.");
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (
+    !host ||
     host === "localhost" ||
-    host === "127.0.0.1" ||
-    host === "0.0.0.0" ||
+    host === "::" ||
     host === "::1" ||
-    host === "[::1]" ||
+    host.endsWith(".localhost") ||
     host.endsWith(".local") ||
-    host.endsWith(".internal") ||
-    /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
+    host.endsWith(".internal")
   ) {
     throw new Error("Target host is not permitted");
   }
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) && isPrivateIpv4Str(host)) {
+    throw new Error("Target host is not permitted");
+  }
+  if (host.startsWith("::ffff:")) {
+    const tail = host.slice(7);
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(tail)) {
+      if (isPrivateIpv4Str(tail)) throw new Error("Target host is not permitted");
+    } else {
+      const hexParts = tail.split(":");
+      if (hexParts.length === 2) {
+        const hi = Number.parseInt(hexParts[0], 16);
+        const lo = Number.parseInt(hexParts[1], 16);
+        const ipv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+        if (Number.isNaN(hi) || Number.isNaN(lo) || isPrivateIpv4Str(ipv4)) {
+          throw new Error("Target host is not permitted");
+        }
+      } else {
+        throw new Error("Target host is not permitted");
+      }
+    }
+  }
+  if (host.includes(":")) {
+    const firstVal = Number.parseInt(host.split(":")[0] || "", 16);
+    if (
+      !Number.isNaN(firstVal) &&
+      ((firstVal & 0xfe00) === 0xfc00 ||
+        (firstVal & 0xffc0) === 0xfe80 ||
+        (firstVal & 0xff00) === 0xff00)
+    ) {
+      throw new Error("Target host is not permitted");
+    }
+  }
   return parsed.toString();
+}
+
+function validateOAuthRedirectUri(rawUri) {
+  const parsed = new URL(String(rawUri || "").trim());
+  if (parsed.username || parsed.password) {
+    throw new Error("redirect_uri must not contain credentials");
+  }
+  const host = parsed.hostname.toLowerCase();
+  const isLoopback = host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+  if (parsed.protocol === "https:") return parsed;
+  if (parsed.protocol === "http:" && isLoopback) return parsed;
+  throw new Error("redirect_uri must use https:// (or http:// for localhost loopback)");
+}
+
+const workerConsumedAuthCodes = new Map();
+
+function consumeWorkerAuthCode(jti, exp) {
+  if (!jti) return true;
+  const now = Date.now();
+  for (const [key, expiresAt] of workerConsumedAuthCodes.entries()) {
+    if (expiresAt <= now) workerConsumedAuthCodes.delete(key);
+  }
+  if (workerConsumedAuthCodes.has(jti)) return false;
+  workerConsumedAuthCodes.set(jti, exp);
+  return true;
 }
 
 function isSessionExpiredError(err) {
@@ -2693,12 +3180,18 @@ async function sendRemoteJsonRpc(opts, method, params, isNotification = false) {
         ? "https://api.githubcopilot.com/mcp/"
         : opts.url,
     );
-    const res = await fetch(targetUrl, {
+    const reqInit = {
       method: "POST",
       headers: buildRemoteHeaders(opts),
       body: JSON.stringify(body),
       signal: controller.signal,
-    });
+    };
+    let res = await fetch(targetUrl, reqInit);
+    if (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) {
+      await res.body?.cancel().catch(() => {});
+      await new Promise((r) => setTimeout(r, 350));
+      res = await fetch(targetUrl, reqInit);
+    }
     const newSessionId =
       res.headers.get("mcp-session-id") || res.headers.get("Mcp-Session-Id") || opts.sessionId;
 
@@ -2870,7 +3363,9 @@ async function getMergedCatalog(env, userSub) {
           });
         }
       }
-    } catch {}
+    } catch {
+      // ignore TiDB lookup errors when returning static catalog
+    }
   }
   return Array.from(bySlug.values());
 }
@@ -2922,6 +3417,8 @@ async function handleMcpServer(request, env) {
           protocolVersion: PROTOCOL_VERSION,
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "vidhak-yantra-mcp-hub", version: "0.1.0" },
+          instructions:
+            "Vidhak Yantra MCP Hub: Start with `hub_route_tool` or `hub_search_tools` to locate saved tools, built-in connectors, or aggregators (Composio, Zapier, Pipedream) along with recommended skill tiers (`low`, `weak`, `high`, `max`). If any tool returns `isError: true`, follow `Next step:` or `_agentGuidance` to self-heal without stopping.",
         },
         { "Mcp-Session-Id": sessionId },
       );
@@ -3074,10 +3571,14 @@ async function handleMcpServer(request, env) {
     }
 
     if (method === "tools/call") {
-      const toolName = String(params?.name ?? "");
-      const args = params?.arguments ?? {};
+      const toolName = String(params?.name ?? "").trim();
+      const args = normalizeWorkerToolArgs(params?.arguments);
 
       if (
+        toolName === "hub_add_skill" ||
+        toolName === "hub_list_skills" ||
+        toolName === "hub_remove_skill" ||
+        toolName === "hub_route_tool" ||
         toolName === "hub_search_registry" ||
         toolName === "hub_list_catalog" ||
         toolName === "hub_connect_and_list_tools" ||
@@ -3091,6 +3592,183 @@ async function handleMcpServer(request, env) {
         toolName === "hub_remove_server"
       ) {
         try {
+          if (toolName === "hub_add_skill") {
+            if (!authCtx.userSub) throw new Error("OAuth user session required");
+            const name = String(args.name ?? "").trim();
+            const instructions = String(args.instructions ?? "").trim();
+            if (!name || !instructions) throw new Error("name and instructions are required");
+            const attachedMcps = Array.isArray(args.attachedMcps)
+              ? args.attachedMcps
+              : args.serverId || args.slug || args.url || Array.isArray(args.toolNames)
+                ? [
+                    {
+                      serverId: args.serverId ? String(args.serverId) : undefined,
+                      slug: args.slug ? String(args.slug) : undefined,
+                      url: args.url ? String(args.url) : undefined,
+                      toolNames: Array.isArray(args.toolNames)
+                        ? args.toolNames.map((t) => String(t))
+                        : undefined,
+                    },
+                  ]
+                : [];
+            const skill = await upsertUserSkillInTidb(env, authCtx.userSub, {
+              id: args.id ? String(args.id) : undefined,
+              name,
+              description: args.description ? String(args.description) : "",
+              instructions,
+              tier: args.tier,
+              attachedMcps,
+            });
+            return jsonRpcSuccess(id, {
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify(
+                    { saved: true, independent: skill.attachedMcps.length === 0, skill },
+                    null,
+                    2,
+                  ),
+                },
+              ],
+            });
+          }
+
+          if (toolName === "hub_list_skills") {
+            if (!authCtx.userSub) throw new Error("OAuth user session required");
+            const all = await listUserSkillsInTidb(env, authCtx.userSub);
+            const standaloneOnly = args.standaloneOnly === true;
+            const filtered = standaloneOnly
+              ? all.filter((s) => !s.attachedMcps || s.attachedMcps.length === 0)
+              : args.serverId || args.url || args.toolName || args.query
+                ? (() => {
+                    const matched = matchWorkerSkillsForContext(all, {
+                      serverId: args.serverId ? String(args.serverId) : undefined,
+                      url: args.url ? String(args.url) : undefined,
+                      toolName: args.toolName ? String(args.toolName) : undefined,
+                      query: args.query ? String(args.query) : undefined,
+                    });
+                    return [...matched.attached, ...matched.independent];
+                  })()
+                : all;
+            return jsonRpcSuccess(id, {
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({ count: filtered.length, skills: filtered }, null, 2),
+                },
+              ],
+            });
+          }
+
+          if (toolName === "hub_remove_skill") {
+            if (!authCtx.userSub) throw new Error("OAuth user session required");
+            const idOrName = String(args.idOrName ?? "").trim();
+            if (!idOrName) throw new Error("idOrName is required");
+            const removed = await deleteUserSkillInTidb(env, authCtx.userSub, idOrName);
+            return jsonRpcSuccess(id, {
+              content: [{ type: "text", text: JSON.stringify({ removed, idOrName }, null, 2) }],
+            });
+          }
+
+          if (toolName === "hub_route_tool") {
+            const query = String(args.query || "").trim();
+            if (!query) throw new Error("query is required");
+            const tokens = query
+              .toLowerCase()
+              .split(/[^a-z0-9_]+/)
+              .filter((t) => t.length >= 2);
+            const builtinMatches = [...GITHUB_TOOLS, ...TELEGRAM_TOOLS, ...BLOGGER_TOOLS]
+              .filter((t) => {
+                const hay = `${t.name} ${t.description || ""}`.toLowerCase();
+                return hay.includes(query.toLowerCase()) || tokens.some((tok) => hay.includes(tok));
+              })
+              .slice(0, 5)
+              .map((t) => ({ name: t.name, description: t.description, source: "builtin" }));
+            const catalogMatches = MCP_CATALOG.filter((c) => {
+              const hay = `${c.slug} ${c.name} ${c.category} ${c.description}`.toLowerCase();
+              return hay.includes(query.toLowerCase()) || tokens.some((tok) => hay.includes(tok));
+            }).slice(0, 5);
+            let savedMatches = [];
+            if (authCtx.userSub && getTidbConfig(env).enabled) {
+              savedMatches = await searchUserToolsInTidb(env, authCtx.userSub, query, "", 5).catch(
+                () => [],
+              );
+            }
+            const aggregators = MCP_CATALOG.filter((c) => c.category === "Aggregator").map((a) => ({
+              slug: a.slug,
+              name: a.name,
+              defaultUrl: a.defaultUrl,
+              authHint: a.authHint,
+            }));
+            const guidance = buildWorkerAgentGuidance({
+              intent: query,
+              toolName,
+              matchedCatalog: catalogMatches.length > 0 ? catalogMatches : aggregators,
+            });
+            const routeArgs = normalizeWorkerToolArgs(args.arguments);
+            if (args.execute === true && savedMatches.length === 1 && authCtx.userSub) {
+              const target = savedMatches[0];
+              const saved = await listUserSavedMcps(env, authCtx.userSub);
+              const match = saved.find((s) => s.id === target.serverId);
+              if (match) {
+                const rawRes = await callRemoteMcpToolWithSession(
+                  {
+                    url: match.url,
+                    transport: match.transport,
+                    authType: match.authType,
+                    bearerToken: match.bearerToken,
+                    customHeaders: match.customHeaders,
+                    sessionId: match.sessionId || undefined,
+                  },
+                  target.toolName,
+                  routeArgs,
+                );
+                return jsonRpcSuccess(id, {
+                  content: [
+                    {
+                      type: "text",
+                      text: JSON.stringify(
+                        {
+                          routedTo: { serverId: match.id, toolName: target.toolName },
+                          result: rawRes,
+                          _agentGuidance: guidance,
+                        },
+                        null,
+                        2,
+                      ),
+                    },
+                  ],
+                });
+              }
+            }
+            let savedSkills = [];
+            if (authCtx.userSub && getTidbConfig(env).enabled) {
+              const allSkills = await listUserSkillsInTidb(env, authCtx.userSub).catch(() => []);
+              const matched = matchWorkerSkillsForContext(allSkills, { query });
+              savedSkills = [...matched.attached, ...matched.independent];
+            }
+            return jsonRpcSuccess(id, {
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify(
+                    {
+                      query,
+                      savedTools: savedMatches,
+                      builtinTools: builtinMatches,
+                      catalogMatches,
+                      aggregatorFallbacks: aggregators,
+                      matchedSkills: savedSkills,
+                      _agentGuidance: guidance,
+                    },
+                    null,
+                    2,
+                  ),
+                },
+              ],
+            });
+          }
+
           if (toolName === "hub_search_registry") {
             const regRes = await searchOfficialMcpRegistry({
               query: args.query,
@@ -3117,15 +3795,33 @@ async function handleMcpServer(request, env) {
           if (toolName === "hub_connect_and_list_tools") {
             const url = String(args.url ?? "").trim();
             if (!url) throw new Error("url is required");
+            const transport = args.transport === "sse" ? "sse" : "streamable-http";
             const bearerToken = args.bearerToken ? String(args.bearerToken) : undefined;
             const info = await connectRemoteMcp({
               url,
-              transport: "streamable-http",
+              transport,
               authType: bearerToken ? "bearer" : "none",
               bearerToken,
             });
+            let attachedSkills = [];
+            if (authCtx.userSub && getTidbConfig(env).enabled) {
+              const allSkills = await listUserSkillsInTidb(env, authCtx.userSub).catch(() => []);
+              attachedSkills = matchWorkerSkillsForContext(allSkills, { url }).attached;
+            }
             return jsonRpcSuccess(id, {
-              content: [{ type: "text", text: JSON.stringify(info, null, 2) }],
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify(
+                    {
+                      ...info,
+                      ...(attachedSkills.length > 0 ? { _attachedSkills: attachedSkills } : {}),
+                    },
+                    null,
+                    2,
+                  ),
+                },
+              ],
             });
           }
 
@@ -3134,20 +3830,44 @@ async function handleMcpServer(request, env) {
             const remoteTool = String(args.toolName ?? "").trim();
             if (!url || !remoteTool) throw new Error("url and toolName are required");
             const remoteArgs = args.arguments ?? {};
+            const transport = args.transport === "sse" ? "sse" : "streamable-http";
+            const sessionId = args.sessionId ? String(args.sessionId) : undefined;
             const bearerToken = args.bearerToken ? String(args.bearerToken) : undefined;
-            const rawRes = await callRemoteMcpTool(
+            const rawRes = await callRemoteMcpToolWithSession(
               {
                 url,
-                transport: "streamable-http",
+                transport,
                 authType: bearerToken ? "bearer" : "none",
                 bearerToken,
+                sessionId,
               },
               remoteTool,
               remoteArgs,
             );
             const res = enrichRemoteToolResult(rawRes, inferServiceMeta(url), env, toolName);
+            let skillNotes = {};
+            if (authCtx.userSub && getTidbConfig(env).enabled) {
+              const allSkills = await listUserSkillsInTidb(env, authCtx.userSub).catch(() => []);
+              const sm = matchWorkerSkillsForContext(allSkills, {
+                url,
+                toolName: remoteTool,
+                query: remoteTool,
+              });
+              if (sm.attached.length > 0 || sm.independent.length > 0) {
+                skillNotes = {
+                  ...(sm.attached.length > 0 ? { _attachedSkills: sm.attached } : {}),
+                  ...(sm.independent.length > 0
+                    ? { _suggestedIndependentSkills: sm.independent }
+                    : {}),
+                };
+              }
+            }
+            const payloadObj =
+              Object.keys(skillNotes).length > 0 && res && typeof res === "object"
+                ? { ...res, ...skillNotes }
+                : res;
             return jsonRpcSuccess(id, {
-              content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
+              content: [{ type: "text", text: JSON.stringify(payloadObj, null, 2) }],
               ...(res?.isError ? { isError: true } : {}),
             });
           }
@@ -3233,12 +3953,29 @@ async function handleMcpServer(request, env) {
                   "No matching indexed tools found. Call `hub_list_saved_servers` to check connected servers or `hub_connect_service` to connect a new MCP or aggregator.";
               }
             }
+            const guidance = buildWorkerAgentGuidance({
+              intent: String(args.query || ""),
+              toolName,
+              matchedCatalog:
+                matches.length === 0 && args.query
+                  ? MCP_CATALOG.filter((c) =>
+                      `${c.slug} ${c.name} ${c.description}`
+                        .toLowerCase()
+                        .includes(String(args.query).toLowerCase()),
+                    ).slice(0, 3)
+                  : [],
+            });
             return jsonRpcSuccess(id, {
               content: [
                 {
                   type: "text",
                   text: JSON.stringify(
-                    { count: matches.length, tools: matches, ...(nextStep ? { nextStep } : {}) },
+                    {
+                      count: matches.length,
+                      tools: matches,
+                      ...(nextStep ? { nextStep } : {}),
+                      _agentGuidance: guidance,
+                    },
                     null,
                     2,
                   ),
@@ -3796,14 +4533,61 @@ async function handleMcpServer(request, env) {
                 },
               );
               const res = enrichRemoteToolResult(rawRes, svcMeta, env, toolName);
+              const allSkills = await listUserSkillsInTidb(env, authCtx.userSub).catch(() => []);
+              const skillMatches = matchWorkerSkillsForContext(allSkills, {
+                serverId: match.id,
+                slug: match.slug,
+                url: match.url,
+                toolName: remoteTool,
+                query: remoteTool,
+              });
+              const payloadObj =
+                (skillMatches.attached.length > 0 || skillMatches.independent.length > 0) &&
+                res &&
+                typeof res === "object"
+                  ? {
+                      ...res,
+                      ...(skillMatches.attached.length > 0
+                        ? { _attachedSkills: skillMatches.attached }
+                        : {}),
+                      ...(skillMatches.independent.length > 0
+                        ? { _suggestedIndependentSkills: skillMatches.independent }
+                        : {}),
+                    }
+                  : res;
               return jsonRpcSuccess(id, {
-                content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
+                content: [{ type: "text", text: JSON.stringify(payloadObj, null, 2) }],
                 ...(res?.isError ? { isError: true } : {}),
               });
             } catch (callErr) {
               const guided = formatHubToolError(callErr, toolName, args, env, authCtx, svcMeta);
+              const errMsg = callErr instanceof Error ? callErr.message : String(callErr || "");
+              let closestTools = [];
+              if (/unknown|not found|invalid.*tool|-32601|-32602/i.test(errMsg)) {
+                try {
+                  const info = await connectRemoteMcp({
+                    url: match.url,
+                    transport: match.transport,
+                    authType: match.authType,
+                    bearerToken: match.bearerToken,
+                    customHeaders: match.customHeaders,
+                  });
+                  closestTools = findClosestWorkerTools(remoteTool, info.tools || []);
+                } catch {
+                  // ignore discovery failure during error enrichment
+                }
+              }
+              const guidance = buildWorkerAgentGuidance({
+                intent: `${remoteTool} ${match.name || ""}`,
+                toolName,
+                errorText: errMsg,
+              });
+              const payloadText =
+                closestTools.length > 0
+                  ? `${guided}\nClosest tools on ${match.name}: ${JSON.stringify(closestTools)}\n_agentGuidance: ${JSON.stringify(guidance)}`
+                  : `${guided}\n_agentGuidance: ${JSON.stringify(guidance)}`;
               return jsonRpcSuccess(id, {
-                content: [{ type: "text", text: guided }],
+                content: [{ type: "text", text: payloadText }],
                 isError: true,
               });
             }
@@ -3900,28 +4684,17 @@ async function handleApiMcp(request, env) {
     if (!body?.url) {
       return jsonResponse({ ok: false, error: "MCP server URL is required" }, 400);
     }
-    const parsed = new URL(body.url);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return jsonResponse(
-        { ok: false, error: "Only http:// and https:// MCP endpoints are supported." },
-        400,
-      );
-    }
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === "localhost" ||
-      host === "127.0.0.1" ||
-      host === "0.0.0.0" ||
-      host === "::1" ||
-      host.endsWith(".local") ||
-      host.endsWith(".internal") ||
-      /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
-    ) {
-      return jsonResponse({ ok: false, error: "Target host is not permitted" }, 403);
+    let safeUrl;
+    try {
+      safeUrl = assertSafeRemoteUrl(body.url);
+    } catch (urlErr) {
+      const msg = urlErr instanceof Error ? urlErr.message : "Invalid MCP server URL";
+      const status = msg.includes("not permitted") ? 403 : 400;
+      return jsonResponse({ ok: false, error: msg }, status);
     }
 
     const opts = {
-      url: body.url.trim(),
+      url: safeUrl,
       transport: body.transport ?? "streamable-http",
       authType: body.authType ?? "none",
       bearerToken: body.bearerToken,
@@ -4047,6 +4820,45 @@ export default {
 
     if (subPath === "/api/servers") {
       return handleApiServers(request, env);
+    }
+
+    if (subPath === "/api/skills") {
+      const user = await getAuthenticatedUser(request, env);
+      if (!user) {
+        return jsonResponse({ ok: false, error: "Sign in with Google to sync skills." }, 401);
+      }
+      if (!getTidbConfig(env).enabled) {
+        return jsonResponse({ ok: false, error: "TiDB is not configured" }, 503);
+      }
+      try {
+        if (request.method === "GET") {
+          const skills = await listUserSkillsInTidb(env, user.sub);
+          return jsonResponse({ ok: true, skills }, 200, { "Cache-Control": "no-store" });
+        }
+        if (request.method === "POST") {
+          const body = await request.json().catch(() => ({}));
+          if (!body?.name || !body?.instructions) {
+            return jsonResponse(
+              { ok: false, error: "Skill name and instructions are required." },
+              400,
+            );
+          }
+          const skill = await upsertUserSkillInTidb(env, user.sub, body);
+          return jsonResponse({ ok: true, skill }, 200, { "Cache-Control": "no-store" });
+        }
+        if (request.method === "DELETE") {
+          const idParam = url.searchParams.get("id") || "";
+          if (!idParam) return jsonResponse({ ok: false, error: "id is required" }, 400);
+          const deleted = await deleteUserSkillInTidb(env, user.sub, idParam);
+          return jsonResponse({ ok: true, deleted }, 200, { "Cache-Control": "no-store" });
+        }
+        return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
+      } catch (err) {
+        return jsonResponse(
+          { ok: false, error: err instanceof Error ? err.message : "Database error" },
+          500,
+        );
+      }
     }
 
     if (subPath === "/api/catalog" && request.method === "GET") {
@@ -4205,7 +5017,9 @@ export default {
             savedMatch =
               savedList.find((s) => (serverId && s.id === serverId) || (slug && s.slug === slug)) ||
               null;
-          } catch (_) {}
+          } catch {
+            // ignore saved server lookup error
+          }
         }
         const isTg = slug === "telegram-bot" || slug === "telegram";
         const name = (
@@ -4410,7 +5224,9 @@ export default {
           ghLogin = ghProfile.login || ghLogin;
           ghId = String(ghProfile.id || "");
         }
-      } catch {}
+      } catch {
+        // ignore optional GitHub profile fetch error
+      }
 
       const sessionUser = await getAuthenticatedUser(request, env);
       const effectiveUser = sessionUser?.sub
@@ -4484,7 +5300,10 @@ export default {
       authUrl.searchParams.set("client_id", googleClientId);
       authUrl.searchParams.set("redirect_uri", `${baseOrigin}/api/oauth/blogger/callback`);
       authUrl.searchParams.set("response_type", "code");
-      authUrl.searchParams.set("scope", "openid email profile https://www.googleapis.com/auth/blogger");
+      authUrl.searchParams.set(
+        "scope",
+        "openid email profile https://www.googleapis.com/auth/blogger",
+      );
       authUrl.searchParams.set("access_type", "offline");
       authUrl.searchParams.set("prompt", "consent select_account");
       authUrl.searchParams.set("state", state);
@@ -4536,7 +5355,9 @@ export default {
           headers: { Authorization: `Bearer ${accessToken}` },
         });
         if (userRes.ok) profile = await userRes.json();
-      } catch {}
+      } catch {
+        // ignore optional Google userinfo fetch error
+      }
 
       const sessionUser = await getAuthenticatedUser(request, env);
       const effectiveUser = sessionUser?.sub
@@ -4636,6 +5457,23 @@ export default {
 
     if (subPath === "/api/oauth/register" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
+      const redirectUris = Array.isArray(body.redirect_uris) ? body.redirect_uris : [];
+      for (const uri of redirectUris) {
+        if (typeof uri !== "string") {
+          return jsonResponse({ error: "invalid_redirect_uri" }, 400);
+        }
+        try {
+          validateOAuthRedirectUri(uri);
+        } catch (err) {
+          return jsonResponse(
+            {
+              error: "invalid_redirect_uri",
+              error_description: err instanceof Error ? err.message : "Invalid redirect_uri",
+            },
+            400,
+          );
+        }
+      }
       const bytes = crypto.getRandomValues(new Uint8Array(12));
       const hex = Array.from(bytes)
         .map((b) => b.toString(16).padStart(2, "0"))
@@ -4645,7 +5483,7 @@ export default {
           client_id: `mcp_client_${hex}`,
           client_id_issued_at: Math.floor(Date.now() / 1000),
           client_name: body.client_name || "MCP Client",
-          redirect_uris: Array.isArray(body.redirect_uris) ? body.redirect_uris : [],
+          redirect_uris: redirectUris,
           grant_types: body.grant_types || ["authorization_code", "refresh_token"],
           response_types: body.response_types || ["code"],
           token_endpoint_auth_method: body.token_endpoint_auth_method || "none",
@@ -4660,11 +5498,35 @@ export default {
       if (request.method === "GET") {
         const sp = url.searchParams;
         const redirectUri = sp.get("redirect_uri") || "";
-        if (!redirectUri)
+        if (!redirectUri) {
           return jsonResponse(
             { error: "invalid_request", error_description: "Missing redirect_uri" },
             400,
           );
+        }
+        try {
+          validateOAuthRedirectUri(redirectUri);
+        } catch (err) {
+          return jsonResponse(
+            {
+              error: "invalid_request",
+              error_description: err instanceof Error ? err.message : "Invalid redirect_uri",
+            },
+            400,
+          );
+        }
+
+        const codeChallenge = sp.get("code_challenge") || "";
+        const codeChallengeMethod = sp.get("code_challenge_method") || "";
+        if (!codeChallenge || codeChallengeMethod !== "S256") {
+          return jsonResponse(
+            {
+              error: "invalid_request",
+              error_description: "PKCE with code_challenge_method=S256 is required",
+            },
+            400,
+          );
+        }
 
         if (googleConfigured && !user) {
           const returnTo = `${pathname}${url.search}`;
@@ -4676,16 +5538,37 @@ export default {
 
         const clientId = sp.get("client_id") || "unknown_client";
         const state = sp.get("state") || "";
-        const codeChallenge = sp.get("code_challenge") || "";
-        const codeChallengeMethod = sp.get("code_challenge_method") || "S256";
         const scope = sp.get("scope") || "mcp:tools";
+        const csrfBytes = crypto.getRandomValues(new Uint8Array(24));
+        const csrf = b64urlEncode(csrfBytes);
+        const txToken = await signPayload(
+          {
+            type: "authorize_tx",
+            csrf,
+            clientId,
+            redirectUri,
+            codeChallenge,
+            codeChallengeMethod,
+            scope,
+            exp: Date.now() + 10 * 60 * 1000,
+          },
+          secret,
+        );
         const userBadge = user
           ? `<div style="display:flex;align-items:center;gap:10px;background:#f4f4f5;border:1px solid #e4e4e7;border-radius:10px;padding:10px 12px;margin-bottom:16px;font-size:13px">${user.picture ? `<img src="${escapeHtml(user.picture)}" alt="" style="width:28px;height:28px;border-radius:9999px"/>` : ""}<div><div style="font-weight:600;color:#18181b">${escapeHtml(user.name)}</div><div style="color:#52525b;font-size:12px">${escapeHtml(user.email)}</div></div></div>`
           : "";
-        const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Vidhak · Yantra — Authorize MCP Hub</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#ffffff;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;max-width:420px;width:100%;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,0.06)}.brand{display:flex;align-items:center;gap:10px;margin-bottom:16px}.badge{display:inline-flex;align-items:center;gap:6px;background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:600;letter-spacing:0.01em}h2{margin:0 0 8px 0;font-size:20px;color:#09090b}p{margin:0 0 18px 0;color:#52525b;font-size:14px;line-height:1.5}button{width:100%;background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;cursor:pointer}button:hover{background:#4338ca}</style></head><body><div class="card"><div class="brand"><span class="badge">Vidhak &times; Yantra</span></div><h2>Connect to Yantra MCP Hub</h2><p>Allow this client to access your Vidhak Yantra MCP tools and catalog.</p>${userBadge}<form method="POST" action="${baseOrigin}/api/oauth/authorize"><input type="hidden" name="client_id" value="${escapeHtml(clientId)}"/><input type="hidden" name="redirect_uri" value="${escapeHtml(redirectUri)}"/><input type="hidden" name="state" value="${escapeHtml(state)}"/><input type="hidden" name="code_challenge" value="${escapeHtml(codeChallenge)}"/><input type="hidden" name="code_challenge_method" value="${escapeHtml(codeChallengeMethod)}"/><input type="hidden" name="scope" value="${escapeHtml(scope)}"/><button type="submit">Approve &amp; Connect</button></form></div></body></html>`;
+        const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Vidhak · Yantra — Authorize MCP Hub</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#ffffff;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;max-width:420px;width:100%;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,0.06)}.brand{display:flex;align-items:center;gap:10px;margin-bottom:16px}.badge{display:inline-flex;align-items:center;gap:6px;background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:600;letter-spacing:0.01em}h2{margin:0 0 8px 0;font-size:20px;color:#09090b}p{margin:0 0 18px 0;color:#52525b;font-size:14px;line-height:1.5}button{width:100%;background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;cursor:pointer}button:hover{background:#4338ca}</style></head><body><div class="card"><div class="brand"><span class="badge">Vidhak &times; Yantra</span></div><h2>Connect to Yantra MCP Hub</h2><p>Allow this client to access your Vidhak Yantra MCP tools and catalog.</p>${userBadge}<form method="POST" action="${baseOrigin}/api/oauth/authorize"><input type="hidden" name="csrf" value="${escapeHtml(csrf)}"/><input type="hidden" name="state" value="${escapeHtml(state)}"/><button type="submit">Approve &amp; Connect</button></form></div></body></html>`;
+        const headers = new Headers({
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+        });
+        headers.append(
+          "Set-Cookie",
+          `yantra_oauth_tx=${txToken}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,
+        );
         return new Response(html, {
           status: 200,
-          headers: { "Content-Type": "text/html; charset=utf-8" },
+          headers,
         });
       }
       if (request.method === "POST") {
@@ -4696,27 +5579,48 @@ export default {
           );
         }
         const fd = await request.formData();
-        const redirectUri = String(fd.get("redirect_uri") || "");
-        if (!redirectUri) return jsonResponse({ error: "invalid_request" }, 400);
+        const csrf = String(fd.get("csrf") || "");
+        const state = String(fd.get("state") || "");
+        const txCookie = getCookie(request, "yantra_oauth_tx");
+        const tx = txCookie ? await verifyPayload(txCookie, secret) : null;
+        if (tx?.type !== "authorize_tx" || !csrf || !timingSafeEqualStr(csrf, tx.csrf)) {
+          return jsonResponse(
+            {
+              error: "invalid_request",
+              error_description: "Invalid or expired authorization session",
+            },
+            400,
+          );
+        }
+        let target;
+        try {
+          target = validateOAuthRedirectUri(tx.redirectUri);
+        } catch {
+          return jsonResponse({ error: "invalid_request" }, 400);
+        }
         const code = await signPayload(
           {
             type: "auth_code",
-            clientId: String(fd.get("client_id") || ""),
-            redirectUri,
-            codeChallenge: String(fd.get("code_challenge") || ""),
-            codeChallengeMethod: String(fd.get("code_challenge_method") || "S256"),
-            scope: String(fd.get("scope") || "mcp:tools"),
+            jti: crypto.randomUUID(),
+            clientId: tx.clientId,
+            redirectUri: tx.redirectUri,
+            codeChallenge: tx.codeChallenge,
+            codeChallengeMethod: tx.codeChallengeMethod,
+            scope: tx.scope,
             sub: user?.sub || "",
             email: user?.email || "",
             exp: Date.now() + 5 * 60 * 1000,
           },
           secret,
         );
-        const target = new URL(redirectUri);
         target.searchParams.set("code", code);
-        const state = String(fd.get("state") || "");
         if (state) target.searchParams.set("state", state);
-        return Response.redirect(target.toString(), 302);
+        const headers = new Headers({ Location: target.toString() });
+        headers.append(
+          "Set-Cookie",
+          "yantra_oauth_tx=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0",
+        );
+        return new Response(null, { status: 302, headers });
       }
     }
 
@@ -4734,16 +5638,39 @@ export default {
             400,
           );
         }
-        if (payload.codeChallenge) {
-          if (
-            !body.code_verifier ||
-            !(await verifyPkceS256(body.code_verifier, payload.codeChallenge))
-          ) {
-            return jsonResponse(
-              { error: "invalid_grant", error_description: "PKCE verification failed" },
-              400,
-            );
-          }
+        if (!consumeWorkerAuthCode(payload.jti, payload.exp)) {
+          return jsonResponse(
+            { error: "invalid_grant", error_description: "Authorization code already used" },
+            400,
+          );
+        }
+        if (
+          body.client_id &&
+          payload.clientId &&
+          payload.clientId !== "unknown_client" &&
+          String(body.client_id) !== payload.clientId
+        ) {
+          return jsonResponse(
+            { error: "invalid_grant", error_description: "client_id mismatch" },
+            400,
+          );
+        }
+        if (!body.redirect_uri || String(body.redirect_uri) !== payload.redirectUri) {
+          return jsonResponse(
+            { error: "invalid_grant", error_description: "redirect_uri mismatch" },
+            400,
+          );
+        }
+        if (
+          !payload.codeChallenge ||
+          payload.codeChallengeMethod !== "S256" ||
+          !body.code_verifier ||
+          !(await verifyPkceS256(body.code_verifier, payload.codeChallenge))
+        ) {
+          return jsonResponse(
+            { error: "invalid_grant", error_description: "PKCE verification failed" },
+            400,
+          );
         }
         const accessToken = await signPayload(
           {

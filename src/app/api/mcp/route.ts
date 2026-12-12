@@ -1,10 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
 import {
-  callMcpTool,
+  callMcpToolWithSession,
   connectMcpServer,
   disconnectMcpServer,
   type McpRequestOptions,
 } from "@/lib/mcp-client";
+import { timingSafeEqualStr, verifyPayload } from "@/lib/oauth";
+import { assertSafeRemoteUrl, UnsafeUrlError } from "@/lib/url-safety";
 
 interface McpActionBody {
   action: "connect" | "disconnect" | "call-tool";
@@ -14,29 +16,35 @@ interface McpActionBody {
   bearerToken?: string;
   customHeaders?: Record<string, string>;
   sessionId?: string;
+  messagesEndpoint?: string;
   toolName?: string;
   toolArgs?: Record<string, unknown>;
 }
 
-function validateUrl(rawUrl: string): URL {
-  const parsed = new URL(rawUrl);
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error("Only http:// and https:// MCP endpoints are supported.");
+function isProxyAuthorized(req: NextRequest): boolean {
+  const accessKey = process.env.MCP_HUB_ACCESS_KEY?.trim();
+  const providedKey = req.headers.get("x-hub-access-key")?.trim() || "";
+  if (accessKey) {
+    return Boolean(providedKey) && timingSafeEqualStr(providedKey, accessKey);
   }
-  return parsed;
+
+  const auth = req.headers.get("authorization") || "";
+  const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (bearer) {
+    const payload = verifyPayload<{ type?: string; exp?: number }>(bearer);
+    if (payload?.type === "access_token") return true;
+  }
+
+  return process.env.NODE_ENV !== "production";
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const accessKey = process.env.MCP_HUB_ACCESS_KEY;
-    if (accessKey) {
-      const provided = req.headers.get("x-hub-access-key");
-      if (provided !== accessKey) {
-        return NextResponse.json(
-          { ok: false, error: "Unauthorized: invalid hub access key" },
-          { status: 401 },
-        );
-      }
+    if (!isProxyAuthorized(req)) {
+      return NextResponse.json(
+        { ok: false, error: "Unauthorized: valid hub access key or Bearer token required" },
+        { status: 401 },
+      );
     }
 
     const body = (await req.json()) as McpActionBody;
@@ -44,15 +52,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "MCP server URL is required" }, { status: 400 });
     }
 
-    validateUrl(body.url);
+    const safeUrl = await assertSafeRemoteUrl(body.url);
 
     const opts: McpRequestOptions = {
-      url: body.url.trim(),
+      url: safeUrl.toString(),
       transport: body.transport ?? "streamable-http",
       authType: body.authType ?? "none",
       bearerToken: body.bearerToken,
       customHeaders: body.customHeaders,
       sessionId: body.sessionId,
+      messagesEndpoint: body.messagesEndpoint,
     };
 
     if (body.action === "connect") {
@@ -72,8 +81,12 @@ export async function POST(req: NextRequest) {
           { status: 400 },
         );
       }
-      const result = await callMcpTool(opts, body.toolName, body.toolArgs ?? {});
-      return NextResponse.json({ ok: true, result });
+      const { data: result, sessionId } = await callMcpToolWithSession(
+        opts,
+        body.toolName,
+        body.toolArgs ?? {},
+      );
+      return NextResponse.json({ ok: true, result, ...(sessionId ? { sessionId } : {}) });
     }
 
     return NextResponse.json(
@@ -81,6 +94,9 @@ export async function POST(req: NextRequest) {
       { status: 400 },
     );
   } catch (err) {
+    if (err instanceof UnsafeUrlError) {
+      return NextResponse.json({ ok: false, error: err.message }, { status: err.status });
+    }
     const message = err instanceof Error ? err.message : "Unexpected MCP proxy error";
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }

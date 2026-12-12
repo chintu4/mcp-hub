@@ -16,6 +16,7 @@ import {
   Search,
   Settings2,
   ShieldCheck,
+  Sparkles,
   Terminal,
   Trash2,
   Unplug,
@@ -38,6 +39,28 @@ import type {
 } from "@/types/mcp";
 
 const STORAGE_KEY = "mcp_hub_servers_v1";
+const SKILLS_STORAGE_KEY = "mcp_hub_skills_v1";
+
+type SkillTier = "weak" | "low" | "high" | "max";
+
+interface SkillAttachmentItem {
+  serverId?: string;
+  slug?: string;
+  url?: string;
+  serverName?: string;
+  toolNames?: string[];
+}
+
+interface AgentSkillItem {
+  id: string;
+  name: string;
+  description: string;
+  instructions: string;
+  tier: SkillTier;
+  attachedMcps: SkillAttachmentItem[];
+  createdAt: number;
+  updatedAt: number;
+}
 
 interface ServerFormState {
   id?: string;
@@ -141,6 +164,24 @@ export default function McpHubPage() {
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [importText, setImportText] = useState("");
   const [copiedFlag, setCopiedFlag] = useState(false);
+  const [includeSecretsInExport, setIncludeSecretsInExport] = useState(false);
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+  const [quickGoal, setQuickGoal] = useState("");
+  const [useAdvancedJsonArgs, setUseAdvancedJsonArgs] = useState(false);
+
+  const [skills, setSkills] = useState<AgentSkillItem[]>([]);
+  const [isSkillModalOpen, setIsSkillModalOpen] = useState(false);
+  const [skillFormId, setSkillFormId] = useState<string | undefined>(undefined);
+  const [skillName, setSkillName] = useState("");
+  const [skillDescription, setSkillDescription] = useState("");
+  const [skillInstructions, setSkillInstructions] = useState("");
+  const [skillTier, setSkillTier] = useState<SkillTier>("low");
+  const [skillAttachmentMode, setSkillAttachmentMode] = useState<"independent" | "attached">(
+    "independent",
+  );
+  const [skillAttachedServerIds, setSkillAttachedServerIds] = useState<string[]>([]);
+  const [skillAttachedToolsMap, setSkillAttachedToolsMap] = useState<Record<string, string>>({});
+  const [skillFormError, setSkillFormError] = useState<string | null>(null);
 
   const [authState, setAuthState] = useState<AuthState | null>(null);
   const [orgs, setOrgs] = useState<OrgItem[]>([]);
@@ -183,8 +224,27 @@ export default function McpHubPage() {
           }
         }
       }
+      const skillsRes = await fetch(`${api}/skills`, { cache: "no-store" });
+      if (skillsRes.ok) {
+        const skillsData = await skillsRes.json();
+        if (Array.isArray(skillsData.skills)) {
+          setSkills(skillsData.skills as AgentSkillItem[]);
+        }
+      }
     } catch {
       // ignore if worker endpoints are unavailable
+    }
+    try {
+      const api = getApiBase();
+      const skillsRes = await fetch(`${api}/skills`, { cache: "no-store" });
+      if (skillsRes.ok) {
+        const skillsData = await skillsRes.json();
+        if (Array.isArray(skillsData.skills)) {
+          setSkills(skillsData.skills as AgentSkillItem[]);
+        }
+      }
+    } catch {
+      // keep local skills if backend skills API is unavailable
     }
   }, []);
 
@@ -254,6 +314,13 @@ export default function McpHubPage() {
           if (parsed.length > 0) setSelectedServerId(parsed[0].id);
         }
       }
+      const rawSkills = localStorage.getItem(SKILLS_STORAGE_KEY);
+      if (rawSkills) {
+        const parsedSkills = JSON.parse(rawSkills) as AgentSkillItem[];
+        if (Array.isArray(parsedSkills)) {
+          setSkills(parsedSkills);
+        }
+      }
     } catch {
       // ignore corrupted storage
     } finally {
@@ -271,10 +338,66 @@ export default function McpHubPage() {
     }
   }, [servers, hydrated, activeOrgId]);
 
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(SKILLS_STORAGE_KEY, JSON.stringify(skills));
+    } catch {
+      // ignore quota errors
+    }
+  }, [skills, hydrated]);
+
   const selectedServer = useMemo(
     () => servers.find((s) => s.id === selectedServerId) ?? null,
     [servers, selectedServerId],
   );
+
+  const matchingSkillsForSelection = useMemo(() => {
+    if (!selectedServer) return [];
+    const srvUrl = selectedServer.url.toLowerCase();
+    const srvId = selectedServer.id.toLowerCase();
+    const toolName = selectedTool?.name.toLowerCase() ?? "";
+    return skills.filter((skill) => {
+      if (!skill.attachedMcps || skill.attachedMcps.length === 0) return false;
+      return skill.attachedMcps.some((att) => {
+        const srvMatch =
+          (att.serverId && att.serverId.toLowerCase() === srvId) ||
+          (att.url &&
+            (srvUrl.includes(att.url.toLowerCase()) || att.url.toLowerCase().includes(srvUrl)));
+        const tools = (att.toolNames ?? []).map((t) => t.toLowerCase());
+        const toolMatch = tools.length === 0 || (toolName ? tools.includes(toolName) : true);
+        return Boolean(srvMatch && toolMatch);
+      });
+    });
+  }, [skills, selectedServer, selectedTool]);
+
+  const parsedToolArgsObject = useMemo(() => {
+    try {
+      const parsed = JSON.parse(toolArgsInput || "{}") as unknown;
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : {};
+    } catch {
+      return {};
+    }
+  }, [toolArgsInput]);
+
+  const selectedToolSchemaProps = useMemo(() => {
+    const schema = selectedTool?.inputSchema as
+      | {
+          properties?: Record<string, { type?: string; description?: string }>;
+          required?: string[];
+        }
+      | undefined;
+    if (!schema?.properties || typeof schema.properties !== "object") return [];
+    const requiredSet = new Set(Array.isArray(schema.required) ? schema.required : []);
+    return Object.entries(schema.properties).map(([key, prop]) => ({
+      key,
+      type: prop?.type || "string",
+      description: prop?.description || "",
+      required: requiredSet.has(key),
+    }));
+  }, [selectedTool]);
 
   const stats = useMemo(() => {
     const connected = servers.filter((s) => s.status === "connected");
@@ -332,13 +455,19 @@ export default function McpHubPage() {
       const res = await fetch(`${getApiBase()}/servers?orgId=${encodeURIComponent(nextOrgId)}`, {
         cache: "no-store",
       });
-      if (res.ok) {
-        const data = await res.json();
-        const orgServers = Array.isArray(data.servers) ? (data.servers as McpServerConfig[]) : [];
-        setServers(orgServers);
-        setSelectedServerId(orgServers[0]?.id ?? null);
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to load organization MCP servers");
       }
-    } catch {
+      const data = await res.json();
+      const orgServers = Array.isArray(data.servers) ? (data.servers as McpServerConfig[]) : [];
+      setWorkspaceError(null);
+      setServers(orgServers);
+      setSelectedServerId(orgServers[0]?.id ?? null);
+    } catch (err) {
+      setWorkspaceError(
+        err instanceof Error ? err.message : "Failed to load organization MCP servers",
+      );
       setServers([]);
     }
   }
@@ -426,6 +555,29 @@ export default function McpHubPage() {
       prompts: [],
     };
 
+    if (activeOrgId) {
+      try {
+        const res = await fetch(
+          `${getApiBase()}/servers?orgId=${encodeURIComponent(activeOrgId)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(serverPayload),
+          },
+        );
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          setFormError(errData.error || "Failed to save MCP server to workspace.");
+          return;
+        }
+      } catch (err) {
+        setFormError(
+          err instanceof Error ? err.message : "Failed to save MCP server to workspace.",
+        );
+        return;
+      }
+    }
+
     if (form.id) {
       setServers((prev) =>
         prev.map((s) =>
@@ -446,14 +598,7 @@ export default function McpHubPage() {
       setSelectedServerId(serverPayload.id);
     }
 
-    if (activeOrgId) {
-      await fetch(`${getApiBase()}/servers?orgId=${encodeURIComponent(activeOrgId)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(serverPayload),
-      }).catch(() => {});
-    }
-
+    setWorkspaceError(null);
     setIsModalOpen(false);
   }
 
@@ -489,6 +634,8 @@ export default function McpHubPage() {
             ? {
                 ...s,
                 status: "connected",
+                url: data.resolvedUrl || s.url,
+                transport: data.resolvedTransport || s.transport,
                 sessionId: data.sessionId,
                 serverInfo: data.serverInfo,
                 tools: data.tools ?? [],
@@ -543,19 +690,33 @@ export default function McpHubPage() {
   }
 
   async function handleDeleteServer(id: string) {
+    if (activeOrgId) {
+      try {
+        const res = await fetch(
+          `${getApiBase()}/servers?orgId=${encodeURIComponent(activeOrgId)}&id=${encodeURIComponent(id)}`,
+          {
+            method: "DELETE",
+          },
+        );
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          setWorkspaceError(errData.error || "Failed to delete MCP server from workspace.");
+          return;
+        }
+      } catch (err) {
+        setWorkspaceError(
+          err instanceof Error ? err.message : "Failed to delete MCP server from workspace.",
+        );
+        return;
+      }
+    }
+
+    setWorkspaceError(null);
     setServers((prev) => prev.filter((s) => s.id !== id));
     if (selectedServerId === id) {
       setSelectedServerId(null);
       setSelectedTool(null);
       setToolOutput(null);
-    }
-    if (activeOrgId) {
-      await fetch(
-        `${getApiBase()}/servers?orgId=${encodeURIComponent(activeOrgId)}&id=${encodeURIComponent(id)}`,
-        {
-          method: "DELETE",
-        },
-      ).catch(() => {});
     }
   }
 
@@ -596,6 +757,11 @@ export default function McpHubPage() {
       });
 
       const data = await res.json();
+      if (data.sessionId && data.sessionId !== selectedServer.sessionId) {
+        setServers((prev) =>
+          prev.map((s) => (s.id === selectedServer.id ? { ...s, sessionId: data.sessionId } : s)),
+        );
+      }
       setToolOutput(JSON.stringify(data, null, 2));
     } catch (err) {
       setToolOutput(
@@ -634,8 +800,13 @@ export default function McpHubPage() {
   async function handleClearLogs() {
     const api = getApiBase();
     const qs = activeOrgId ? `?orgId=${encodeURIComponent(activeOrgId)}` : "";
-    const res = await fetch(`${api}/observability${qs}`, { method: "DELETE" });
-    if (res.ok) {
+    setSettingsError(null);
+    try {
+      const res = await fetch(`${api}/observability${qs}`, { method: "DELETE" });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to clear audit logs");
+      }
       setAuditLogs([]);
       setAuditSummary({
         totalCalls: 0,
@@ -644,18 +815,25 @@ export default function McpHubPage() {
         authErrorCount: 0,
         avgLatencyMs: 0,
       });
+    } catch (err) {
+      setSettingsError(err instanceof Error ? err.message : "Failed to clear audit logs");
     }
   }
 
   async function handleCreateOrg(e: React.FormEvent) {
     e.preventDefault();
     if (!newOrgName.trim()) return;
-    const res = await fetch(`${getApiBase()}/orgs`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: newOrgName.trim() }),
-    });
-    if (res.ok) {
+    setSettingsError(null);
+    try {
+      const res = await fetch(`${getApiBase()}/orgs`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newOrgName.trim() }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to create organization");
+      }
       const data = await res.json();
       if (data.org) {
         setOrgs((prev) => [...prev, data.org]);
@@ -663,49 +841,246 @@ export default function McpHubPage() {
         setActiveOrgId(data.org.id);
         loadSettingsAndLogs(data.org.id);
       }
+    } catch (err) {
+      setSettingsError(err instanceof Error ? err.message : "Failed to create organization");
     }
   }
 
   async function handleAddMember(e: React.FormEvent) {
     e.preventDefault();
     if (!activeOrgId || !newMemberEmail.trim()) return;
-    const res = await fetch(`${getApiBase()}/orgs/${encodeURIComponent(activeOrgId)}/members`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userEmail: newMemberEmail.trim(), role: newMemberRole }),
-    });
-    if (res.ok) {
+    setSettingsError(null);
+    try {
+      const res = await fetch(`${getApiBase()}/orgs/${encodeURIComponent(activeOrgId)}/members`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userEmail: newMemberEmail.trim(), role: newMemberRole }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to add member");
+      }
       setNewMemberEmail("");
       loadSettingsAndLogs(activeOrgId);
+    } catch (err) {
+      setSettingsError(err instanceof Error ? err.message : "Failed to add member");
     }
   }
 
   async function handleCreateApiKey(e: React.FormEvent) {
     e.preventDefault();
     if (!activeOrgId) return;
-    const res = await fetch(`${getApiBase()}/orgs/${encodeURIComponent(activeOrgId)}/keys`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: newKeyName.trim() || "B2B Agent Key", role: newKeyRole }),
-    });
-    if (res.ok) {
+    setSettingsError(null);
+    try {
+      const res = await fetch(`${getApiBase()}/orgs/${encodeURIComponent(activeOrgId)}/keys`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newKeyName.trim() || "B2B Agent Key", role: newKeyRole }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to generate API key");
+      }
       const data = await res.json();
       setCreatedRawKey(data.apiKey || null);
       setNewKeyName("");
       loadSettingsAndLogs(activeOrgId);
+    } catch (err) {
+      setSettingsError(err instanceof Error ? err.message : "Failed to generate API key");
     }
   }
 
   async function handleRevokeKey(keyId: string) {
     if (!activeOrgId) return;
-    const res = await fetch(
-      `${getApiBase()}/orgs/${encodeURIComponent(activeOrgId)}/keys?id=${encodeURIComponent(keyId)}`,
-      { method: "DELETE" },
-    );
-    if (res.ok) loadSettingsAndLogs(activeOrgId);
+    setSettingsError(null);
+    try {
+      const res = await fetch(
+        `${getApiBase()}/orgs/${encodeURIComponent(activeOrgId)}/keys?id=${encodeURIComponent(keyId)}`,
+        { method: "DELETE" },
+      );
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to revoke API key");
+      }
+      loadSettingsAndLogs(activeOrgId);
+    } catch (err) {
+      setSettingsError(err instanceof Error ? err.message : "Failed to revoke API key");
+    }
   }
 
-  function buildMcpJsonExport(onlyConnected: boolean) {
+  function openNewSkillModal(existing?: AgentSkillItem) {
+    setSkillFormError(null);
+    if (existing) {
+      setSkillFormId(existing.id);
+      setSkillName(existing.name);
+      setSkillDescription(existing.description);
+      setSkillInstructions(existing.instructions);
+      setSkillTier(existing.tier);
+      const isAttached = existing.attachedMcps.length > 0;
+      setSkillAttachmentMode(isAttached ? "attached" : "independent");
+      setSkillAttachedServerIds(existing.attachedMcps.map((a) => a.serverId || "").filter(Boolean));
+      const toolsMap: Record<string, string> = {};
+      for (const att of existing.attachedMcps) {
+        if (att.serverId && att.toolNames?.length) {
+          toolsMap[att.serverId] = att.toolNames.join(", ");
+        }
+      }
+      setSkillAttachedToolsMap(toolsMap);
+    } else {
+      setSkillFormId(undefined);
+      setSkillName("");
+      setSkillDescription("");
+      setSkillInstructions("");
+      setSkillTier("low");
+      setSkillAttachmentMode(selectedServer ? "attached" : "independent");
+      setSkillAttachedServerIds(selectedServer ? [selectedServer.id] : []);
+      setSkillAttachedToolsMap(
+        selectedServer && selectedTool ? { [selectedServer.id]: selectedTool.name } : {},
+      );
+    }
+    setIsSkillModalOpen(true);
+  }
+
+  async function handleSaveSkill(e: React.FormEvent) {
+    e.preventDefault();
+    setSkillFormError(null);
+    if (!skillName.trim() || !skillInstructions.trim()) {
+      setSkillFormError("Please enter a skill name and what the AI should do.");
+      return;
+    }
+
+    const attachedMcps: SkillAttachmentItem[] =
+      skillAttachmentMode === "attached"
+        ? skillAttachedServerIds
+            .map((sid) => {
+              const srv = servers.find((s) => s.id === sid);
+              if (!srv) return null;
+              const rawTools = skillAttachedToolsMap[sid] || "";
+              const toolNames = rawTools
+                .split(",")
+                .map((t) => t.trim())
+                .filter(Boolean);
+              return {
+                serverId: srv.id,
+                serverName: srv.name,
+                url: srv.url,
+                toolNames,
+              };
+            })
+            .filter((x): x is NonNullable<typeof x> => x !== null)
+        : [];
+
+    if (skillAttachmentMode === "attached" && attachedMcps.length === 0) {
+      setSkillFormError(
+        "Pick at least one app/MCP to attach this skill to, or switch to Independent Skill.",
+      );
+      return;
+    }
+
+    const payload = {
+      id: skillFormId,
+      name: skillName.trim(),
+      description: skillDescription.trim(),
+      instructions: skillInstructions.trim(),
+      tier: skillTier,
+      attachedMcps,
+    };
+
+    try {
+      const res = await fetch(`${getApiBase()}/skills`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.skill) {
+          const savedSkill = data.skill as AgentSkillItem;
+          setSkills((prev) => {
+            const exists = prev.some((s) => s.id === savedSkill.id);
+            return exists
+              ? prev.map((s) => (s.id === savedSkill.id ? savedSkill : s))
+              : [savedSkill, ...prev];
+          });
+          setIsSkillModalOpen(false);
+          return;
+        }
+      }
+    } catch {
+      // fall through to local skill persistence when offline/unauthenticated
+    }
+
+    const now = Date.now();
+    const localSkill: AgentSkillItem = {
+      id: skillFormId || `skill-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      name: payload.name,
+      description: payload.description,
+      instructions: payload.instructions,
+      tier: payload.tier,
+      attachedMcps: payload.attachedMcps,
+      createdAt: now,
+      updatedAt: now,
+    };
+    setSkills((prev) => {
+      const exists = prev.some((s) => s.id === localSkill.id);
+      return exists
+        ? prev.map((s) => (s.id === localSkill.id ? localSkill : s))
+        : [localSkill, ...prev];
+    });
+    setIsSkillModalOpen(false);
+  }
+
+  async function handleDeleteSkill(id: string) {
+    setSkills((prev) => prev.filter((s) => s.id !== id));
+    await fetch(`${getApiBase()}/skills?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }).catch(() => {});
+  }
+
+  async function handleOneClickTemplateConnect(slug: string) {
+    const template = MCP_CATALOG.find((c) => c.slug === slug);
+    if (!template) return;
+    if (template.authType === "none" && !template.defaultUrl.includes("your-")) {
+      const quickServer: McpServerConfig = {
+        id: `mcp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: template.name,
+        description: template.description,
+        category: template.category,
+        url: template.defaultUrl,
+        transport: template.transport,
+        authType: "none",
+        status: "disconnected",
+        tools: [],
+        resources: [],
+        prompts: [],
+      };
+      setServers((prev) => [quickServer, ...prev]);
+      setSelectedServerId(quickServer.id);
+      await handleConnect(quickServer);
+      return;
+    }
+    openNewModal(template);
+  }
+
+  function handleQuickGoalSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const q = quickGoal.trim();
+    if (!q) return;
+    setCatalogSearch(q);
+    setCatalogCategory("All");
+    const el = document.getElementById("catalog-section");
+    el?.scrollIntoView({ behavior: "smooth" });
+  }
+
+  function updateToolArgField(key: string, value: unknown) {
+    const next = { ...parsedToolArgsObject, [key]: value };
+    if (value === "" || value === undefined) {
+      delete next[key];
+    }
+    setToolArgsInput(JSON.stringify(next, null, 2));
+  }
+
+  function buildMcpJsonExport(onlyConnected: boolean, includeSecrets: boolean) {
     const list = onlyConnected ? servers.filter((s) => s.status === "connected") : servers;
     const mcpServers: Record<string, unknown> = {};
     for (const s of list) {
@@ -716,12 +1091,16 @@ export default function McpHubPage() {
       const entry: Record<string, unknown> = { url: s.url };
       if (s.authType === "bearer" && s.bearerToken) {
         entry.headers = {
-          Authorization: s.bearerToken.startsWith("Bearer ")
-            ? s.bearerToken
-            : `Bearer ${s.bearerToken}`,
+          Authorization: includeSecrets
+            ? s.bearerToken.startsWith("Bearer ")
+              ? s.bearerToken
+              : `Bearer ${s.bearerToken}`
+            : "Bearer <REDACTED>",
         };
       } else if (s.authType === "custom-headers" && s.customHeaders) {
-        entry.headers = s.customHeaders;
+        entry.headers = includeSecrets
+          ? s.customHeaders
+          : Object.fromEntries(Object.keys(s.customHeaders).map((k) => [k, "<REDACTED>"]));
       }
       mcpServers[slug || s.id] = entry;
     }
@@ -863,6 +1242,22 @@ export default function McpHubPage() {
       </header>
 
       <main id="main-content" className="mx-auto max-w-7xl space-y-8 bg-white px-4 py-6 sm:px-6">
+        {workspaceError && (
+          <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 text-rose-600" />
+              <span>{workspaceError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setWorkspaceError(null)}
+              className="rounded p-1 text-rose-700 hover:bg-rose-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
         {connectedBanner && (
           <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
             <div className="flex items-center gap-2">
@@ -878,6 +1273,74 @@ export default function McpHubPage() {
             </button>
           </div>
         )}
+
+        <section className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50/70 via-white to-emerald-50/50 p-5 shadow-sm">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+                <Sparkles className="h-3 w-3" />
+                No Technical Setup Needed
+              </div>
+              <h2 className="text-base font-semibold text-zinc-900">
+                What do you want your AI to do today?
+              </h2>
+              <p className="text-xs text-zinc-600">
+                Search an app below, connect in one click, or create a plain-English skill that your
+                AI follows automatically.
+              </p>
+            </div>
+            <form onSubmit={handleQuickGoalSubmit} className="flex w-full max-w-md gap-2">
+              <input
+                type="text"
+                value={quickGoal}
+                onChange={(e) => setQuickGoal(e.target.value)}
+                placeholder="e.g. Gmail, GitHub, Slack, Search web..."
+                className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500"
+              >
+                Find App
+              </button>
+            </form>
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => handleOneClickTemplateConnect("exa-mcp")}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+            >
+              <Plug className="h-3.5 w-3.5" />
+              1-Click Public Web Search (No Login)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleOneClickTemplateConnect("deepwiki-mcp")}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+            >
+              <Plug className="h-3.5 w-3.5" />
+              1-Click GitHub Docs Reader (No Login)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleOneClickTemplateConnect("composio-mcp")}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+            >
+              <Layers className="h-3.5 w-3.5 text-indigo-600" />
+              Connect 250+ Apps (Composio)
+            </button>
+            <button
+              type="button"
+              onClick={() => openNewSkillModal()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Teach AI a New Skill
+            </button>
+          </div>
+        </section>
 
         <section className="grid gap-4 sm:grid-cols-4">
           <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
@@ -1201,25 +1664,60 @@ export default function McpHubPage() {
                           </p>
                         ) : (
                           <div className="space-y-3">
-                            <div className="flex items-center justify-between">
+                            <div className="flex items-center justify-between gap-2">
                               <span className="font-mono text-xs font-semibold text-zinc-900">
                                 {selectedTool.name}
                               </span>
-                              <button
-                                type="button"
-                                onClick={handleRunTool}
-                                disabled={toolRunning}
-                                className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
-                              >
-                                <Play className="h-3 w-3" />
-                                {toolRunning ? "Running..." : "Run"}
-                              </button>
+                              <div className="flex items-center gap-2">
+                                {selectedToolSchemaProps.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setUseAdvancedJsonArgs((v) => !v)}
+                                    className="text-[11px] font-medium text-indigo-600 hover:underline"
+                                  >
+                                    {useAdvancedJsonArgs ? "Simple Form" : "Advanced JSON"}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={handleRunTool}
+                                  disabled={toolRunning}
+                                  className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                                >
+                                  <Play className="h-3 w-3" />
+                                  {toolRunning ? "Running..." : "Run"}
+                                </button>
+                              </div>
                             </div>
+
+                            {matchingSkillsForSelection.length > 0 && (
+                              <div className="rounded-md border border-indigo-200 bg-indigo-50/70 p-2 text-[11px] text-indigo-900">
+                                <p className="font-semibold">
+                                  Suggested Skills for this MCP / Tool:
+                                </p>
+                                <ul className="mt-1 space-y-1">
+                                  {matchingSkillsForSelection.map((sk) => (
+                                    <li key={sk.id}>
+                                      <span className="font-medium">{sk.name}</span>{" "}
+                                      <span className="rounded bg-white px-1 py-0.5 text-[10px] uppercase text-indigo-700">
+                                        {sk.tier}
+                                      </span>
+                                      {sk.instructions && (
+                                        <span className="text-indigo-800">
+                                          {" "}
+                                          — {sk.instructions.slice(0, 90)}
+                                        </span>
+                                      )}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
 
                             {selectedTool.inputSchema && (
                               <details className="rounded border border-zinc-200 bg-white p-2 text-[11px]">
                                 <summary className="cursor-pointer font-medium text-zinc-700">
-                                  Input Schema
+                                  Technical Input Schema
                                 </summary>
                                 <pre className="mt-2 max-h-36 overflow-auto text-zinc-600">
                                   {JSON.stringify(selectedTool.inputSchema, null, 2)}
@@ -1227,21 +1725,91 @@ export default function McpHubPage() {
                               </details>
                             )}
 
-                            <div>
-                              <label
-                                htmlFor="tool-args-json"
-                                className="mb-1 block text-[11px] font-medium text-zinc-600"
-                              >
-                                Arguments (JSON)
-                              </label>
-                              <textarea
-                                id="tool-args-json"
-                                rows={4}
-                                value={toolArgsInput}
-                                onChange={(e) => setToolArgsInput(e.target.value)}
-                                className="w-full rounded-md border border-zinc-200 bg-white p-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                              />
-                            </div>
+                            {!useAdvancedJsonArgs && selectedToolSchemaProps.length > 0 ? (
+                              <div className="space-y-2.5">
+                                {selectedToolSchemaProps.map((field) => {
+                                  const rawVal = parsedToolArgsObject[field.key];
+                                  return (
+                                    <div key={field.key}>
+                                      <label
+                                        htmlFor={`tool-arg-${field.key}`}
+                                        className="mb-1 block text-[11px] font-medium text-zinc-700"
+                                      >
+                                        {field.key}
+                                        {field.required && (
+                                          <span className="ml-1 text-rose-600">*</span>
+                                        )}
+                                      </label>
+                                      {field.type === "boolean" ? (
+                                        <label className="inline-flex items-center gap-2 text-xs text-zinc-700">
+                                          <input
+                                            id={`tool-arg-${field.key}`}
+                                            type="checkbox"
+                                            checked={Boolean(rawVal)}
+                                            onChange={(e) =>
+                                              updateToolArgField(field.key, e.target.checked)
+                                            }
+                                            className="rounded border-zinc-300 text-indigo-600"
+                                          />
+                                          {field.description || "Enable"}
+                                        </label>
+                                      ) : (
+                                        <input
+                                          id={`tool-arg-${field.key}`}
+                                          type={
+                                            field.type === "number" || field.type === "integer"
+                                              ? "number"
+                                              : "text"
+                                          }
+                                          value={
+                                            rawVal === undefined || rawVal === null
+                                              ? ""
+                                              : typeof rawVal === "object"
+                                                ? JSON.stringify(rawVal)
+                                                : String(rawVal)
+                                          }
+                                          onChange={(e) => {
+                                            const v = e.target.value;
+                                            if (
+                                              (field.type === "number" ||
+                                                field.type === "integer") &&
+                                              v !== ""
+                                            ) {
+                                              updateToolArgField(field.key, Number(v));
+                                            } else {
+                                              updateToolArgField(field.key, v);
+                                            }
+                                          }}
+                                          placeholder={field.description || `Enter ${field.key}...`}
+                                          className="w-full rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                                        />
+                                      )}
+                                      {field.description && field.type !== "boolean" && (
+                                        <p className="mt-0.5 text-[10px] text-zinc-500">
+                                          {field.description}
+                                        </p>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <div>
+                                <label
+                                  htmlFor="tool-args-json"
+                                  className="mb-1 block text-[11px] font-medium text-zinc-600"
+                                >
+                                  Arguments (JSON)
+                                </label>
+                                <textarea
+                                  id="tool-args-json"
+                                  rows={4}
+                                  value={toolArgsInput}
+                                  onChange={(e) => setToolArgsInput(e.target.value)}
+                                  className="w-full rounded-md border border-zinc-200 bg-white p-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                                />
+                              </div>
+                            )}
 
                             {toolOutput && (
                               <div>
@@ -1310,6 +1878,93 @@ export default function McpHubPage() {
         </section>
 
         <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-900">
+                Agent Skills &amp; Playbooks ({skills.length})
+              </h2>
+              <p className="text-xs text-zinc-500">
+                Teach your AI reusable skills. Attach a skill to one or more MCPs/tools
+                (auto-suggested when used) or keep it independent on its own.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => openNewSkillModal()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              New Skill
+            </button>
+          </div>
+
+          {skills.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center text-xs text-zinc-500">
+              No custom skills yet. Create an independent playbook or attach one to any MCP tool so
+              your agent never forgets your preferences.
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {skills.map((skill) => (
+                <div
+                  key={skill.id}
+                  className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 shadow-sm"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-sm font-semibold text-zinc-900">{skill.name}</span>
+                      <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-indigo-700">
+                        {skill.tier}
+                      </span>
+                    </div>
+                    {skill.description && (
+                      <p className="mt-1 text-xs text-zinc-500">{skill.description}</p>
+                    )}
+                    <p className="mt-2 line-clamp-3 text-xs text-zinc-700">{skill.instructions}</p>
+                    <div className="mt-3 flex flex-wrap gap-1">
+                      {skill.attachedMcps.length === 0 ? (
+                        <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+                          Independent Skill
+                        </span>
+                      ) : (
+                        skill.attachedMcps.map((att, idx) => (
+                          <span
+                            key={`${skill.id}-att-${att.serverId || att.slug || att.url || idx}`}
+                            className="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-700"
+                          >
+                            {att.serverName || att.slug || att.serverId || att.url}
+                            {att.toolNames && att.toolNames.length > 0
+                              ? ` (${att.toolNames.join(", ")})`
+                              : ""}
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-end gap-2 border-t border-zinc-100 pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => openNewSkillModal(skill)}
+                      className="text-xs font-medium text-indigo-600 hover:underline"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSkill(skill.id)}
+                      className="text-xs font-medium text-rose-600 hover:underline"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section id="catalog-section" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-zinc-900">Vidhak Yantra MCP Catalog</h2>
@@ -1809,7 +2464,7 @@ export default function McpHubPage() {
                     htmlFor="server-form-transport"
                     className="mb-1 block text-xs font-medium text-zinc-700"
                   >
-                    Transport
+                    Connection Method (keep default if unsure)
                   </label>
                   <select
                     id="server-form-transport"
@@ -1882,6 +2537,14 @@ export default function McpHubPage() {
                 </div>
               )}
 
+              {!activeOrgId && form.authType !== "none" && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                  In Personal (local) mode, credentials are stored unencrypted in browser
+                  localStorage. Sign in and select a cloud workspace for AES-256-GCM encrypted
+                  storage.
+                </p>
+              )}
+
               <div className="flex justify-end gap-2 border-t border-zinc-200 pt-4">
                 <button
                   type="button"
@@ -1895,6 +2558,202 @@ export default function McpHubPage() {
                   className="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
                 >
                   {form.id ? "Save Changes" : "Save MCP Server"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {isSkillModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
+              <h3 className="text-base font-semibold text-zinc-900">
+                {skillFormId ? "Edit Agent Skill" : "Teach AI a New Skill"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsSkillModalOpen(false)}
+                className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveSkill} className="mt-4 space-y-4">
+              {skillFormError && (
+                <div className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                  {skillFormError}
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="skill-name-input"
+                  className="mb-1 block text-xs font-medium text-zinc-700"
+                >
+                  Skill Name
+                </label>
+                <input
+                  id="skill-name-input"
+                  type="text"
+                  value={skillName}
+                  onChange={(e) => setSkillName(e.target.value)}
+                  placeholder="e.g. Polite Customer Reply, Safe DB Check"
+                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="skill-desc-input"
+                  className="mb-1 block text-xs font-medium text-zinc-700"
+                >
+                  When should the AI use this? (optional)
+                </label>
+                <input
+                  id="skill-desc-input"
+                  type="text"
+                  value={skillDescription}
+                  onChange={(e) => setSkillDescription(e.target.value)}
+                  placeholder="e.g. Whenever replying to a support ticket or email"
+                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="skill-instructions-input"
+                  className="mb-1 block text-xs font-medium text-zinc-700"
+                >
+                  Step-by-step Instructions (plain English)
+                </label>
+                <textarea
+                  id="skill-instructions-input"
+                  rows={4}
+                  value={skillInstructions}
+                  onChange={(e) => setSkillInstructions(e.target.value)}
+                  placeholder="Tell the AI what rules, checks, or steps to follow..."
+                  className="w-full rounded-lg border border-zinc-200 bg-white p-2.5 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="skill-tier-select"
+                  className="mb-1 block text-xs font-medium text-zinc-700"
+                >
+                  Thinking Depth (Skill Tier)
+                </label>
+                <select
+                  id="skill-tier-select"
+                  value={skillTier}
+                  onChange={(e) => setSkillTier(e.target.value as SkillTier)}
+                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                >
+                  <option value="weak">Weak — Quick &amp; light simple check</option>
+                  <option value="low">Low — Standard everyday tasks</option>
+                  <option value="high">High — Thorough multi-step work</option>
+                  <option value="max">Max — Deep careful reasoning / critical actions</option>
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <span className="block text-xs font-medium text-zinc-700">Link to Apps / MCPs</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSkillAttachmentMode("independent")}
+                    className={`rounded-lg border px-3 py-2 text-left text-xs transition ${
+                      skillAttachmentMode === "independent"
+                        ? "border-indigo-600 bg-indigo-50 text-indigo-800"
+                        : "border-zinc-200 bg-white text-zinc-700"
+                    }`}
+                  >
+                    <p className="font-semibold">Independent Skill</p>
+                    <p className="text-[11px] opacity-80">Works on its own without any MCP</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSkillAttachmentMode("attached")}
+                    className={`rounded-lg border px-3 py-2 text-left text-xs transition ${
+                      skillAttachmentMode === "attached"
+                        ? "border-indigo-600 bg-indigo-50 text-indigo-800"
+                        : "border-zinc-200 bg-white text-zinc-700"
+                    }`}
+                  >
+                    <p className="font-semibold">Attach to MCP / Tools</p>
+                    <p className="text-[11px] opacity-80">Auto-suggested when called</p>
+                  </button>
+                </div>
+
+                {skillAttachmentMode === "attached" && (
+                  <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-zinc-200 bg-zinc-50 p-3">
+                    {servers.length === 0 ? (
+                      <p className="text-xs text-zinc-500">
+                        Add an MCP server first, or save as an Independent Skill.
+                      </p>
+                    ) : (
+                      servers.map((srv) => {
+                        const checked = skillAttachedServerIds.includes(srv.id);
+                        return (
+                          <div
+                            key={srv.id}
+                            className="space-y-1.5 rounded-md border border-zinc-200 bg-white p-2.5"
+                          >
+                            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-900">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setSkillAttachedServerIds((prev) => [...prev, srv.id]);
+                                  } else {
+                                    setSkillAttachedServerIds((prev) =>
+                                      prev.filter((id) => id !== srv.id),
+                                    );
+                                  }
+                                }}
+                                className="rounded border-zinc-300 text-indigo-600"
+                              />
+                              <span>{srv.name}</span>
+                            </label>
+                            {checked && (
+                              <input
+                                type="text"
+                                value={skillAttachedToolsMap[srv.id] || ""}
+                                onChange={(e) =>
+                                  setSkillAttachedToolsMap((prev) => ({
+                                    ...prev,
+                                    [srv.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder="Optional specific tool names (comma-separated, blank = whole MCP)"
+                                className="w-full rounded border border-zinc-200 px-2 py-1 text-[11px] text-zinc-800 focus:border-indigo-500 focus:outline-none"
+                              />
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-zinc-200 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setIsSkillModalOpen(false)}
+                  className="rounded-lg border border-zinc-200 px-3.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+                >
+                  {skillFormId ? "Save Skill" : "Create Skill"}
                 </button>
               </div>
             </form>
@@ -1918,25 +2777,38 @@ export default function McpHubPage() {
 
             <div className="mt-4 space-y-5">
               <div>
-                <div className="mb-2 flex items-center justify-between">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-medium text-zinc-700">
                     Export Connected MCPs (Cursor / Claude Desktop format)
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(buildMcpJsonExport(true));
-                      setCopiedFlag(true);
-                      setTimeout(() => setCopiedFlag(false), 1800);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs text-zinc-700 hover:bg-zinc-50"
-                  >
-                    <Copy className="h-3 w-3" />
-                    {copiedFlag ? "Copied!" : "Copy Connected"}
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-zinc-600">
+                      <input
+                        type="checkbox"
+                        checked={includeSecretsInExport}
+                        onChange={(e) => setIncludeSecretsInExport(e.target.checked)}
+                        className="rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      Include secrets
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(
+                          buildMcpJsonExport(true, includeSecretsInExport),
+                        );
+                        setCopiedFlag(true);
+                        setTimeout(() => setCopiedFlag(false), 1800);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs text-zinc-700 hover:bg-zinc-50"
+                    >
+                      <Copy className="h-3 w-3" />
+                      {copiedFlag ? "Copied!" : "Copy Connected"}
+                    </button>
+                  </div>
                 </div>
                 <pre className="max-h-44 overflow-auto rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-mono text-[11px] text-zinc-800">
-                  {buildMcpJsonExport(true)}
+                  {buildMcpJsonExport(true, includeSecretsInExport)}
                 </pre>
               </div>
 
