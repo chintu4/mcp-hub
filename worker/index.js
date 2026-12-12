@@ -443,6 +443,30 @@ const MCP_CATALOG = [
     authHint: "Razorpay Basic <Base64(key:secret)> merchant token or OAuth",
   },
   {
+    slug: "tavily-mcp",
+    name: "Tavily MCP",
+    category: "AI",
+    publisherType: "official",
+    description:
+      "[Official] Real-time AI web search, content extraction, site crawl, map, and research via Tavily's remote MCP server.",
+    defaultUrl: "https://mcp.tavily.com/mcp/",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Tavily API key (Bearer token or ?tavilyApiKey=<key>)",
+  },
+  {
+    slug: "serpapi-mcp",
+    name: "SerpApi MCP",
+    category: "AI",
+    publisherType: "official",
+    description:
+      "[Official] Multi-engine live search (Google, Bing, Yahoo, DuckDuckGo, YouTube, eBay) with structured JSON & Markdown responses via SerpApi MCP.",
+    defaultUrl: "https://mcp.serpapi.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "SerpApi API key (Bearer token, or URL https://mcp.serpapi.com/<KEY>/mcp)",
+  },
+  {
     slug: "huggingface-mcp",
     name: "Hugging Face MCP",
     category: "AI",
@@ -1019,6 +1043,47 @@ const HUB_TOOLS = [
       required: ["idOrName"],
       properties: {
         idOrName: { type: "string", description: "Skill ID or exact name" },
+      },
+    },
+  },
+  {
+    name: "hub_search_skills_sh",
+    description:
+      "Search the public skills.sh directory (thousands of community & official SKILL.md playbooks). Returns compact results (source, skillId, installs, cliCommand); call hub_load_skill_sh to load full SKILL.md instructions on demand.",
+    inputSchema: {
+      type: "object",
+      required: ["query"],
+      properties: {
+        query: {
+          type: "string",
+          description: "Search query (e.g. 'react best practices', 'supabase', 'playwright')",
+        },
+        limit: {
+          type: "integer",
+          description: "Maximum number of results to return (default 10, max 50)",
+        },
+      },
+    },
+  },
+  {
+    name: "hub_load_skill_sh",
+    description:
+      "Load the full SKILL.md instructions for a skills.sh skill on demand from GitHub (source='owner/repo', skillId='...'), and optionally save it into Yantra's saved skills.",
+    inputSchema: {
+      type: "object",
+      required: ["source", "skillId"],
+      properties: {
+        source: { type: "string", description: "GitHub repository in 'owner/repo' format" },
+        skillId: { type: "string", description: "Skill ID / slug from hub_search_skills_sh" },
+        saveToWorkspace: {
+          type: "boolean",
+          description: "If true, also persist this skill into Yantra saved skills",
+        },
+        tier: {
+          type: "string",
+          enum: ["low", "weak", "high", "max"],
+          description: "Optional skill tier when saveToWorkspace=true (default: low)",
+        },
       },
     },
   },
@@ -3383,6 +3448,170 @@ async function getMergedCatalog(env, userSub) {
   return Array.from(bySlug.values());
 }
 
+const SKILLS_SH_SOURCE_RE = /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/;
+const SKILLS_SH_ID_RE = /^[a-zA-Z0-9_.-]+$/;
+
+function parseSkillMdFrontmatter(markdown) {
+  const match = String(markdown || "").match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  if (!match) return { body: String(markdown || "").trim() };
+  const yaml = match[1];
+  const body = match[2].trim();
+  const nameMatch = yaml.match(/^name:\s*["']?(.+?)["']?\s*$/m);
+  const descMatch = yaml.match(/^description:\s*["']?(.+?)["']?\s*$/m);
+  return {
+    name: nameMatch?.[1]?.trim(),
+    description: descMatch?.[1]?.trim(),
+    body,
+  };
+}
+
+function normalizeSkillsShEntry(raw) {
+  const source = String(raw?.source || "").trim();
+  const skillId = String(raw?.skillId || raw?.slug || raw?.name || "").trim();
+  const name = String(raw?.name || skillId).trim();
+  if (!SKILLS_SH_SOURCE_RE.test(source) || !skillId) return null;
+  return {
+    id: String(raw?.id || `${source}/${skillId}`),
+    source,
+    skillId,
+    name,
+    installs: Number(raw?.installs ?? 0) || 0,
+    cliCommand: `npx skills add ${source} --skill ${skillId}`,
+    skillsShUrl: `https://skills.sh/${source}/${skillId}`,
+  };
+}
+
+async function searchSkillsShInWorker(rawQuery, limit = 12, env = {}) {
+  const clampedLimit = Math.min(Math.max(Number(limit) || 12, 1), 50);
+  const trimmed = String(rawQuery || "").trim();
+  const token = String(env?.SKILLS_SH_TOKEN || env?.VERCEL_OIDC_TOKEN || "").trim();
+
+  if (token) {
+    const v1Url = trimmed
+      ? `https://skills.sh/api/v1/skills/search?q=${encodeURIComponent(trimmed)}&limit=${clampedLimit}`
+      : `https://skills.sh/api/v1/skills?limit=${clampedLimit}`;
+    const res = await fetch(v1Url, {
+      headers: { Authorization: `Bearer ${token}`, "User-Agent": "vidhak-yantra-mcp-hub" },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const skills = (data.skills || []).map(normalizeSkillsShEntry).filter(Boolean);
+      return {
+        query: trimmed || "popular",
+        searchType: data.searchType || (trimmed ? "v1-search" : "leaderboard"),
+        skills,
+      };
+    }
+  }
+
+  const effectiveQuery = trimmed.length >= 2 ? trimmed : "skill";
+  const url = `https://skills.sh/api/search?q=${encodeURIComponent(effectiveQuery)}&limit=${clampedLimit}`;
+  const res = await fetch(url, {
+    headers: { "User-Agent": "vidhak-yantra-mcp-hub" },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!res.ok) throw new Error(`skills.sh search returned HTTP ${res.status}`);
+  const data = await res.json();
+  const skills = (data.skills || []).map(normalizeSkillsShEntry).filter(Boolean);
+  return { query: effectiveQuery, searchType: data.searchType || "fuzzy", skills };
+}
+
+async function loadSkillsShMarkdownInWorker(rawSource, rawSkillId) {
+  const source = String(rawSource || "").trim();
+  const skillId = String(rawSkillId || "").trim();
+  if (!SKILLS_SH_SOURCE_RE.test(source)) throw new Error("source must be in 'owner/repo' format");
+  if (!SKILLS_SH_ID_RE.test(skillId)) throw new Error("skillId contains invalid characters");
+
+  const candidatePaths = [
+    `skills/${skillId}/SKILL.md`,
+    `${skillId}/SKILL.md`,
+    `.agents/skills/${skillId}/SKILL.md`,
+    `.claude/skills/${skillId}/SKILL.md`,
+    "SKILL.md",
+  ];
+
+  let resolvedRawUrl = null;
+  let markdown = "";
+
+  for (const branch of ["main", "master"]) {
+    for (const filePath of candidatePaths) {
+      const rawUrl = `https://raw.githubusercontent.com/${source}/${branch}/${filePath}`;
+      const res = await fetch(rawUrl, {
+        headers: { "User-Agent": "vidhak-yantra-mcp-hub" },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (res.ok) {
+        const text = await res.text();
+        if (text.trim()) {
+          resolvedRawUrl = rawUrl;
+          markdown = text;
+          break;
+        }
+      }
+    }
+    if (resolvedRawUrl) break;
+  }
+
+  if (!resolvedRawUrl) {
+    const treeRes = await fetch(
+      `https://api.github.com/repos/${source}/git/trees/HEAD?recursive=1`,
+      { headers: { "User-Agent": "vidhak-yantra-mcp-hub" }, signal: AbortSignal.timeout(10000) },
+    );
+    if (treeRes.ok) {
+      const treeData = await treeRes.json();
+      const skillFiles = (treeData.tree || [])
+        .map((n) => n.path || "")
+        .filter((p) => p.endsWith("SKILL.md"));
+      const lowerId = skillId.toLowerCase();
+      const sorted = [...skillFiles].sort((a, b) => {
+        const aDir = (a.split("/").slice(-2, -1)[0] || "").toLowerCase();
+        const bDir = (b.split("/").slice(-2, -1)[0] || "").toLowerCase();
+        const aScore = a.toLowerCase().includes(lowerId) ? 2 : lowerId.includes(aDir) ? 1 : 0;
+        const bScore = b.toLowerCase().includes(lowerId) ? 2 : lowerId.includes(bDir) ? 1 : 0;
+        return bScore - aScore;
+      });
+      for (const filePath of sorted.slice(0, 6)) {
+        const rawUrl = `https://raw.githubusercontent.com/${source}/HEAD/${filePath}`;
+        const res = await fetch(rawUrl, {
+          headers: { "User-Agent": "vidhak-yantra-mcp-hub" },
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!res.ok) continue;
+        const text = await res.text();
+        if (!text.trim()) continue;
+        const fm = parseSkillMdFrontmatter(text);
+        const dirSlug = (filePath.split("/").slice(-2, -1)[0] || "").toLowerCase();
+        if (
+          fm.name?.toLowerCase() === lowerId ||
+          dirSlug === lowerId ||
+          lowerId.endsWith(dirSlug) ||
+          sorted.length === 1
+        ) {
+          resolvedRawUrl = rawUrl;
+          markdown = text;
+          break;
+        }
+      }
+    }
+  }
+
+  if (!resolvedRawUrl || !markdown) {
+    throw new Error(`Could not locate SKILL.md for ${source}/${skillId} on GitHub`);
+  }
+  const parsed = parseSkillMdFrontmatter(markdown);
+  return {
+    source,
+    skillId,
+    name: parsed.name || skillId,
+    description: parsed.description || "",
+    rawUrl: resolvedRawUrl,
+    cliCommand: `npx skills add ${source} --skill ${skillId}`,
+    markdown,
+    instructions: parsed.body || markdown,
+  };
+}
+
 async function handleMcpServer(request, env) {
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -3591,6 +3820,8 @@ async function handleMcpServer(request, env) {
         toolName === "hub_add_skill" ||
         toolName === "hub_list_skills" ||
         toolName === "hub_remove_skill" ||
+        toolName === "hub_search_skills_sh" ||
+        toolName === "hub_load_skill_sh" ||
         toolName === "hub_route_tool" ||
         toolName === "hub_search_registry" ||
         toolName === "hub_list_catalog" ||
@@ -3680,6 +3911,57 @@ async function handleMcpServer(request, env) {
             const removed = await deleteUserSkillInTidb(env, authCtx.userSub, idOrName);
             return jsonRpcSuccess(id, {
               content: [{ type: "text", text: JSON.stringify({ removed, idOrName }, null, 2) }],
+            });
+          }
+
+          if (toolName === "hub_search_skills_sh") {
+            const query = String(args.query ?? "").trim();
+            const limit = Number(args.limit ?? 10) || 10;
+            const result = await searchSkillsShInWorker(query, limit, env);
+            return jsonRpcSuccess(id, {
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify(
+                    {
+                      ok: true,
+                      ...result,
+                      nextStep:
+                        "Call `hub_load_skill_sh` with `source` and `skillId` to fetch full SKILL.md instructions.",
+                    },
+                    null,
+                    2,
+                  ),
+                },
+              ],
+            });
+          }
+
+          if (toolName === "hub_load_skill_sh") {
+            const source = String(args.source ?? "").trim();
+            const skillId = String(args.skillId ?? "").trim();
+            const loaded = await loadSkillsShMarkdownInWorker(source, skillId);
+            let savedSkill = null;
+            if (args.saveToWorkspace === true && authCtx.userSub && getTidbConfig(env).enabled) {
+              savedSkill = await upsertUserSkillInTidb(env, authCtx.userSub, {
+                name: loaded.name,
+                description: loaded.description || `Imported from skills.sh (${source}/${skillId})`,
+                instructions: loaded.instructions,
+                tier: normalizeSkillTier(args.tier),
+                attachedMcps: [],
+              });
+            }
+            return jsonRpcSuccess(id, {
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify(
+                    { ok: true, ...loaded, ...(savedSkill ? { savedSkill } : {}) },
+                    null,
+                    2,
+                  ),
+                },
+              ],
             });
           }
 
@@ -4955,6 +5237,39 @@ export default {
 
     if (subPath === "/api/servers") {
       return handleApiServers(request, env);
+    }
+
+    if (subPath === "/api/skills/directory") {
+      try {
+        if (request.method === "GET") {
+          const q = url.searchParams.get("q") || "";
+          const limit = Number(url.searchParams.get("limit") || "12");
+          const data = await searchSkillsShInWorker(q, limit, env);
+          return jsonResponse({ ok: true, ...data }, 200, { "Cache-Control": "no-store" });
+        }
+        if (request.method === "POST") {
+          const body = await request.json().catch(() => ({}));
+          const source = String(body?.source || "").trim();
+          const skillId = String(body?.skillId || "").trim();
+          if (!source || !skillId) {
+            return jsonResponse(
+              { ok: false, error: "Both source ('owner/repo') and skillId are required." },
+              400,
+            );
+          }
+          const skill = await loadSkillsShMarkdownInWorker(source, skillId);
+          return jsonResponse({ ok: true, skill }, 200, { "Cache-Control": "no-store" });
+        }
+        return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
+      } catch (err) {
+        return jsonResponse(
+          {
+            ok: false,
+            error: err instanceof Error ? err.message : "Failed to query skills.sh directory",
+          },
+          502,
+        );
+      }
     }
 
     if (subPath === "/api/skills") {

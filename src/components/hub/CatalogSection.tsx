@@ -3,6 +3,7 @@
 import { Plus, Search } from "lucide-react";
 import type React from "react";
 import { Button } from "@/components/ui/button";
+import { getAuthDisplay } from "@/lib/auth-display";
 import type { McpCatalogTemplate } from "@/types/mcp";
 
 export interface CatalogSectionProps {
@@ -98,8 +99,16 @@ export default function CatalogSection({
                 <p className="mt-2 text-xs leading-relaxed text-zinc-600">{item.description}</p>
               </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3">
-                <span className="text-[11px] text-zinc-500">{item.transport}</span>
+              <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-100 pt-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-zinc-500">{item.transport}</span>
+                  <span
+                    title={getAuthDisplay(item.authType).description}
+                    className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${getAuthDisplay(item.authType).badgeClass}`}
+                  >
+                    {getAuthDisplay(item.authType).shortLabel}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => onConfigureTemplate(item)}

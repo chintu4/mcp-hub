@@ -7,6 +7,7 @@ import {
 } from "@/lib/agent-guidance";
 import { callMcpToolWithSession, connectMcpServer, disconnectMcpServer } from "@/lib/mcp-client";
 import { getOrigin, timingSafeEqualStr, verifyPayload } from "@/lib/oauth";
+import { loadSkillsShMarkdown, searchSkillsSh } from "@/lib/skills-sh";
 import {
   deleteSkill,
   listSkills,
@@ -182,6 +183,47 @@ const HUB_TOOLS = [
       required: ["idOrName"],
       properties: {
         idOrName: { type: "string", description: "Skill ID or exact name" },
+      },
+    },
+  },
+  {
+    name: "hub_search_skills_sh",
+    description:
+      "Search the public skills.sh directory (thousands of community & official SKILL.md playbooks). Returns compact results (source, skillId, installs, cliCommand); call hub_load_skill_sh to load full SKILL.md instructions on demand.",
+    inputSchema: {
+      type: "object",
+      required: ["query"],
+      properties: {
+        query: {
+          type: "string",
+          description: "Search query (e.g. 'react best practices', 'supabase', 'playwright')",
+        },
+        limit: {
+          type: "integer",
+          description: "Maximum number of results to return (default 10, max 50)",
+        },
+      },
+    },
+  },
+  {
+    name: "hub_load_skill_sh",
+    description:
+      "Load the full SKILL.md instructions for a skills.sh skill on demand from GitHub (source='owner/repo', skillId='...'), and optionally save it into Yantra's saved skills.",
+    inputSchema: {
+      type: "object",
+      required: ["source", "skillId"],
+      properties: {
+        source: { type: "string", description: "GitHub repository in 'owner/repo' format" },
+        skillId: { type: "string", description: "Skill ID / slug from hub_search_skills_sh" },
+        saveToWorkspace: {
+          type: "boolean",
+          description: "If true, also persist this skill into Yantra saved skills",
+        },
+        tier: {
+          type: "string",
+          enum: ["low", "weak", "high", "max"],
+          description: "Optional skill tier when saveToWorkspace=true (default: low)",
+        },
       },
     },
   },
@@ -383,6 +425,103 @@ async function handleSingleRpc(
       };
     }
 
+    if (toolName === "hub_search_skills_sh") {
+      const query = String(args.query ?? "").trim();
+      const limit = Number(args.limit ?? 10) || 10;
+      try {
+        const result = await searchSkillsSh(query, limit);
+        return {
+          status: 200,
+          payload: buildRpcSuccess(id, {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify(
+                  {
+                    ok: true,
+                    ...result,
+                    nextStep:
+                      "Call `hub_load_skill_sh` with `source` and `skillId` to fetch the full SKILL.md instructions.",
+                  },
+                  null,
+                  2,
+                ),
+              },
+            ],
+          }),
+        };
+      } catch (err) {
+        return {
+          status: 200,
+          payload: buildRpcSuccess(id, {
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  ok: false,
+                  error: err instanceof Error ? err.message : "Failed to search skills.sh",
+                }),
+              },
+            ],
+          }),
+        };
+      }
+    }
+
+    if (toolName === "hub_load_skill_sh") {
+      const source = String(args.source ?? "").trim();
+      const skillId = String(args.skillId ?? "").trim();
+      try {
+        const loaded = await loadSkillsShMarkdown(source, skillId);
+        let savedSkill: unknown = null;
+        if (args.saveToWorkspace === true) {
+          savedSkill = await upsertSkill({
+            name: loaded.name,
+            description: loaded.description || `Imported from skills.sh (${source}/${skillId})`,
+            instructions: loaded.instructions,
+            tier: normalizeSkillTier(args.tier),
+            attachedMcps: [],
+          });
+        }
+        return {
+          status: 200,
+          payload: buildRpcSuccess(id, {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify(
+                  {
+                    ok: true,
+                    ...loaded,
+                    ...(savedSkill ? { savedSkill } : {}),
+                  },
+                  null,
+                  2,
+                ),
+              },
+            ],
+          }),
+        };
+      } catch (err) {
+        return {
+          status: 200,
+          payload: buildRpcSuccess(id, {
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  ok: false,
+                  error: err instanceof Error ? err.message : "Failed to load SKILL.md",
+                }),
+              },
+            ],
+          }),
+        };
+      }
+    }
+
     if (toolName === "hub_route_intent") {
       const query = String(args.query ?? "");
       const category = args.category ? String(args.category) : undefined;
@@ -390,6 +529,12 @@ async function handleSingleRpc(
       const aggregators = routeCatalogTemplates("", "Aggregator");
       const allSkills = await listSkills();
       const matchedSkills = matchSkillsForContext(allSkills, { query });
+      const registrySkills =
+        query.trim().length >= 2
+          ? await searchSkillsSh(query, 5)
+              .then((r) => r.skills)
+              .catch(() => [])
+          : [];
       const guidance = buildAgentGuidance({
         intent: query,
         toolName,
@@ -412,6 +557,7 @@ async function handleSingleRpc(
                     authHint: a.authHint,
                   })),
                   matchedSkills: [...matchedSkills.attached, ...matchedSkills.independent],
+                  skillsShMatches: registrySkills,
                   _agentGuidance: guidance,
                 },
                 null,

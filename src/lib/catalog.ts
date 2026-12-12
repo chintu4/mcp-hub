@@ -576,6 +576,30 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     authHint: "Razorpay Basic <Base64(key:secret)> merchant token or OAuth",
   },
   {
+    slug: "tavily-mcp",
+    name: "Tavily MCP",
+    category: "AI",
+    publisherType: "official",
+    description:
+      "[Official] Real-time AI web search, content extraction, site crawl, map, and research via Tavily's remote MCP server.",
+    defaultUrl: "https://mcp.tavily.com/mcp/",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Tavily API key (Bearer token or ?tavilyApiKey=<key>)",
+  },
+  {
+    slug: "serpapi-mcp",
+    name: "SerpApi MCP",
+    category: "AI",
+    publisherType: "official",
+    description:
+      "[Official] Multi-engine live search (Google, Bing, Yahoo, DuckDuckGo, YouTube, eBay) with structured JSON & Markdown responses via SerpApi MCP.",
+    defaultUrl: "https://mcp.serpapi.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "SerpApi API key (Bearer token, or URL https://mcp.serpapi.com/<KEY>/mcp)",
+  },
+  {
     slug: "huggingface-mcp",
     name: "Hugging Face MCP",
     category: "AI",

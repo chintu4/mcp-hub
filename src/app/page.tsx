@@ -23,10 +23,14 @@ import Link from "next/link";
 import type React from "react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import CatalogSection from "@/components/hub/CatalogSection";
+import PromoLanding from "@/components/hub/PromoLanding";
+import SkillsDirectorySection from "@/components/hub/SkillsDirectorySection";
 import SkillsSection from "@/components/hub/SkillsSection";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { getAuthDisplay } from "@/lib/auth-display";
 import { MCP_CATALOG } from "@/lib/catalog";
+import type { LoadedSkillsShResult } from "@/lib/skills-sh";
 import { cn } from "@/lib/utils";
 import type {
   AgentSkillItem,
@@ -135,6 +139,7 @@ export default function McpHubPage() {
   const [skillFormError, setSkillFormError] = useState<string | null>(null);
 
   const [authState, setAuthState] = useState<AuthState | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [orgs, setOrgs] = useState<OrgItem[]>([]);
   const [activeOrgId, setActiveOrgId] = useState<string>("");
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -185,6 +190,8 @@ export default function McpHubPage() {
       }
     } catch {
       // keep local skills if backend skills API is unavailable
+    } finally {
+      setAuthChecked(true);
     }
   }, []);
 
@@ -1061,6 +1068,53 @@ export default function McpHubPage() {
     setIsSkillModalOpen(false);
   }
 
+  async function handleImportSkillsSh(loaded: LoadedSkillsShResult) {
+    const payload = {
+      name: loaded.name,
+      description:
+        loaded.description || `Imported from skills.sh (${loaded.source}/${loaded.skillId})`,
+      instructions: loaded.instructions,
+      tier: "low" as SkillTier,
+      attachedMcps: [] as SkillAttachmentItem[],
+    };
+    try {
+      const res = await fetch(`${getApiBase()}/skills`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.skill) {
+          const savedSkill = data.skill as AgentSkillItem;
+          setSkills((prev) => {
+            const exists = prev.some((s) => s.id === savedSkill.id);
+            return exists
+              ? prev.map((s) => (s.id === savedSkill.id ? savedSkill : s))
+              : [savedSkill, ...prev];
+          });
+          setConnectedBanner(`Added "${savedSkill.name}" from skills.sh to Yantra Skills.`);
+          return;
+        }
+      }
+    } catch {
+      // fall through to local persistence
+    }
+    const now = Date.now();
+    const localSkill: AgentSkillItem = {
+      id: `skill-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      name: payload.name,
+      description: payload.description,
+      instructions: payload.instructions,
+      tier: payload.tier,
+      attachedMcps: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    setSkills((prev) => [localSkill, ...prev]);
+    setConnectedBanner(`Added "${localSkill.name}" from skills.sh to Yantra Skills.`);
+  }
+
   async function handleDeleteSkill(id: string) {
     const previous = skills;
     setSkills((prev) => prev.filter((s) => s.id !== id));
@@ -1206,6 +1260,26 @@ export default function McpHubPage() {
     } catch {
       setImportError("Invalid JSON format.");
     }
+  }
+
+  if (!authChecked) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-white text-zinc-500">
+        <div className="flex items-center gap-2 text-sm">
+          <RefreshCw className="h-4 w-4 animate-spin text-indigo-600" aria-hidden="true" />
+          <span>Loading Yantra MCP Hub...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!authState?.authenticated) {
+    return (
+      <PromoLanding
+        apiBase={getApiBase()}
+        returnToPath={typeof window !== "undefined" ? window.location.pathname : "/"}
+      />
+    );
   }
 
   return (
@@ -1514,12 +1588,18 @@ export default function McpHubPage() {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="truncate text-sm font-semibold text-zinc-900">
                                 {server.name}
                               </span>
                               <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
                                 {server.category || "Custom"}
+                              </span>
+                              <span
+                                title={getAuthDisplay(server.authType).description}
+                                className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${getAuthDisplay(server.authType).badgeClass}`}
+                              >
+                                {getAuthDisplay(server.authType).shortLabel}
                               </span>
                             </div>
                             <p className="mt-0.5 truncate text-xs text-zinc-500">{server.url}</p>
@@ -1621,9 +1701,20 @@ export default function McpHubPage() {
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4">
                     <div className="min-w-0 flex-1">
-                      <h3 className="truncate text-base font-semibold text-zinc-900">
-                        {selectedServer.name}
-                      </h3>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="truncate text-base font-semibold text-zinc-900">
+                          {selectedServer.name}
+                        </h3>
+                        <span
+                          title={getAuthDisplay(selectedServer.authType).description}
+                          className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${getAuthDisplay(selectedServer.authType).badgeClass}`}
+                        >
+                          {getAuthDisplay(selectedServer.authType).shortLabel}
+                        </span>
+                        <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
+                          {selectedServer.transport}
+                        </span>
+                      </div>
                       <p className="break-all text-xs text-zinc-500">
                         {selectedServer.serverInfo?.name
                           ? `${selectedServer.serverInfo.name} v${selectedServer.serverInfo.version ?? "?"} · Protocol ${selectedServer.serverInfo.protocolVersion ?? "MCP"}`
@@ -2039,6 +2130,8 @@ export default function McpHubPage() {
           onEditSkill={(skill) => openNewSkillModal(skill)}
           onDeleteSkill={handleDeleteSkill}
         />
+
+        <SkillsDirectorySection apiBase={getApiBase()} onImportSkill={handleImportSkillsSh} />
 
         <CatalogSection
           catalogSearch={catalogSearch}
