@@ -4,7 +4,8 @@ const DEFAULT_PAGES_ORIGIN = "https://vidhak-yantra.pages.dev";
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version, X-Hub-Access-Key",
+  "Access-Control-Allow-Headers":
+    "Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version, X-Hub-Access-Key",
   "Access-Control-Expose-Headers": "Mcp-Session-Id",
 };
 
@@ -13,12 +14,14 @@ const MCP_DIRECTORIES = [
     name: "GitHub MCP Registry",
     url: "https://github.com/mcp",
     apiUrl: "https://registry.modelcontextprotocol.io/v0.1/servers",
-    description: "Official MCP Registry with 1,140+ listed servers. Searchable directly via hub_search_registry.",
+    description:
+      "Official MCP Registry with 1,140+ listed servers. Searchable directly via hub_search_registry.",
   },
   {
     name: "MCPwell",
     url: "https://mcpwell.com/",
-    description: "Large searchable directory including Cloudflare, GitHub, Supabase, and hosted MCP servers.",
+    description:
+      "Large searchable directory including Cloudflare, GitHub, Supabase, and hosted MCP servers.",
   },
   {
     name: "MCP Catalog",
@@ -38,7 +41,8 @@ const MCP_CATALOG = [
     name: "Composio MCP",
     category: "Aggregator",
     publisherType: "official",
-    description: "[Official Aggregator] Connect your Composio-hosted MCP endpoint (GitHub, Gmail, Google Drive, Slack, Notion, Linear, X, Reddit, and 250+ apps).",
+    description:
+      "[Official Aggregator] Connect your Composio-hosted MCP endpoint (GitHub, Gmail, Google Drive, Slack, Notion, Linear, X, Reddit, and 250+ apps).",
     defaultUrl: "https://mcp.composio.dev/your-server-id",
     transport: "streamable-http",
     authType: "bearer",
@@ -49,7 +53,8 @@ const MCP_CATALOG = [
     name: "Zapier MCP",
     category: "Aggregator",
     publisherType: "official",
-    description: "[Official Aggregator] Access 7,000+ app actions (Gmail, Slack, Notion, Google Drive, X, LinkedIn, CRM) from a single Zapier MCP endpoint.",
+    description:
+      "[Official Aggregator] Access 7,000+ app actions (Gmail, Slack, Notion, Google Drive, X, LinkedIn, CRM) from a single Zapier MCP endpoint.",
     defaultUrl: "https://mcp.zapier.com/api/mcp/s/your-server-key/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -60,7 +65,8 @@ const MCP_CATALOG = [
     name: "Bluesky MCP",
     category: "Social",
     publisherType: "community",
-    description: "[Community] Search Bluesky posts, read feeds, and inspect profiles via AT Protocol / Bluesky MCP.",
+    description:
+      "[Community] Search Bluesky posts, read feeds, and inspect profiles via AT Protocol / Bluesky MCP.",
     defaultUrl: "https://bluesky.bot/api/mcp",
     transport: "streamable-http",
     authType: "none",
@@ -71,7 +77,8 @@ const MCP_CATALOG = [
     name: "X (Twitter) & Reddit MCP (Weir)",
     category: "Social",
     publisherType: "community",
-    description: "[Community] Read-only search and data access for X (Twitter) and Reddit posts, threads, profiles, and monitors.",
+    description:
+      "[Community] Read-only search and data access for X (Twitter) and Reddit posts, threads, profiles, and monitors.",
     defaultUrl: "https://api.weirapp.io/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -82,7 +89,8 @@ const MCP_CATALOG = [
     name: "X (Twitter) MCP (Bridge)",
     category: "Social",
     publisherType: "community",
-    description: "[Community / Bridge] Connect a self-hosted X/Twitter MCP server via supergateway + Cloudflare Tunnel. Verify publisher before granting account access.",
+    description:
+      "[Community / Bridge] Connect a self-hosted X/Twitter MCP server via supergateway + Cloudflare Tunnel. Verify publisher before granting account access.",
     defaultUrl: "https://your-x-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -93,7 +101,8 @@ const MCP_CATALOG = [
     name: "Reddit MCP (Bridge)",
     category: "Social",
     publisherType: "community",
-    description: "[Community / Bridge] Browse subreddits, posts, and comments via a self-hosted Reddit MCP tunnel.",
+    description:
+      "[Community / Bridge] Browse subreddits, posts, and comments via a self-hosted Reddit MCP tunnel.",
     defaultUrl: "https://your-reddit-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -104,7 +113,8 @@ const MCP_CATALOG = [
     name: "LinkedIn MCP (Bridge)",
     category: "Social",
     publisherType: "community",
-    description: "[Community / Bridge] Access LinkedIn profiles, posts, and job search via local/tunnel MCP or Composio.",
+    description:
+      "[Community / Bridge] Access LinkedIn profiles, posts, and job search via local/tunnel MCP or Composio.",
     defaultUrl: "https://your-linkedin-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -115,7 +125,8 @@ const MCP_CATALOG = [
     name: "Discord MCP (Bridge)",
     category: "Social",
     publisherType: "community",
-    description: "[Community / Bridge] Read and send Discord messages, manage channels, and inspect servers via Discord Bot MCP.",
+    description:
+      "[Community / Bridge] Read and send Discord messages, manage channels, and inspect servers via Discord Bot MCP.",
     defaultUrl: "https://your-discord-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -126,7 +137,8 @@ const MCP_CATALOG = [
     name: "Telegram MCP (Bridge)",
     category: "Social",
     publisherType: "community",
-    description: "[Community / Bridge] Read chats and send messages via Telegram Bot API / MTProto MCP tunnel.",
+    description:
+      "[Community / Bridge] Read chats and send messages via Telegram Bot API / MTProto MCP tunnel.",
     defaultUrl: "https://your-telegram-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -137,7 +149,8 @@ const MCP_CATALOG = [
     name: "Cloudflare API MCP",
     category: "Cloud",
     publisherType: "official",
-    description: "[Official] Full Cloudflare API (2,500+ endpoints across Workers, Pages, R2, DNS, Zero Trust) via Search & Execute.",
+    description:
+      "[Official] Full Cloudflare API (2,500+ endpoints across Workers, Pages, R2, DNS, Zero Trust) via Search & Execute.",
     defaultUrl: "https://mcp.cloudflare.com/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -148,7 +161,8 @@ const MCP_CATALOG = [
     name: "Cloudflare Docs MCP",
     category: "Cloud",
     publisherType: "official",
-    description: "[Official] Search Cloudflare developer documentation, Workers guides, and API references.",
+    description:
+      "[Official] Search Cloudflare developer documentation, Workers guides, and API references.",
     defaultUrl: "https://docs.mcp.cloudflare.com/mcp",
     transport: "streamable-http",
     authType: "none",
@@ -159,7 +173,8 @@ const MCP_CATALOG = [
     name: "AWS MCP (Bridge)",
     category: "Cloud",
     publisherType: "official",
-    description: "[Official / Bridge] Expose awslabs.aws-api-mcp-server or Bedrock KB Retrieval over HTTPS via supergateway.",
+    description:
+      "[Official / Bridge] Expose awslabs.aws-api-mcp-server or Bedrock KB Retrieval over HTTPS via supergateway.",
     defaultUrl: "https://your-aws-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -170,7 +185,8 @@ const MCP_CATALOG = [
     name: "Azure MCP (Bridge)",
     category: "Cloud",
     publisherType: "official",
-    description: "[Official / Bridge] Expose Microsoft @azure/mcp (Storage, Cosmos DB, AKS, Azure CLI) over HTTPS via supergateway.",
+    description:
+      "[Official / Bridge] Expose Microsoft @azure/mcp (Storage, Cosmos DB, AKS, Azure CLI) over HTTPS via supergateway.",
     defaultUrl: "https://your-azure-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -181,7 +197,8 @@ const MCP_CATALOG = [
     name: "Google Cloud MCP (Bridge)",
     category: "Cloud",
     publisherType: "official",
-    description: "[Official / Bridge] Manage Compute Engine, GKE, BigQuery, and Cloud Run via Google Cloud MCP tunnel.",
+    description:
+      "[Official / Bridge] Manage Compute Engine, GKE, BigQuery, and Cloud Run via Google Cloud MCP tunnel.",
     defaultUrl: "https://your-gcp-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -192,7 +209,8 @@ const MCP_CATALOG = [
     name: "GitHub MCP",
     category: "Developer",
     publisherType: "official",
-    description: "[Official] Manage repositories, pull requests, issues, Actions, and code search via remote GitHub MCP.",
+    description:
+      "[Official] Manage repositories, pull requests, issues, Actions, and code search via remote GitHub MCP.",
     defaultUrl: "https://api.githubcopilot.com/mcp/",
     transport: "streamable-http",
     authType: "bearer",
@@ -214,7 +232,8 @@ const MCP_CATALOG = [
     name: "Sentry MCP",
     category: "Developer",
     publisherType: "official",
-    description: "[Official] Inspect Sentry issues, stack traces, and releases across your projects.",
+    description:
+      "[Official] Inspect Sentry issues, stack traces, and releases across your projects.",
     defaultUrl: "https://mcp.sentry.dev/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -225,7 +244,8 @@ const MCP_CATALOG = [
     name: "DeepWiki MCP",
     category: "Developer",
     publisherType: "official",
-    description: "[Official] Ask questions and explore architecture docs for any public GitHub repository.",
+    description:
+      "[Official] Ask questions and explore architecture docs for any public GitHub repository.",
     defaultUrl: "https://mcp.deepwiki.com/mcp",
     transport: "streamable-http",
     authType: "none",
@@ -236,7 +256,8 @@ const MCP_CATALOG = [
     name: "Context7 MCP",
     category: "Developer",
     publisherType: "official",
-    description: "[Official] Fetch up-to-date, version-specific documentation and code examples for libraries.",
+    description:
+      "[Official] Fetch up-to-date, version-specific documentation and code examples for libraries.",
     defaultUrl: "https://mcp.context7.com/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -247,7 +268,8 @@ const MCP_CATALOG = [
     name: "Docker MCP (Bridge)",
     category: "Developer",
     publisherType: "official",
-    description: "[Official / Bridge] Manage Docker containers, images, compose stacks, and volumes via Docker MCP Toolkit tunnel.",
+    description:
+      "[Official / Bridge] Manage Docker containers, images, compose stacks, and volumes via Docker MCP Toolkit tunnel.",
     defaultUrl: "https://your-docker-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -258,7 +280,8 @@ const MCP_CATALOG = [
     name: "Kubernetes MCP (Bridge)",
     category: "Developer",
     publisherType: "community",
-    description: "[Community / Bridge] Inspect Kubernetes pods, logs, deployments, and namespaces via tunnel bridge.",
+    description:
+      "[Community / Bridge] Inspect Kubernetes pods, logs, deployments, and namespaces via tunnel bridge.",
     defaultUrl: "https://your-k8s-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -269,7 +292,8 @@ const MCP_CATALOG = [
     name: "Supabase MCP",
     category: "Databases",
     publisherType: "official",
-    description: "[Official] Run SQL, inspect schemas, manage migrations, Edge Functions, Auth, and Storage on Supabase.",
+    description:
+      "[Official] Run SQL, inspect schemas, manage migrations, Edge Functions, Auth, and Storage on Supabase.",
     defaultUrl: "https://mcp.supabase.com/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -280,7 +304,8 @@ const MCP_CATALOG = [
     name: "PostgreSQL MCP (Bridge)",
     category: "Databases",
     publisherType: "official",
-    description: "[Official / Bridge] Schema inspection and guarded SQL queries against PostgreSQL via supergateway.",
+    description:
+      "[Official / Bridge] Schema inspection and guarded SQL queries against PostgreSQL via supergateway.",
     defaultUrl: "https://your-postgres-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -291,7 +316,8 @@ const MCP_CATALOG = [
     name: "MongoDB MCP (Bridge)",
     category: "Databases",
     publisherType: "official",
-    description: "[Official / Bridge] Query MongoDB / Atlas collections, infer schemas, and run aggregation pipelines.",
+    description:
+      "[Official / Bridge] Query MongoDB / Atlas collections, infer schemas, and run aggregation pipelines.",
     defaultUrl: "https://your-mongodb-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -302,7 +328,8 @@ const MCP_CATALOG = [
     name: "Redis MCP (Bridge)",
     category: "Databases",
     publisherType: "official",
-    description: "[Official / Bridge] Read/write Redis keys, hashes, streams, and inspect server stats via tunnel bridge.",
+    description:
+      "[Official / Bridge] Read/write Redis keys, hashes, streams, and inspect server stats via tunnel bridge.",
     defaultUrl: "https://your-redis-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -324,7 +351,8 @@ const MCP_CATALOG = [
     name: "Linear MCP",
     category: "Productivity",
     publisherType: "official",
-    description: "[Official] Create and update Linear issues, projects, cycles, and team workflows.",
+    description:
+      "[Official] Create and update Linear issues, projects, cycles, and team workflows.",
     defaultUrl: "https://mcp.linear.app/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -335,7 +363,8 @@ const MCP_CATALOG = [
     name: "Atlassian (Jira & Confluence) MCP",
     category: "Productivity",
     publisherType: "official",
-    description: "[Official] Search and update Jira issues, Confluence pages, and Compass components.",
+    description:
+      "[Official] Search and update Jira issues, Confluence pages, and Compass components.",
     defaultUrl: "https://mcp.atlassian.com/v2/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -346,7 +375,8 @@ const MCP_CATALOG = [
     name: "Slack MCP (Bridge)",
     category: "Productivity",
     publisherType: "community",
-    description: "[Community / Bridge] Read channels, post messages, and search threads (or use Composio MCP).",
+    description:
+      "[Community / Bridge] Read channels, post messages, and search threads (or use Composio MCP).",
     defaultUrl: "https://your-slack-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -357,7 +387,8 @@ const MCP_CATALOG = [
     name: "Gmail MCP (Bridge)",
     category: "Productivity",
     publisherType: "community",
-    description: "[Community / Bridge] Search threads, read messages, and create drafts (or use Composio MCP).",
+    description:
+      "[Community / Bridge] Search threads, read messages, and create drafts (or use Composio MCP).",
     defaultUrl: "https://your-gmail-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -368,7 +399,8 @@ const MCP_CATALOG = [
     name: "Google Drive MCP (Bridge)",
     category: "Productivity",
     publisherType: "community",
-    description: "[Community / Bridge] Search and read Google Drive files and Docs (or use Composio MCP).",
+    description:
+      "[Community / Bridge] Search and read Google Drive files and Docs (or use Composio MCP).",
     defaultUrl: "https://your-gdrive-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -379,7 +411,8 @@ const MCP_CATALOG = [
     name: "Razorpay MCP",
     category: "Payments",
     publisherType: "official",
-    description: "[Official] Create and track Razorpay payments, Payment Links, orders, refunds, settlements, payouts, and QR codes.",
+    description:
+      "[Official] Create and track Razorpay payments, Payment Links, orders, refunds, settlements, payouts, and QR codes.",
     defaultUrl: "https://mcp.razorpay.com/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -390,7 +423,8 @@ const MCP_CATALOG = [
     name: "Hugging Face MCP",
     category: "AI",
     publisherType: "official",
-    description: "[Official] Search models, datasets, Spaces, and papers, and invoke Gradio Spaces via Hugging Face MCP.",
+    description:
+      "[Official] Search models, datasets, Spaces, and papers, and invoke Gradio Spaces via Hugging Face MCP.",
     defaultUrl: "https://huggingface.co/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -401,7 +435,8 @@ const MCP_CATALOG = [
     name: "OpenAI MCP (Bridge)",
     category: "AI",
     publisherType: "community",
-    description: "[Community / Bridge] Access OpenAI Responses, Assistants, Vector Stores, and Embeddings via tunnel bridge.",
+    description:
+      "[Community / Bridge] Access OpenAI Responses, Assistants, Vector Stores, and Embeddings via tunnel bridge.",
     defaultUrl: "https://your-openai-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -412,7 +447,8 @@ const MCP_CATALOG = [
     name: "Anthropic MCP (Bridge)",
     category: "AI",
     publisherType: "community",
-    description: "[Community / Bridge] Access Anthropic Messages, Batches, and Files API via tunnel bridge.",
+    description:
+      "[Community / Bridge] Access Anthropic Messages, Batches, and Files API via tunnel bridge.",
     defaultUrl: "https://your-anthropic-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -445,7 +481,8 @@ const MCP_CATALOG = [
     name: "Local / Tunnel Bridge (SSE)",
     category: "Bridge",
     publisherType: "custom",
-    description: "Connect to any local stdio MCP exposed over HTTPS via supergateway + Cloudflare Tunnel / ngrok.",
+    description:
+      "Connect to any local stdio MCP exposed over HTTPS via supergateway + Cloudflare Tunnel / ngrok.",
     defaultUrl: "https://your-tunnel-url.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -456,13 +493,24 @@ const MCP_CATALOG = [
 const GITHUB_TOOLS = [
   {
     name: "github_list_repos",
-    description: "List GitHub repositories for a user, organization, or the authenticated token owner.",
+    description:
+      "List GitHub repositories for a user, organization, or the authenticated token owner.",
     inputSchema: {
       type: "object",
       properties: {
-        token: { type: "string", description: "GitHub Personal Access Token (optional if saved in Yantra or env GITHUB_TOKEN)" },
-        owner: { type: "string", description: "GitHub username or org (omit to list authenticated user's repos)" },
-        type: { type: "string", description: "Repository filter: all, owner, public, private, member" },
+        token: {
+          type: "string",
+          description:
+            "GitHub Personal Access Token (optional if saved in Yantra or env GITHUB_TOKEN)",
+        },
+        owner: {
+          type: "string",
+          description: "GitHub username or org (omit to list authenticated user's repos)",
+        },
+        type: {
+          type: "string",
+          description: "Repository filter: all, owner, public, private, member",
+        },
         perPage: { type: "number", description: "Results per page (default 30, max 100)" },
       },
     },
@@ -497,7 +545,8 @@ const GITHUB_TOOLS = [
   },
   {
     name: "github_upsert_file",
-    description: "Create or update a file (including .github/workflows/*.yml) in a GitHub repository.",
+    description:
+      "Create or update a file (including .github/workflows/*.yml) in a GitHub repository.",
     inputSchema: {
       type: "object",
       required: ["owner", "repo", "path", "content", "message"],
@@ -516,7 +565,8 @@ const GITHUB_TOOLS = [
   },
   {
     name: "github_patch_file",
-    description: "Patch an existing file in a GitHub repository using line-anchored search-and-replace edits guarded by expectedSha (ideal for large files without re-sending the entire content).",
+    description:
+      "Patch an existing file in a GitHub repository using line-anchored search-and-replace edits guarded by expectedSha (ideal for large files without re-sending the entire content).",
     inputSchema: {
       type: "object",
       required: ["owner", "repo", "path", "expectedSha", "edits", "message"],
@@ -525,19 +575,37 @@ const GITHUB_TOOLS = [
         owner: { type: "string", description: "Repository owner" },
         repo: { type: "string", description: "Repository name" },
         path: { type: "string", description: "File path in repo" },
-        expectedSha: { type: "string", description: "Required blob SHA of the file as last read; aborts if the remote file changed" },
+        expectedSha: {
+          type: "string",
+          description:
+            "Required blob SHA of the file as last read; aborts if the remote file changed",
+        },
         edits: {
           type: "array",
-          description: "Ordered list of { search, replace, startLine, endLine, replaceAll? } edits anchored to 1-based inclusive line windows",
+          description:
+            "Ordered list of { search, replace, startLine, endLine, replaceAll? } edits anchored to 1-based inclusive line windows",
           items: {
             type: "object",
             required: ["search", "replace", "startLine", "endLine"],
             properties: {
-              search: { type: "string", description: "Exact substring to find within [startLine, endLine]" },
+              search: {
+                type: "string",
+                description: "Exact substring to find within [startLine, endLine]",
+              },
               replace: { type: "string", description: "Replacement string" },
-              startLine: { type: "integer", description: "1-based inclusive start line of the allowed search window" },
-              endLine: { type: "integer", description: "1-based inclusive end line of the allowed search window" },
-              replaceAll: { type: "boolean", description: "Replace all occurrences within [startLine, endLine] instead of requiring a unique match (default false)" },
+              startLine: {
+                type: "integer",
+                description: "1-based inclusive start line of the allowed search window",
+              },
+              endLine: {
+                type: "integer",
+                description: "1-based inclusive end line of the allowed search window",
+              },
+              replaceAll: {
+                type: "boolean",
+                description:
+                  "Replace all occurrences within [startLine, endLine] instead of requiring a unique match (default false)",
+              },
             },
           },
         },
@@ -587,7 +655,10 @@ const GITHUB_TOOLS = [
         repo: { type: "string", description: "Repository name" },
         workflowId: { type: "string", description: "Optional workflow ID or filename" },
         branch: { type: "string", description: "Optional branch filter" },
-        status: { type: "string", description: "Optional status filter (queued, in_progress, completed)" },
+        status: {
+          type: "string",
+          description: "Optional status filter (queued, in_progress, completed)",
+        },
         perPage: { type: "number", description: "Results per page (default 20)" },
       },
     },
@@ -659,38 +730,54 @@ const GITHUB_TOOLS = [
   },
   {
     name: "github_api_request",
-    description: "Call any GitHub REST API v3 endpoint (repos, workflows, secrets, branches, commits, releases, actions, etc.).",
+    description:
+      "Call any GitHub REST API v3 endpoint (repos, workflows, secrets, branches, commits, releases, actions, etc.).",
     inputSchema: {
       type: "object",
       required: ["path"],
       properties: {
         token: { type: "string", description: "GitHub token (optional)" },
         method: { type: "string", description: "GET, POST, PUT, PATCH, DELETE (default GET)" },
-        path: { type: "string", description: "REST path starting with / (e.g. /repos/owner/repo/actions/runs)" },
+        path: {
+          type: "string",
+          description: "REST path starting with / (e.g. /repos/owner/repo/actions/runs)",
+        },
         body: { type: "object", description: "JSON payload for POST/PUT/PATCH" },
       },
     },
   },
   {
     name: "github_connect_link",
-    description: "Check GitHub connection status and return the authorization/portal link to connect GitHub if not already connected.",
+    description:
+      "Check GitHub connection status and return the authorization/portal link to connect GitHub if not already connected.",
     inputSchema: {
       type: "object",
       properties: {
         token: { type: "string", description: "Optional GitHub token to check" },
-        returnTo: { type: "string", description: "Optional /yantra return path after OAuth (default /yantra)" },
-        reauthorize: { type: "boolean", description: "Set true to force a fresh GitHub OAuth reauthorization link even when already connected" },
+        returnTo: {
+          type: "string",
+          description: "Optional /yantra return path after OAuth (default /yantra)",
+        },
+        reauthorize: {
+          type: "boolean",
+          description:
+            "Set true to force a fresh GitHub OAuth reauthorization link even when already connected",
+        },
       },
     },
   },
   {
     name: "github_reauthorize_link",
-    description: "Return a one-click GitHub OAuth reauthorization link to refresh tokens, switch accounts, or grant updated repository/workflow permissions.",
+    description:
+      "Return a one-click GitHub OAuth reauthorization link to refresh tokens, switch accounts, or grant updated repository/workflow permissions.",
     inputSchema: {
       type: "object",
       properties: {
         token: { type: "string", description: "Optional GitHub token to check" },
-        returnTo: { type: "string", description: "Optional /yantra return path after OAuth (default /yantra)" },
+        returnTo: {
+          type: "string",
+          description: "Optional /yantra return path after OAuth (default /yantra)",
+        },
       },
     },
   },
@@ -699,17 +786,27 @@ const GITHUB_TOOLS = [
 const TELEGRAM_TOOLS = [
   {
     name: "telegram_connect_link",
-    description: "Check Telegram Bot connection status and return the one-click Yantra connect URL if not connected.",
-    inputSchema: { type: "object", properties: { token: { type: "string", description: "Optional Telegram Bot token to check" } } },
+    description:
+      "Check Telegram Bot connection status and return the one-click Yantra connect URL if not connected.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        token: { type: "string", description: "Optional Telegram Bot token to check" },
+      },
+    },
   },
   {
     name: "telegram_get_me",
     description: "Get info about the connected Telegram Bot (verifies the bot token).",
-    inputSchema: { type: "object", properties: { token: { type: "string", description: "Optional Telegram Bot token" } } },
+    inputSchema: {
+      type: "object",
+      properties: { token: { type: "string", description: "Optional Telegram Bot token" } },
+    },
   },
   {
     name: "telegram_get_updates",
-    description: "Fetch recent incoming Telegram messages/updates for the connected bot (use to discover chat IDs).",
+    description:
+      "Fetch recent incoming Telegram messages/updates for the connected bot (use to discover chat IDs).",
     inputSchema: {
       type: "object",
       properties: {
@@ -721,7 +818,8 @@ const TELEGRAM_TOOLS = [
   },
   {
     name: "telegram_send_message",
-    description: "Send a text message to a Telegram chat, group, or channel via the connected Telegram Bot.",
+    description:
+      "Send a text message to a Telegram chat, group, or channel via the connected Telegram Bot.",
     inputSchema: {
       type: "object",
       required: ["chatId", "text"],
@@ -757,7 +855,8 @@ const HUB_TOOLS = [
       properties: {
         query: {
           type: "string",
-          description: "Search term (min 3 characters, e.g. 'cloudflare', 'supabase', 'twitter', 'slack', 'postgres'). Omit to list latest servers.",
+          description:
+            "Search term (min 3 characters, e.g. 'cloudflare', 'supabase', 'twitter', 'slack', 'postgres'). Omit to list latest servers.",
         },
         limit: {
           type: "number",
@@ -797,8 +896,7 @@ const HUB_TOOLS = [
   },
   {
     name: "hub_call_remote_tool",
-    description:
-      "Invoke a tool on a remote MCP server through the MCP Hub gateway.",
+    description: "Invoke a tool on a remote MCP server through the MCP Hub gateway.",
     inputSchema: {
       type: "object",
       required: ["url", "toolName"],
@@ -830,7 +928,7 @@ function getGithubConnectInfo(env, returnTo = "/yantra") {
   const safeReturn = rawReturn.startsWith("/yantra") ? rawReturn : "/yantra";
   const oauthConfigured = Boolean(
     (env?.GITHUB_OAUTH_CLIENT_ID || env?.GITHUB_CLIENT_ID || "").trim() &&
-    (env?.GITHUB_OAUTH_CLIENT_SECRET || env?.GITHUB_CLIENT_SECRET || "").trim()
+      (env?.GITHUB_OAUTH_CLIENT_SECRET || env?.GITHUB_CLIENT_SECRET || "").trim(),
   );
   const connectUrl = oauthConfigured
     ? `${origin}/api/oauth/github/login?return_to=${encodeURIComponent(safeReturn)}`
@@ -851,9 +949,16 @@ function getAggregatorMeta(slug, url = "") {
 }
 
 function buildServiceConnectUrl(env, meta = {}) {
-  const { portalUrl, connectUrl: ghConnectUrl, oauthConfigured } = getGithubConnectInfo(env, meta.returnTo || "/yantra");
+  const {
+    portalUrl,
+    connectUrl: ghConnectUrl,
+    oauthConfigured,
+  } = getGithubConnectInfo(env, meta.returnTo || "/yantra");
   const slug = String(meta.slug || "").trim();
-  if ((slug === "github-remote-mcp" || slug === "github-mcp" || slug === "github") && oauthConfigured) {
+  if (
+    (slug === "github-remote-mcp" || slug === "github-mcp" || slug === "github") &&
+    oauthConfigured
+  ) {
     if (meta.reauthorize) {
       return `${ghConnectUrl}${ghConnectUrl.includes("?") ? "&" : "?"}reauthorize=1`;
     }
@@ -880,10 +985,10 @@ async function resolveTelegramToken(explicitToken, env, userSub) {
       const tgSrv = saved.find(
         (s) =>
           s.slug === "telegram-bot" ||
-          (s.slug && s.slug.includes("telegram") && s.bearerToken) ||
-          (s.url && s.url.includes("api.telegram.org"))
+          (s.slug?.includes("telegram") && s.bearerToken) ||
+          s.url?.includes("api.telegram.org"),
       );
-      if (tgSrv?.bearerToken && tgSrv.bearerToken.trim()) return tgSrv.bearerToken.trim();
+      if (tgSrv?.bearerToken?.trim()) return tgSrv.bearerToken.trim();
     } catch {}
   }
   return (env?.TELEGRAM_BOT_TOKEN || "").trim();
@@ -896,7 +1001,10 @@ async function callTelegramApi(token, method, payload) {
     init.headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(payload);
   }
-  const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/${method}`, init);
+  const res = await fetch(
+    `https://api.telegram.org/bot${encodeURIComponent(token)}/${method}`,
+    init,
+  );
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.ok) {
     throw new Error(`Telegram API ${res.status}: ${data.description || "Request failed"}`);
@@ -906,7 +1014,12 @@ async function callTelegramApi(token, method, payload) {
 
 async function executeTelegramTool(toolName, args, env, userSub) {
   const token = await resolveTelegramToken(args.token, env, userSub);
-  const connectUrl = buildServiceConnectUrl(env, { slug: "telegram-bot", name: "Telegram Bot", url: "https://api.telegram.org", authType: "bearer" });
+  const connectUrl = buildServiceConnectUrl(env, {
+    slug: "telegram-bot",
+    name: "Telegram Bot",
+    url: "https://api.telegram.org",
+    authType: "bearer",
+  });
   if (toolName === "telegram_connect_link") {
     return {
       connected: Boolean(token),
@@ -917,7 +1030,9 @@ async function executeTelegramTool(toolName, args, env, userSub) {
     };
   }
   if (!token) {
-    throw new Error(`Telegram Bot is not connected.\nNext step: Open ${connectUrl} to save your @BotFather Bot Token, or call \`hub_connect_service\` with \`slug: "telegram-bot"\` and \`bearerToken\`.`);
+    throw new Error(
+      `Telegram Bot is not connected.\nNext step: Open ${connectUrl} to save your @BotFather Bot Token, or call \`hub_connect_service\` with \`slug: "telegram-bot"\` and \`bearerToken\`.`,
+    );
   }
   if (toolName === "telegram_get_me") return callTelegramApi(token, "getMe");
   if (toolName === "telegram_get_updates") {
@@ -938,7 +1053,6 @@ async function executeTelegramTool(toolName, args, env, userSub) {
   throw new Error(`Unknown Telegram tool: ${toolName}`);
 }
 
-
 function formatGithubToolError(err, hasToken, env, toolName = "") {
   const rawMsg = err instanceof Error ? err.message : String(err || "GitHub tool failed");
   const { connectUrl } = getGithubConnectInfo(env, "/yantra");
@@ -952,9 +1066,12 @@ function formatGithubToolError(err, hasToken, env, toolName = "") {
   }
 
   if (/GitHub API (401|403)/.test(rawMsg)) {
-    const actionHint = toolName === "github_upsert_file" || toolName === "github_patch_file" || toolName === "github_trigger_workflow"
-      ? "reauthorize and grant repository write/workflow permissions"
-      : "reauthorize or verify token access";
+    const actionHint =
+      toolName === "github_upsert_file" ||
+      toolName === "github_patch_file" ||
+      toolName === "github_trigger_workflow"
+        ? "reauthorize and grant repository write/workflow permissions"
+        : "reauthorize or verify token access";
     return (
       `${rawMsg}\n` +
       `Next step: Call tool \`github_reauthorize_link\` or \`github_connect_link\` (with \`returnTo: "/yantra"\`) or open ${connectUrl} to ${actionHint} before retrying.`
@@ -969,7 +1086,9 @@ function inferServiceMeta(targetKeyOrUrl, matchedServer = null) {
     const cat = MCP_CATALOG.find(
       (c) =>
         c.slug === matchedServer.slug ||
-        (matchedServer.url && c.defaultUrl && matchedServer.url.toLowerCase().includes(new URL(c.defaultUrl).hostname))
+        (matchedServer.url &&
+          c.defaultUrl &&
+          matchedServer.url.toLowerCase().includes(new URL(c.defaultUrl).hostname)),
     );
     return {
       name: matchedServer.name || cat?.name || matchedServer.slug || "this MCP service",
@@ -978,14 +1097,18 @@ function inferServiceMeta(targetKeyOrUrl, matchedServer = null) {
       authHint: cat?.authHint || "valid Bearer token or OAuth credentials",
     };
   }
-  const needle = String(targetKeyOrUrl || "").trim().toLowerCase();
+  const needle = String(targetKeyOrUrl || "")
+    .trim()
+    .toLowerCase();
   if (!needle) return null;
   const cat = MCP_CATALOG.find(
     (c) =>
       c.slug.toLowerCase() === needle ||
       c.name.toLowerCase().includes(needle) ||
       needle.includes(c.slug.replace(/-mcp(-bridge)?$/, "")) ||
-      (c.defaultUrl && !c.defaultUrl.includes("your-") && needle.includes(c.defaultUrl.replace(/^https?:\/\//, "").split("/")[0]))
+      (c.defaultUrl &&
+        !c.defaultUrl.includes("your-") &&
+        needle.includes(c.defaultUrl.replace(/^https?:\/\//, "").split("/")[0])),
   );
   if (!cat) return null;
   return {
@@ -998,7 +1121,7 @@ function inferServiceMeta(targetKeyOrUrl, matchedServer = null) {
 
 function isAuthFailureText(msg) {
   return /HTTP (401|403)|\b(401|403)\b|unauthorized|forbidden|invalid[_ ]?token|expired[_ ]?token|missing[_ ]?(token|auth|credentials)|authentication (failed|required)|bearer|oauth/i.test(
-    String(msg || "")
+    String(msg || ""),
   );
 }
 
@@ -1009,7 +1132,14 @@ function enrichRemoteToolResult(resData, serviceMeta, env, toolName) {
     : [];
   const combined = textParts.join("\n");
   if (!isAuthFailureText(combined) || combined.includes("Next step:")) return resData;
-  const guided = formatHubToolError(new Error(combined), toolName, { url: serviceMeta?.url }, env, {}, serviceMeta);
+  const guided = formatHubToolError(
+    new Error(combined),
+    toolName,
+    { url: serviceMeta?.url },
+    env,
+    {},
+    serviceMeta,
+  );
   return {
     ...resData,
     content: [{ type: "text", text: guided }],
@@ -1023,9 +1153,19 @@ function formatHubToolError(err, toolName, args, env, authCtx, serviceMeta = nul
   const targetUrl = String(args?.url || serviceMeta?.url || "").toLowerCase();
   const targetKey = String(args?.serverId || args?.url || "").trim();
   const resolvedMeta = serviceMeta || inferServiceMeta(targetKey);
-  const isGithubContext = toolName.startsWith("github_") || targetUrl.includes("github") || resolvedMeta?.slug === "github-remote-mcp";
+  const isGithubContext =
+    toolName.startsWith("github_") ||
+    targetUrl.includes("github") ||
+    resolvedMeta?.slug === "github-remote-mcp";
 
-  if (/OAuth user session required/i.test(rawMsg) || (!authCtx?.userSub && (toolName === "hub_list_saved_servers" || toolName === "hub_call_saved_tool" || toolName === "hub_sync_saved_server" || toolName === "hub_search_tools"))) {
+  if (
+    /OAuth user session required/i.test(rawMsg) ||
+    (!authCtx?.userSub &&
+      (toolName === "hub_list_saved_servers" ||
+        toolName === "hub_call_saved_tool" ||
+        toolName === "hub_sync_saved_server" ||
+        toolName === "hub_search_tools"))
+  ) {
     return (
       `${rawMsg}\n` +
       `Next step: Sign in to Vidhak Yantra at ${portalUrl} (or open ${connectUrl} to connect your account) before calling ${toolName}.`
@@ -1054,9 +1194,13 @@ function formatHubToolError(err, toolName, args, env, authCtx, serviceMeta = nul
   }
 
   if (isAuthFailureText(rawMsg)) {
-    const svcName = resolvedMeta?.name || (args?.serverId ? `server "${args.serverId}"` : "this MCP server");
+    const svcName =
+      resolvedMeta?.name || (args?.serverId ? `server "${args.serverId}"` : "this MCP server");
     const hint = resolvedMeta?.authHint ? ` (${resolvedMeta.authHint})` : "";
-    const directUrl = buildServiceConnectUrl(env, { ...(resolvedMeta || { name: svcName, url: args?.url || "" }), reauthorize: true });
+    const directUrl = buildServiceConnectUrl(env, {
+      ...(resolvedMeta || { name: svcName, url: args?.url || "" }),
+      reauthorize: true,
+    });
     return (
       `${rawMsg}\n` +
       `Next step: ${svcName} requires authentication or reauthorization${hint}. Call \`hub_reauthorize_service\` (or \`hub_connect_service\`) or open ${directUrl} to update credentials directly, then retry ${toolName}.`
@@ -1074,11 +1218,11 @@ async function resolveGithubToken(explicitToken, env, userSub) {
       const saved = await listUserSavedMcps(env, userSub);
       const ghSrv = saved.find(
         (s) =>
-          (s.slug && s.slug.includes("github")) ||
-          (s.name && s.name.toLowerCase().includes("github")) ||
-          (s.url && s.url.includes("github"))
+          s.slug?.includes("github") ||
+          s.name?.toLowerCase().includes("github") ||
+          s.url?.includes("github"),
       );
-      if (ghSrv?.bearerToken && ghSrv.bearerToken.trim()) {
+      if (ghSrv?.bearerToken?.trim()) {
         return ghSrv.bearerToken.trim();
       }
     } catch {}
@@ -1095,7 +1239,8 @@ async function callGithubRest(token, method, apiPath, jsonBody) {
     "X-GitHub-Api-Version": "2022-11-28",
   };
   if (token) {
-    headers.Authorization = token.startsWith("Bearer ") || token.startsWith("token ") ? token : `Bearer ${token}`;
+    headers.Authorization =
+      token.startsWith("Bearer ") || token.startsWith("token ") ? token : `Bearer ${token}`;
   }
   const init = { method: (method || "GET").toUpperCase(), headers };
   if (jsonBody !== undefined && init.method !== "GET" && init.method !== "HEAD") {
@@ -1110,7 +1255,9 @@ async function callGithubRest(token, method, apiPath, jsonBody) {
   if (ct.includes("application/json")) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(`GitHub API ${res.status}: ${data.message || JSON.stringify(data).slice(0, 300)}`);
+      throw new Error(
+        `GitHub API ${res.status}: ${data.message || JSON.stringify(data).slice(0, 300)}`,
+      );
     }
     return { ok: true, status: res.status, data };
   }
@@ -1127,16 +1274,20 @@ async function executeGithubTool(toolName, args, env, userSub) {
   const repo = String(args.repo || "").trim();
 
   if (toolName === "github_list_repos") {
-    const filterType = String(args.type || "").trim().toLowerCase();
+    const filterType = String(args.type || "")
+      .trim()
+      .toLowerCase();
     if (!token && filterType === "private") {
       const origin = (env?.YANTRA_BASE_ORIGIN || "https://vidhak.com/yantra").replace(/\/+$/, "");
       const ghOauthConfigured = Boolean(
         (env?.GITHUB_OAUTH_CLIENT_ID || env?.GITHUB_CLIENT_ID || "").trim() &&
-        (env?.GITHUB_OAUTH_CLIENT_SECRET || env?.GITHUB_CLIENT_SECRET || "").trim()
+          (env?.GITHUB_OAUTH_CLIENT_SECRET || env?.GITHUB_CLIENT_SECRET || "").trim(),
       );
-      const link = ghOauthConfigured ? `${origin}/api/oauth/github/login?return_to=%2Fyantra` : origin;
+      const link = ghOauthConfigured
+        ? `${origin}/api/oauth/github/login?return_to=%2Fyantra`
+        : origin;
       throw new Error(
-        `github_list_repos with type=private needs a GitHub token: connect GitHub at ${link}, pass \`token\`, or set GITHUB_TOKEN on vidhak-yantra-proxy.`
+        `github_list_repos with type=private needs a GitHub token: connect GitHub at ${link}, pass \`token\`, or set GITHUB_TOKEN on vidhak-yantra-proxy.`,
       );
     }
     const perPage = Math.min(Number(args.perPage) || 30, 100);
@@ -1149,7 +1300,11 @@ async function executeGithubTool(toolName, args, env, userSub) {
     const r = await callGithubRest(token, "GET", path);
     const items = Array.isArray(r.data) ? r.data : [];
     const filtered = owner
-      ? items.filter((x) => String(x.owner?.login || x.full_name?.split("/")[0] || "").toLowerCase() === owner.toLowerCase())
+      ? items.filter(
+          (x) =>
+            String(x.owner?.login || x.full_name?.split("/")[0] || "").toLowerCase() ===
+            owner.toLowerCase(),
+        )
       : items;
     return filtered.slice(0, perPage).map((x) => ({
       name: x.name,
@@ -1165,9 +1320,21 @@ async function executeGithubTool(toolName, args, env, userSub) {
   if (toolName === "github_get_repo") {
     if (!owner || !repo) throw new Error("owner and repo are required");
     const [repoRes, branchesRes, workflowsRes] = await Promise.all([
-      callGithubRest(token, "GET", `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`),
-      callGithubRest(token, "GET", `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches?per_page=50`).catch(() => ({ data: [] })),
-      callGithubRest(token, "GET", `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows?per_page=50`).catch(() => ({ data: { workflows: [] } })),
+      callGithubRest(
+        token,
+        "GET",
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
+      ),
+      callGithubRest(
+        token,
+        "GET",
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches?per_page=50`,
+      ).catch(() => ({ data: [] })),
+      callGithubRest(
+        token,
+        "GET",
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows?per_page=50`,
+      ).catch(() => ({ data: { workflows: [] } })),
     ]);
     return {
       repo: repoRes.data,
@@ -1177,17 +1344,20 @@ async function executeGithubTool(toolName, args, env, userSub) {
   }
 
   if (toolName === "github_get_file") {
-    if (!owner || !repo || args.path === undefined) throw new Error("owner, repo, and path are required");
+    if (!owner || !repo || args.path === undefined)
+      throw new Error("owner, repo, and path are required");
     const cleanPath = String(args.path).replace(/^\/+/, "");
     const refQuery = args.ref ? `?ref=${encodeURIComponent(String(args.ref))}` : "";
     const r = await callGithubRest(
       token,
       "GET",
-      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${cleanPath}${refQuery}`
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${cleanPath}${refQuery}`,
     );
     if (r.data && !Array.isArray(r.data) && r.data.encoding === "base64" && r.data.content) {
       const b64 = String(r.data.content).replace(/\s+/g, "");
-      const decoded = new TextDecoder().decode(b64urlDecodeToBytes(b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")));
+      const decoded = new TextDecoder().decode(
+        b64urlDecodeToBytes(b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")),
+      );
       return {
         path: r.data.path,
         sha: r.data.sha,
@@ -1209,7 +1379,7 @@ async function executeGithubTool(toolName, args, env, userSub) {
       const existing = await callGithubRest(
         token,
         "GET",
-        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${cleanPath}${refQuery}`
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${cleanPath}${refQuery}`,
       ).catch(() => null);
       if (existing?.data?.sha) sha = existing.data.sha;
     }
@@ -1223,7 +1393,7 @@ async function executeGithubTool(toolName, args, env, userSub) {
       token,
       "PUT",
       `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${cleanPath}`,
-      payload
+      payload,
     );
     return {
       path: r.data?.content?.path || cleanPath,
@@ -1235,37 +1405,55 @@ async function executeGithubTool(toolName, args, env, userSub) {
 
   if (toolName === "github_patch_file") {
     const expectedSha = typeof args.expectedSha === "string" ? args.expectedSha.trim() : "";
-    if (!owner || !repo || !args.path || !expectedSha || !args.message || !Array.isArray(args.edits) || args.edits.length === 0) {
-      throw new Error("owner, repo, path, expectedSha, edits (non-empty array), and message are required");
+    if (
+      !owner ||
+      !repo ||
+      !args.path ||
+      !expectedSha ||
+      !args.message ||
+      !Array.isArray(args.edits) ||
+      args.edits.length === 0
+    ) {
+      throw new Error(
+        "owner, repo, path, expectedSha, edits (non-empty array), and message are required",
+      );
     }
     const cleanPath = String(args.path).replace(/^\/+/, "");
     const refQuery = args.branch ? `?ref=${encodeURIComponent(String(args.branch))}` : "";
     const existing = await callGithubRest(
       token,
       "GET",
-      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${cleanPath}${refQuery}`
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${cleanPath}${refQuery}`,
     );
     if (!existing?.data || Array.isArray(existing.data) || !existing.data.sha) {
       throw new Error(`Target path is not a file: ${cleanPath}`);
     }
     if (existing.data.sha !== expectedSha) {
-      throw new Error(`SHA mismatch for ${cleanPath}: expected ${expectedSha}, got ${existing.data.sha}; re-read the file before patching`);
+      throw new Error(
+        `SHA mismatch for ${cleanPath}: expected ${expectedSha}, got ${existing.data.sha}; re-read the file before patching`,
+      );
     }
-    let b64Raw = existing.data.encoding === "base64" && existing.data.content ? String(existing.data.content) : "";
+    let b64Raw =
+      existing.data.encoding === "base64" && existing.data.content
+        ? String(existing.data.content)
+        : "";
     if (!b64Raw) {
       const blobRes = await callGithubRest(
         token,
         "GET",
-        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/blobs/${encodeURIComponent(existing.data.sha)}`
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/blobs/${encodeURIComponent(existing.data.sha)}`,
       );
-      b64Raw = blobRes?.data?.encoding === "base64" && blobRes?.data?.content ? String(blobRes.data.content) : "";
+      b64Raw =
+        blobRes?.data?.encoding === "base64" && blobRes?.data?.content
+          ? String(blobRes.data.content)
+          : "";
     }
     if (!b64Raw) {
       throw new Error(`Unable to read base64 content for ${cleanPath}`);
     }
     const cleanB64 = b64Raw.replace(/\s+/g, "");
     const originalText = new TextDecoder().decode(
-      b64urlDecodeToBytes(cleanB64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""))
+      b64urlDecodeToBytes(cleanB64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")),
     );
     let updatedText = originalText;
     for (let i = 0; i < args.edits.length; i++) {
@@ -1276,14 +1464,25 @@ async function executeGithubTool(toolName, args, env, userSub) {
       const endLine = edit.endLine;
       const replaceAll = Boolean(edit.replaceAll);
       if (typeof search !== "string" || search.length === 0 || typeof replace !== "string") {
-        throw new Error(`Edit #${i + 1}: search (non-empty string) and replace (string) are required`);
+        throw new Error(
+          `Edit #${i + 1}: search (non-empty string) and replace (string) are required`,
+        );
       }
-      if (!Number.isInteger(startLine) || !Number.isInteger(endLine) || startLine < 1 || endLine < startLine) {
-        throw new Error(`Edit #${i + 1}: startLine and endLine must be 1-based integers with endLine >= startLine`);
+      if (
+        !Number.isInteger(startLine) ||
+        !Number.isInteger(endLine) ||
+        startLine < 1 ||
+        endLine < startLine
+      ) {
+        throw new Error(
+          `Edit #${i + 1}: startLine and endLine must be 1-based integers with endLine >= startLine`,
+        );
       }
       const lines = updatedText.match(/[^\n]*\n|[^\n]+/g) || [];
       if (startLine > lines.length) {
-        throw new Error(`Edit #${i + 1}: startLine ${startLine} exceeds file length (${lines.length} lines) in ${cleanPath}`);
+        throw new Error(
+          `Edit #${i + 1}: startLine ${startLine} exceeds file length (${lines.length} lines) in ${cleanPath}`,
+        );
       }
       const clampedEnd = Math.min(endLine, lines.length);
       const before = lines.slice(0, startLine - 1).join("");
@@ -1292,12 +1491,18 @@ async function executeGithubTool(toolName, args, env, userSub) {
       const parts = windowText.split(search);
       const count = parts.length - 1;
       if (count === 0) {
-        throw new Error(`Edit #${i + 1}: search string not found in ${cleanPath} within lines ${startLine}-${endLine}`);
+        throw new Error(
+          `Edit #${i + 1}: search string not found in ${cleanPath} within lines ${startLine}-${endLine}`,
+        );
       }
       if (!replaceAll && count > 1) {
-        throw new Error(`Edit #${i + 1}: search string matched ${count} times in ${cleanPath} within lines ${startLine}-${endLine}; narrow the line range, provide more context, or set replaceAll: true`);
+        throw new Error(
+          `Edit #${i + 1}: search string matched ${count} times in ${cleanPath} within lines ${startLine}-${endLine}; narrow the line range, provide more context, or set replaceAll: true`,
+        );
       }
-      const nextWindow = replaceAll ? parts.join(replace) : windowText.replace(search, () => replace);
+      const nextWindow = replaceAll
+        ? parts.join(replace)
+        : windowText.replace(search, () => replace);
       updatedText = before + nextWindow + after;
     }
     if (updatedText === originalText) {
@@ -1318,7 +1523,7 @@ async function executeGithubTool(toolName, args, env, userSub) {
       token,
       "PUT",
       `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${cleanPath}`,
-      payload
+      payload,
     );
     return {
       changed: true,
@@ -1335,7 +1540,7 @@ async function executeGithubTool(toolName, args, env, userSub) {
     const r = await callGithubRest(
       token,
       "GET",
-      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows?per_page=100`
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows?per_page=100`,
     );
     return r.data;
   }
@@ -1351,7 +1556,7 @@ async function executeGithubTool(toolName, args, env, userSub) {
       token,
       "POST",
       `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${wf}/dispatches`,
-      body
+      body,
     );
     return { triggered: true, owner, repo, workflowId: args.workflowId, ref: args.ref };
   }
@@ -1387,8 +1592,16 @@ async function executeGithubTool(toolName, args, env, userSub) {
     if (!owner || !repo || !args.runId) throw new Error("owner, repo, and runId are required");
     const runId = encodeURIComponent(String(args.runId));
     const [runRes, jobsRes] = await Promise.all([
-      callGithubRest(token, "GET", `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/runs/${runId}`),
-      callGithubRest(token, "GET", `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/runs/${runId}/jobs?per_page=100`),
+      callGithubRest(
+        token,
+        "GET",
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/runs/${runId}`,
+      ),
+      callGithubRest(
+        token,
+        "GET",
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/runs/${runId}/jobs?per_page=100`,
+      ),
     ]);
     const out = {
       run: {
@@ -1415,7 +1628,7 @@ async function executeGithubTool(toolName, args, env, userSub) {
       const logsRes = await callGithubRest(
         token,
         "GET",
-        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/runs/${runId}/logs`
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/runs/${runId}/logs`,
       ).catch((e) => ({ error: e.message }));
       out.logs = logsRes.text || logsRes.data || logsRes;
     }
@@ -1429,15 +1642,11 @@ async function executeGithubTool(toolName, args, env, userSub) {
     const runId = encodeURIComponent(String(args.runId));
     const act = String(args.action).trim();
     const suffix =
-      act === "cancel"
-        ? "cancel"
-        : act === "rerun-failed-jobs"
-        ? "rerun-failed-jobs"
-        : "rerun";
+      act === "cancel" ? "cancel" : act === "rerun-failed-jobs" ? "rerun-failed-jobs" : "rerun";
     await callGithubRest(
       token,
       "POST",
-      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/runs/${runId}/${suffix}`
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/runs/${runId}/${suffix}`,
     );
     return { ok: true, runId: args.runId, action: suffix };
   }
@@ -1450,7 +1659,7 @@ async function executeGithubTool(toolName, args, env, userSub) {
     const r = await callGithubRest(
       token,
       "GET",
-      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${kind}?state=${encodeURIComponent(String(state))}&per_page=${perPage}`
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${kind}?state=${encodeURIComponent(String(state))}&per_page=${perPage}`,
     );
     return (Array.isArray(r.data) ? r.data : []).map((item) => ({
       number: item.number,
@@ -1479,7 +1688,7 @@ async function executeGithubTool(toolName, args, env, userSub) {
           body: args.body ? String(args.body) : "",
           head: String(args.head),
           base: String(args.base),
-        }
+        },
       );
       return { number: r.data?.number, html_url: r.data?.html_url, state: r.data?.state };
     }
@@ -1490,7 +1699,7 @@ async function executeGithubTool(toolName, args, env, userSub) {
       token,
       "POST",
       `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues`,
-      payload
+      payload,
     );
     return { number: r.data?.number, html_url: r.data?.html_url, state: r.data?.state };
   }
@@ -1509,14 +1718,12 @@ async function executeGithubTool(toolName, args, env, userSub) {
     const safeReturn = rawReturn.startsWith("/yantra") ? rawReturn : "/yantra";
     const ghOauthConfigured = Boolean(
       (env?.GITHUB_OAUTH_CLIENT_ID || env?.GITHUB_CLIENT_ID || "").trim() &&
-      (env?.GITHUB_OAUTH_CLIENT_SECRET || env?.GITHUB_CLIENT_SECRET || "").trim()
+        (env?.GITHUB_OAUTH_CLIENT_SECRET || env?.GITHUB_CLIENT_SECRET || "").trim(),
     );
     const connectUrl = ghOauthConfigured
       ? `${origin}/api/oauth/github/login?return_to=${encodeURIComponent(safeReturn)}`
       : `${origin}`;
-    const reauthorizeUrl = ghOauthConfigured
-      ? `${connectUrl}&reauthorize=1`
-      : `${origin}`;
+    const reauthorizeUrl = ghOauthConfigured ? `${connectUrl}&reauthorize=1` : `${origin}`;
     return {
       connected,
       reauthorize: isReauth,
@@ -1538,7 +1745,6 @@ async function executeGithubTool(toolName, args, env, userSub) {
 
   throw new Error(`Unknown GitHub tool: ${toolName}`);
 }
-
 
 function jsonResponse(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
@@ -1580,7 +1786,7 @@ async function hmacSha256(secret, dataStr) {
     enc.encode(secret),
     { name: "HMAC", hash: "SHA-256" },
     false,
-    ["sign"]
+    ["sign"],
   );
   const sig = await crypto.subtle.sign("HMAC", key, enc.encode(dataStr));
   return b64urlEncode(new Uint8Array(sig));
@@ -1625,11 +1831,21 @@ async function verifyPkceS256(verifier, challenge) {
 }
 
 async function getSigningSecret(env) {
-  const base = (env?.YANTRA_SIGNING_KEY || env?.GOOGLE_CLIENT_SECRET || env?.TIDB_PASSWORD || "").trim();
+  const base = (
+    env?.YANTRA_SIGNING_KEY ||
+    env?.GOOGLE_CLIENT_SECRET ||
+    env?.TIDB_PASSWORD ||
+    ""
+  ).trim();
   if (!base) {
-    throw new Error("Signing secret not configured (set YANTRA_SIGNING_KEY or GOOGLE_CLIENT_SECRET)");
+    throw new Error(
+      "Signing secret not configured (set YANTRA_SIGNING_KEY or GOOGLE_CLIENT_SECRET)",
+    );
   }
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`yantra-oauth:${base}`));
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`yantra-oauth:${base}`),
+  );
   return b64urlEncode(new Uint8Array(digest));
 }
 
@@ -1637,9 +1853,12 @@ async function getAesCryptoKey(env) {
   const aesSecret = (env?.YANTRA_AES_KEY || "").trim();
   const tidbPw = (env?.TIDB_PASSWORD || "").trim();
   const googleSecret = (env?.GOOGLE_CLIENT_SECRET || "").trim();
-  const base = aesSecret || (tidbPw && googleSecret ? `${tidbPw}:${googleSecret}:yantra-aes-v1` : "");
+  const base =
+    aesSecret || (tidbPw && googleSecret ? `${tidbPw}:${googleSecret}:yantra-aes-v1` : "");
   if (!base) {
-    throw new Error("Encryption key not configured (set YANTRA_AES_KEY or TIDB_PASSWORD + GOOGLE_CLIENT_SECRET)");
+    throw new Error(
+      "Encryption key not configured (set YANTRA_AES_KEY or TIDB_PASSWORD + GOOGLE_CLIENT_SECRET)",
+    );
   }
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(base));
   return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
@@ -1675,10 +1894,10 @@ function sqlVal(v) {
   if (typeof v === "boolean") return v ? "1" : "0";
   const escaped = String(v)
     .replace(/\\/g, "\\\\")
-    .replace(/\u0000/g, "\\0")
+    .replaceAll("\u0000", "\\0")
     .replace(/\n/g, "\\n")
     .replace(/\r/g, "\\r")
-    .replace(/\x1a/g, "\\Z")
+    .replaceAll("\x1a", "\\Z")
     .replace(/'/g, "\\'")
     .replace(/"/g, '\\"');
   return `'${escaped}'`;
@@ -1747,7 +1966,7 @@ async function ensureTidbSchema(env) {
       updated_at BIGINT NOT NULL,
       INDEX idx_user_mcp_sub (user_sub)
     )`,
-    dbIdent
+    dbIdent,
   );
   await execTidbSql(
     env,
@@ -1763,7 +1982,7 @@ async function ensureTidbSchema(env) {
       INDEX idx_user_tools_sub (user_sub),
       INDEX idx_user_tools_srv (user_sub, server_id)
     )`,
-    dbIdent
+    dbIdent,
   );
   tidbSchemaReady = true;
   return true;
@@ -1777,7 +1996,7 @@ async function syncServerToolsToTidb(env, userSub, server, tools) {
   await execTidbSql(
     env,
     `DELETE FROM \`${dbIdent}\`.user_mcp_tools WHERE user_sub = ${sqlVal(userSub)} AND server_id = ${sqlVal(server.id)}`,
-    dbIdent
+    dbIdent,
   );
   const now = Date.now();
   const batchSize = 50;
@@ -1794,7 +2013,7 @@ async function syncServerToolsToTidb(env, userSub, server, tools) {
       await execTidbSql(
         env,
         `INSERT INTO \`${dbIdent}\`.user_mcp_tools (id, user_sub, server_id, server_name, tool_name, description, input_schema_json, updated_at) VALUES ${values.join(", ")}`,
-        dbIdent
+        dbIdent,
       );
     }
   }
@@ -1812,7 +2031,9 @@ async function searchUserToolsInTidb(env, userSub, query, serverId, limit = 10) 
   if (serverId) clauses.push(`server_id = ${sqlVal(String(serverId).trim())}`);
   if (q) {
     const likePattern = `%${q.replace(/[%_]/g, "\\$&")}%`;
-    clauses.push(`(tool_name LIKE ${sqlVal(likePattern)} OR description LIKE ${sqlVal(likePattern)} OR server_name LIKE ${sqlVal(likePattern)})`);
+    clauses.push(
+      `(tool_name LIKE ${sqlVal(likePattern)} OR description LIKE ${sqlVal(likePattern)} OR server_name LIKE ${sqlVal(likePattern)})`,
+    );
   }
   const { rows } = await execTidbSql(
     env,
@@ -1821,11 +2042,13 @@ async function searchUserToolsInTidb(env, userSub, query, serverId, limit = 10) 
      WHERE ${clauses.join(" AND ")}
      ORDER BY updated_at DESC
      LIMIT ${safeLimit}`,
-    dbIdent
+    dbIdent,
   );
   return rows.map((r) => {
     let inputSchema = {};
-    try { inputSchema = JSON.parse(r.input_schema_json || "{}"); } catch {}
+    try {
+      inputSchema = JSON.parse(r.input_schema_json || "{}");
+    } catch {}
     return {
       serverId: r.server_id,
       serverName: r.server_name,
@@ -1839,18 +2062,23 @@ async function searchUserToolsInTidb(env, userSub, query, serverId, limit = 10) 
 async function searchOfficialMcpRegistry({ query = "", limit = 20, cursor = "" }) {
   const q = String(query || "").trim();
   if (q && q.length < 3) {
-    throw new Error("Search query must be at least 3 characters (or omit query to list latest servers)");
+    throw new Error(
+      "Search query must be at least 3 characters (or omit query to list latest servers)",
+    );
   }
   const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 50);
   const qs = new URLSearchParams({ limit: String(safeLimit) });
   if (q) qs.set("search", q);
   if (cursor) qs.set("cursor", String(cursor).trim());
-  const res = await fetch(`https://registry.modelcontextprotocol.io/v0.1/servers?${qs.toString()}`, {
-    headers: {
-      Accept: "application/json",
-      "User-Agent": "vidhak-yantra-mcp-hub",
+  const res = await fetch(
+    `https://registry.modelcontextprotocol.io/v0.1/servers?${qs.toString()}`,
+    {
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "vidhak-yantra-mcp-hub",
+      },
     },
-  });
+  );
   if (!res.ok) {
     throw new Error(`Official MCP Registry HTTP ${res.status}`);
   }
@@ -1892,7 +2120,7 @@ async function listUserSavedMcps(env, userSub) {
      FROM \`${dbIdent}\`.user_mcp_connections
      WHERE user_sub = ${sqlVal(userSub)}
      ORDER BY created_at ASC`,
-    dbIdent
+    dbIdent,
   );
   const out = [];
   for (const row of rows) {
@@ -1943,12 +2171,12 @@ async function upsertUserSavedMcp(env, user, srv) {
       customHeaders: srv.customHeaders || null,
       sessionId: srv.sessionId || "",
     },
-    env
+    env,
   );
   const existingRows = await execTidbSql(
     env,
     `SELECT user_sub FROM \`${dbIdent}\`.user_mcp_connections WHERE id = ${sqlVal(id)} LIMIT 1`,
-    dbIdent
+    dbIdent,
   );
   if (existingRows.rows.length > 0 && existingRows.rows[0].user_sub !== user.sub) {
     throw new Error("Forbidden: saved MCP connection belongs to another user");
@@ -1981,7 +2209,7 @@ async function upsertUserSavedMcp(env, user, srv) {
       encrypted_secret = VALUES(encrypted_secret),
       iv = VALUES(iv),
       updated_at = VALUES(updated_at)`,
-    dbIdent
+    dbIdent,
   );
   return id;
 }
@@ -1994,12 +2222,12 @@ async function deleteUserSavedMcp(env, userSub, id) {
   await execTidbSql(
     env,
     `DELETE FROM \`${dbIdent}\`.user_mcp_connections WHERE id = ${sqlVal(id)} AND user_sub = ${sqlVal(userSub)}`,
-    dbIdent
+    dbIdent,
   );
   await execTidbSql(
     env,
     `DELETE FROM \`${dbIdent}\`.user_mcp_tools WHERE server_id = ${sqlVal(id)} AND user_sub = ${sqlVal(userSub)}`,
-    dbIdent
+    dbIdent,
   ).catch(() => {});
 }
 
@@ -2021,7 +2249,7 @@ async function getAuthenticatedUser(request, env) {
   if (!cookieToken) return null;
   const secret = await getSigningSecret(env);
   const payload = await verifyPayload(cookieToken, secret);
-  if (!payload || payload.type !== "user_session") return null;
+  if (payload?.type !== "user_session") return null;
   return {
     sub: payload.sub,
     email: payload.email,
@@ -2041,7 +2269,7 @@ function escapeHtml(str) {
 async function getAuthContext(request, env) {
   const staticKey = (env?.MCP_HUB_ACCESS_KEY || "").trim();
   const googleConfigured = Boolean(
-    (env?.GOOGLE_CLIENT_ID || "").trim() && (env?.GOOGLE_CLIENT_SECRET || "").trim()
+    (env?.GOOGLE_CLIENT_ID || "").trim() && (env?.GOOGLE_CLIENT_SECRET || "").trim(),
   );
   const allowPublic = (env?.MCP_HUB_PUBLIC || "").trim().toLowerCase() === "true";
   const auth = request.headers.get("Authorization") || "";
@@ -2061,7 +2289,7 @@ async function getAuthContext(request, env) {
   return { authorized: false, userSub: "" };
 }
 
-async function isAuthorized(request, env) {
+async function _isAuthorized(request, env) {
   const ctx = await getAuthContext(request, env);
   return ctx.authorized;
 }
@@ -2077,7 +2305,7 @@ function buildRemoteHeaders(opts, extraHeaders = {}) {
   }
   if (opts.authType === "bearer" && opts.bearerToken && opts.bearerToken.trim()) {
     const t = opts.bearerToken.trim();
-    headers["Authorization"] = t.startsWith("Bearer ") ? t : `Bearer ${t}`;
+    headers.Authorization = t.startsWith("Bearer ") ? t : `Bearer ${t}`;
   } else if (opts.authType === "custom-headers" && opts.customHeaders) {
     for (const [k, v] of Object.entries(opts.customHeaders)) {
       if (k.trim() && v !== undefined) headers[k.trim()] = String(v);
@@ -2097,14 +2325,18 @@ function parseSsePayloads(rawText) {
       const payload = buf.join("\n").trim();
       buf.length = 0;
       if (payload && payload !== "[DONE]") {
-        try { lastParsed = JSON.parse(payload); } catch {}
+        try {
+          lastParsed = JSON.parse(payload);
+        } catch {}
       }
     }
   }
   if (buf.length > 0) {
     const payload = buf.join("\n").trim();
     if (payload && payload !== "[DONE]") {
-      try { lastParsed = JSON.parse(payload); } catch {}
+      try {
+        lastParsed = JSON.parse(payload);
+      } catch {}
     }
   }
   return lastParsed;
@@ -2133,7 +2365,7 @@ function assertSafeRemoteUrl(rawUrl) {
 
 function isSessionExpiredError(err) {
   return /HTTP (400|404|410)\b|session.{0,24}(expired|invalid|not found|unknown|missing|required)|invalid.{0,20}session|mcp-session-id/i.test(
-    String(err instanceof Error ? err.message : err || "")
+    String(err instanceof Error ? err.message : err || ""),
   );
 }
 
@@ -2150,7 +2382,7 @@ async function sendRemoteJsonRpc(opts, method, params, isNotification = false) {
     const targetUrl = assertSafeRemoteUrl(
       /^https:\/\/api\.github\.com\/?$/i.test(String(opts.url || "").trim())
         ? "https://api.githubcopilot.com/mcp/"
-        : opts.url
+        : opts.url,
     );
     const res = await fetch(targetUrl, {
       method: "POST",
@@ -2159,13 +2391,13 @@ async function sendRemoteJsonRpc(opts, method, params, isNotification = false) {
       signal: controller.signal,
     });
     const newSessionId =
-      res.headers.get("mcp-session-id") ||
-      res.headers.get("Mcp-Session-Id") ||
-      opts.sessionId;
+      res.headers.get("mcp-session-id") || res.headers.get("Mcp-Session-Id") || opts.sessionId;
 
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
-      throw new Error(`HTTP ${res.status} ${res.statusText}${errText ? `: ${errText.slice(0, 300)}` : ""}`);
+      throw new Error(
+        `HTTP ${res.status} ${res.statusText}${errText ? `: ${errText.slice(0, 300)}` : ""}`,
+      );
     }
     if (isNotification || res.status === 202 || res.status === 204) {
       return { data: null, sessionId: newSessionId };
@@ -2174,9 +2406,10 @@ async function sendRemoteJsonRpc(opts, method, params, isNotification = false) {
     const text = await res.text();
     if (!text.trim()) return { data: null, sessionId: newSessionId };
 
-    const rpc = ct.includes("text/event-stream") || text.includes("data:")
-      ? parseSsePayloads(text)
-      : JSON.parse(text);
+    const rpc =
+      ct.includes("text/event-stream") || text.includes("data:")
+        ? parseSsePayloads(text)
+        : JSON.parse(text);
 
     if (!rpc) throw new Error("Received empty or unparseable MCP response");
     if (rpc.error) throw new Error(`MCP Error ${rpc.error.code}: ${rpc.error.message}`);
@@ -2224,7 +2457,12 @@ async function initRemoteMcpSession(opts) {
   });
   const sessionId = initRes.sessionId || "";
   if (sessionId) {
-    await sendRemoteJsonRpc({ ...cleanOpts, sessionId }, "notifications/initialized", {}, true).catch(() => null);
+    await sendRemoteJsonRpc(
+      { ...cleanOpts, sessionId },
+      "notifications/initialized",
+      {},
+      true,
+    ).catch(() => null);
   }
   return sessionId;
 }
@@ -2244,10 +2482,14 @@ async function callRemoteMcpToolWithSession(opts, toolName, args, onSessionUpdat
     if (activeSessionId && onSessionUpdate) await onSessionUpdate(activeSessionId);
   }
   try {
-    const res = await sendRemoteJsonRpc({ ...opts, sessionId: activeSessionId || undefined }, "tools/call", {
-      name: toolName,
-      arguments: args,
-    });
+    const res = await sendRemoteJsonRpc(
+      { ...opts, sessionId: activeSessionId || undefined },
+      "tools/call",
+      {
+        name: toolName,
+        arguments: args,
+      },
+    );
     if (res.sessionId && res.sessionId !== activeSessionId && onSessionUpdate) {
       await onSessionUpdate(res.sessionId);
     }
@@ -2258,10 +2500,14 @@ async function callRemoteMcpToolWithSession(opts, toolName, args, onSessionUpdat
     if (onSessionUpdate && freshSessionId !== activeSessionId) {
       await onSessionUpdate(freshSessionId);
     }
-    const retryRes = await sendRemoteJsonRpc({ ...opts, sessionId: freshSessionId || undefined }, "tools/call", {
-      name: toolName,
-      arguments: args,
-    });
+    const retryRes = await sendRemoteJsonRpc(
+      { ...opts, sessionId: freshSessionId || undefined },
+      "tools/call",
+      {
+        name: toolName,
+        arguments: args,
+      },
+    );
     if (retryRes.sessionId && retryRes.sessionId !== freshSessionId && onSessionUpdate) {
       await onSessionUpdate(retryRes.sessionId);
     }
@@ -2336,7 +2582,7 @@ async function handleMcpServer(request, env) {
       401,
       {
         "WWW-Authenticate": `Bearer realm="mcp-hub", resource_metadata="${url.origin}/yantra/.well-known/oauth-protected-resource"`,
-      }
+      },
     );
   }
 
@@ -2368,7 +2614,7 @@ async function handleMcpServer(request, env) {
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "vidhak-yantra-mcp-hub", version: "0.1.0" },
         },
-        { "Mcp-Session-Id": sessionId }
+        { "Mcp-Session-Id": sessionId },
       );
     }
 
@@ -2386,12 +2632,14 @@ async function handleMcpServer(request, env) {
         tools.push(
           {
             name: "hub_list_saved_servers",
-            description: "List your saved MCP servers and discover their tools using your stored credentials.",
+            description:
+              "List your saved MCP servers and discover their tools using your stored credentials.",
             inputSchema: { type: "object", properties: {} },
           },
           {
             name: "hub_call_saved_tool",
-            description: "Invoke a tool on one of your saved MCP servers without passing raw credentials.",
+            description:
+              "Invoke a tool on one of your saved MCP servers without passing raw credentials.",
             inputSchema: {
               type: "object",
               required: ["serverId", "toolName"],
@@ -2404,7 +2652,8 @@ async function handleMcpServer(request, env) {
           },
           {
             name: "hub_sync_saved_server",
-            description: "Connect to one of your saved MCP servers and index all of its tools into Yantra's TiDB tool index for fast search across 2,000+ tools.",
+            description:
+              "Connect to one of your saved MCP servers and index all of its tools into Yantra's TiDB tool index for fast search across 2,000+ tools.",
             inputSchema: {
               type: "object",
               required: ["serverId"],
@@ -2415,53 +2664,93 @@ async function handleMcpServer(request, env) {
           },
           {
             name: "hub_search_tools",
-            description: "Search across all indexed tools from your saved MCP servers (supports 2,000+ tools without bloating tools/list) and return matching tool schemas for hub_call_saved_tool.",
+            description:
+              "Search across all indexed tools from your saved MCP servers (supports 2,000+ tools without bloating tools/list) and return matching tool schemas for hub_call_saved_tool.",
             inputSchema: {
               type: "object",
               properties: {
-                query: { type: "string", description: "Keyword to match tool name, description, or server name" },
+                query: {
+                  type: "string",
+                  description: "Keyword to match tool name, description, or server name",
+                },
                 serverId: { type: "string", description: "Optional saved server ID to filter" },
-                limit: { type: "number", description: "Max matching tools to return (default 10, max 30)" },
+                limit: {
+                  type: "number",
+                  description: "Max matching tools to return (default 10, max 30)",
+                },
               },
             },
           },
           {
             name: "hub_connect_service",
-            description: "Directly connect, save, and index any MCP server—including aggregators (Composio, Zapier), OAuth apps (GitHub), catalog services, or custom URLs—into your Yantra account. Returns a one-click connect link if credentials or endpoint setup are required.",
+            description:
+              "Directly connect, save, and index any MCP server—including aggregators (Composio, Zapier), OAuth apps (GitHub), catalog services, or custom URLs—into your Yantra account. Returns a one-click connect link if credentials or endpoint setup are required.",
             inputSchema: {
               type: "object",
               properties: {
-                slug: { type: "string", description: "Catalog slug (e.g. 'composio-mcp', 'zapier-mcp', 'github-remote-mcp', 'telegram-bot', 'bluesky-mcp', 'notion-mcp', 'supabase-mcp')" },
-                url: { type: "string", description: "Remote MCP endpoint URL (optional if slug is in catalog)" },
+                slug: {
+                  type: "string",
+                  description:
+                    "Catalog slug (e.g. 'composio-mcp', 'zapier-mcp', 'github-remote-mcp', 'telegram-bot', 'bluesky-mcp', 'notion-mcp', 'supabase-mcp')",
+                },
+                url: {
+                  type: "string",
+                  description: "Remote MCP endpoint URL (optional if slug is in catalog)",
+                },
                 name: { type: "string", description: "Display name for the connection" },
-                transport: { type: "string", description: "streamable-http or sse (default streamable-http)" },
+                transport: {
+                  type: "string",
+                  description: "streamable-http or sse (default streamable-http)",
+                },
                 authType: { type: "string", description: "none, bearer, or custom-headers" },
-                bearerToken: { type: "string", description: "Optional Bearer token / API key / Telegram Bot token" },
+                bearerToken: {
+                  type: "string",
+                  description: "Optional Bearer token / API key / Telegram Bot token",
+                },
                 customHeaders: { type: "object", description: "Optional custom HTTP headers" },
               },
             },
           },
           {
             name: "hub_reauthorize_service",
-            description: "Reauthorize or update credentials for any MCP server (including GitHub, Telegram Bot, aggregators like Composio/Zapier, or saved custom MCPs). Updates credentials immediately if provided, or returns a pre-filled one-click reauthorize link.",
+            description:
+              "Reauthorize or update credentials for any MCP server (including GitHub, Telegram Bot, aggregators like Composio/Zapier, or saved custom MCPs). Updates credentials immediately if provided, or returns a pre-filled one-click reauthorize link.",
             inputSchema: {
               type: "object",
               properties: {
-                serverId: { type: "string", description: "Saved MCP server ID or slug (e.g. 'composio-mcp', 'github-mcp', 'srv-...')" },
-                slug: { type: "string", description: "Catalog slug (e.g. 'composio-mcp', 'zapier-mcp', 'github-remote-mcp', 'telegram-bot')" },
+                serverId: {
+                  type: "string",
+                  description:
+                    "Saved MCP server ID or slug (e.g. 'composio-mcp', 'github-mcp', 'srv-...')",
+                },
+                slug: {
+                  type: "string",
+                  description:
+                    "Catalog slug (e.g. 'composio-mcp', 'zapier-mcp', 'github-remote-mcp', 'telegram-bot')",
+                },
                 url: { type: "string", description: "Optional updated remote MCP endpoint URL" },
                 name: { type: "string", description: "Optional updated display name" },
                 transport: { type: "string", description: "streamable-http or sse" },
                 authType: { type: "string", description: "none, bearer, or custom-headers" },
-                bearerToken: { type: "string", description: "Optional new Bearer token / API key / Telegram Bot token" },
-                customHeaders: { type: "object", description: "Optional updated custom HTTP headers" },
-                returnTo: { type: "string", description: "Optional /yantra return path for OAuth flows (default /yantra)" },
+                bearerToken: {
+                  type: "string",
+                  description: "Optional new Bearer token / API key / Telegram Bot token",
+                },
+                customHeaders: {
+                  type: "object",
+                  description: "Optional updated custom HTTP headers",
+                },
+                returnTo: {
+                  type: "string",
+                  description: "Optional /yantra return path for OAuth flows (default /yantra)",
+                },
               },
             },
           },
           {
             name: "hub_remove_server",
-            description: "Remove a saved MCP server and its indexed tools from your Yantra account.",
+            description:
+              "Remove a saved MCP server and its indexed tools from your Yantra account.",
             inputSchema: {
               type: "object",
               required: ["serverId"],
@@ -2469,7 +2758,7 @@ async function handleMcpServer(request, env) {
                 serverId: { type: "string", description: "Saved MCP server ID or slug" },
               },
             },
-          }
+          },
         );
       }
       return jsonRpcSuccess(id, { tools });
@@ -2507,7 +2796,12 @@ async function handleMcpServer(request, env) {
           if (toolName === "hub_list_catalog") {
             const catalog = await getMergedCatalog(env, authCtx.userSub);
             return jsonRpcSuccess(id, {
-              content: [{ type: "text", text: JSON.stringify({ catalog, directories: MCP_DIRECTORIES }, null, 2) }],
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({ catalog, directories: MCP_DIRECTORIES }, null, 2),
+                },
+              ],
             });
           }
 
@@ -2540,7 +2834,7 @@ async function handleMcpServer(request, env) {
                 bearerToken,
               },
               remoteTool,
-              remoteArgs
+              remoteArgs,
             );
             const res = enrichRemoteToolResult(rawRes, inferServiceMeta(url), env, toolName);
             return jsonRpcSuccess(id, {
@@ -2580,19 +2874,34 @@ async function handleMcpServer(request, env) {
               customHeaders: match.customHeaders,
             });
             if (info.sessionId && info.sessionId !== match.sessionId) {
-              await upsertUserSavedMcp(env, { sub: authCtx.userSub, email: "" }, { ...match, sessionId: info.sessionId }).catch(() => {});
+              await upsertUserSavedMcp(
+                env,
+                { sub: authCtx.userSub, email: "" },
+                { ...match, sessionId: info.sessionId },
+              ).catch(() => {});
             }
-            const indexedCount = await syncServerToolsToTidb(env, authCtx.userSub, match, info.tools || []);
+            const indexedCount = await syncServerToolsToTidb(
+              env,
+              authCtx.userSub,
+              match,
+              info.tools || [],
+            );
             return jsonRpcSuccess(id, {
-              content: [{
-                type: "text",
-                text: JSON.stringify({
-                  serverId: match.id,
-                  name: match.name,
-                  indexedTools: indexedCount,
-                  sampleTools: (info.tools || []).slice(0, 10).map((t) => t.name),
-                }, null, 2),
-              }],
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify(
+                    {
+                      serverId: match.id,
+                      name: match.name,
+                      indexedTools: indexedCount,
+                      sampleTools: (info.tools || []).slice(0, 10).map((t) => t.name),
+                    },
+                    null,
+                    2,
+                  ),
+                },
+              ],
             });
           }
 
@@ -2603,7 +2912,7 @@ async function handleMcpServer(request, env) {
               authCtx.userSub,
               args.query,
               args.serverId,
-              args.limit
+              args.limit,
             );
             let nextStep;
             if (matches.length === 0) {
@@ -2611,127 +2920,252 @@ async function handleMcpServer(request, env) {
               if (qMeta) {
                 nextStep = `${qMeta.name} has 0 indexed tools. Call \`hub_connect_service\` with \`slug: "${qMeta.slug}"\` to connect it or get a one-click connect link (or \`hub_sync_saved_server\` if already saved).`;
               } else {
-                nextStep = "No matching indexed tools found. Call `hub_list_saved_servers` to check connected servers or `hub_connect_service` to connect a new MCP or aggregator.";
+                nextStep =
+                  "No matching indexed tools found. Call `hub_list_saved_servers` to check connected servers or `hub_connect_service` to connect a new MCP or aggregator.";
               }
             }
             return jsonRpcSuccess(id, {
-              content: [{ type: "text", text: JSON.stringify({ count: matches.length, tools: matches, ...(nextStep ? { nextStep } : {}) }, null, 2) }],
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify(
+                    { count: matches.length, tools: matches, ...(nextStep ? { nextStep } : {}) },
+                    null,
+                    2,
+                  ),
+                },
+              ],
             });
           }
 
           if (toolName === "hub_connect_service") {
             if (!authCtx.userSub) throw new Error("OAuth user session required");
-            const rawSlug = String(args.slug || "").trim().toLowerCase();
-            const cat = MCP_CATALOG.find((c) => c.slug === rawSlug || (args.name && c.name.toLowerCase() === String(args.name).trim().toLowerCase()));
-            const isTelegramBot = (rawSlug === "telegram-bot" || rawSlug === "telegram") && !args.url;
+            const rawSlug = String(args.slug || "")
+              .trim()
+              .toLowerCase();
+            const cat = MCP_CATALOG.find(
+              (c) =>
+                c.slug === rawSlug ||
+                (args.name && c.name.toLowerCase() === String(args.name).trim().toLowerCase()),
+            );
+            const isTelegramBot =
+              (rawSlug === "telegram-bot" || rawSlug === "telegram") && !args.url;
             if (isTelegramBot) {
               const botToken = String(args.bearerToken || "").trim();
-              const connectUrl = buildServiceConnectUrl(env, { slug: "telegram-bot", name: "Telegram Bot", url: "https://api.telegram.org", authType: "bearer" });
+              const connectUrl = buildServiceConnectUrl(env, {
+                slug: "telegram-bot",
+                name: "Telegram Bot",
+                url: "https://api.telegram.org",
+                authType: "bearer",
+              });
               if (!botToken) {
                 return jsonRpcSuccess(id, {
-                  content: [{ type: "text", text: JSON.stringify({ connected: false, requiresAuth: true, slug: "telegram-bot", connectUrl, message: `Open ${connectUrl} to connect your Telegram @BotFather token directly.` }, null, 2) }],
+                  content: [
+                    {
+                      type: "text",
+                      text: JSON.stringify(
+                        {
+                          connected: false,
+                          requiresAuth: true,
+                          slug: "telegram-bot",
+                          connectUrl,
+                          message: `Open ${connectUrl} to connect your Telegram @BotFather token directly.`,
+                        },
+                        null,
+                        2,
+                      ),
+                    },
+                  ],
                 });
               }
               const bot = await callTelegramApi(botToken, "getMe");
-              const srvId = await upsertUserSavedMcp(env, { sub: authCtx.userSub, email: "" }, {
-                id: `srv-telegram-bot-${authCtx.userSub}`,
-                slug: "telegram-bot",
-                name: args.name || `Telegram Bot (@${bot.username || bot.first_name || "bot"})`,
-                url: "https://api.telegram.org",
-                transport: "streamable-http",
-                authType: "bearer",
-                bearerToken: botToken,
-              });
+              const srvId = await upsertUserSavedMcp(
+                env,
+                { sub: authCtx.userSub, email: "" },
+                {
+                  id: `srv-telegram-bot-${authCtx.userSub}`,
+                  slug: "telegram-bot",
+                  name: args.name || `Telegram Bot (@${bot.username || bot.first_name || "bot"})`,
+                  url: "https://api.telegram.org",
+                  transport: "streamable-http",
+                  authType: "bearer",
+                  bearerToken: botToken,
+                },
+              );
               return jsonRpcSuccess(id, {
-                content: [{ type: "text", text: JSON.stringify({ connected: true, serverId: srvId, slug: "telegram-bot", bot }, null, 2) }],
+                content: [
+                  {
+                    type: "text",
+                    text: JSON.stringify(
+                      { connected: true, serverId: srvId, slug: "telegram-bot", bot },
+                      null,
+                      2,
+                    ),
+                  },
+                ],
               });
             }
 
             const url = String(args.url || cat?.defaultUrl || "").trim();
             const name = String(args.name || cat?.name || rawSlug || "MCP Server").trim();
-            const slug = rawSlug || cat?.slug || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+            const slug =
+              rawSlug ||
+              cat?.slug ||
+              name
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-|-$/g, "");
             const transport = String(args.transport || cat?.transport || "streamable-http").trim();
             const bearerToken = String(args.bearerToken || "").trim();
-            const customHeaders = args.customHeaders && typeof args.customHeaders === "object" ? args.customHeaders : undefined;
-            const authType = String(args.authType || (bearerToken ? "bearer" : customHeaders ? "custom-headers" : cat?.authType || "none")).trim();
-            const isGithubSlug = slug === "github-remote-mcp" || slug === "github-mcp" || slug === "github";
+            const customHeaders =
+              args.customHeaders && typeof args.customHeaders === "object"
+                ? args.customHeaders
+                : undefined;
+            const authType = String(
+              args.authType ||
+                (bearerToken
+                  ? "bearer"
+                  : customHeaders
+                    ? "custom-headers"
+                    : cat?.authType || "none"),
+            ).trim();
+            const isGithubSlug =
+              slug === "github-remote-mcp" || slug === "github-mcp" || slug === "github";
             if (isGithubSlug && !bearerToken) {
               const { oauthConfigured, connectUrl: ghUrl } = getGithubConnectInfo(env, "/yantra");
               return jsonRpcSuccess(id, {
-                content: [{ type: "text", text: JSON.stringify({
-                  connected: false,
-                  requiresAuth: true,
-                  slug: "github-remote-mcp",
-                  name: "GitHub",
-                  oauthConfigured,
-                  connectUrl: ghUrl,
-                  reauthorizeUrl: oauthConfigured ? `${ghUrl}&reauthorize=1` : ghUrl,
-                  authHint: cat?.authHint || "GitHub OAuth or Personal Access Token",
-                  message: `Open ${ghUrl} to connect GitHub directly in one click.`,
-                }, null, 2) }],
+                content: [
+                  {
+                    type: "text",
+                    text: JSON.stringify(
+                      {
+                        connected: false,
+                        requiresAuth: true,
+                        slug: "github-remote-mcp",
+                        name: "GitHub",
+                        oauthConfigured,
+                        connectUrl: ghUrl,
+                        reauthorizeUrl: oauthConfigured ? `${ghUrl}&reauthorize=1` : ghUrl,
+                        authHint: cat?.authHint || "GitHub OAuth or Personal Access Token",
+                        message: `Open ${ghUrl} to connect GitHub directly in one click.`,
+                      },
+                      null,
+                      2,
+                    ),
+                  },
+                ],
               });
             }
 
             const isPlaceholderUrl = !url || /your-[a-z0-9-]+|example\.com/i.test(url);
             const aggMeta = getAggregatorMeta(slug, url);
-            const connectUrl = buildServiceConnectUrl(env, { slug, name, url: isPlaceholderUrl ? "" : url, transport, authType });
+            const connectUrl = buildServiceConnectUrl(env, {
+              slug,
+              name,
+              url: isPlaceholderUrl ? "" : url,
+              transport,
+              authType,
+            });
 
             if (isPlaceholderUrl || (authType === "bearer" && !bearerToken)) {
               return jsonRpcSuccess(id, {
-                content: [{ type: "text", text: JSON.stringify({
-                  connected: false,
-                  requiresAuth: true,
-                  slug,
-                  name,
-                  ...(aggMeta.isAggregator ? { isAggregator: true, providerSetupUrl: aggMeta.providerSetupUrl } : {}),
-                  connectUrl,
-                  authHint: cat?.authHint || "Enter endpoint URL and credentials",
-                  message: aggMeta.isAggregator
-                    ? `Open ${connectUrl} to connect ${name} directly in one click (get your endpoint/key at ${aggMeta.providerSetupUrl}).`
-                    : `Open ${connectUrl} to connect ${name} directly in one click.`,
-                }, null, 2) }],
+                content: [
+                  {
+                    type: "text",
+                    text: JSON.stringify(
+                      {
+                        connected: false,
+                        requiresAuth: true,
+                        slug,
+                        name,
+                        ...(aggMeta.isAggregator
+                          ? { isAggregator: true, providerSetupUrl: aggMeta.providerSetupUrl }
+                          : {}),
+                        connectUrl,
+                        authHint: cat?.authHint || "Enter endpoint URL and credentials",
+                        message: aggMeta.isAggregator
+                          ? `Open ${connectUrl} to connect ${name} directly in one click (get your endpoint/key at ${aggMeta.providerSetupUrl}).`
+                          : `Open ${connectUrl} to connect ${name} directly in one click.`,
+                      },
+                      null,
+                      2,
+                    ),
+                  },
+                ],
               });
             }
 
             try {
-              const { url: resolvedUrl, info } = await probeRemoteMcp(url, { transport, authType, bearerToken, customHeaders });
-              const srvId = await upsertUserSavedMcp(env, { sub: authCtx.userSub, email: "" }, {
-                id: `srv-${slug}-${authCtx.userSub}`.slice(0, 120),
-                slug,
-                name,
-                url: resolvedUrl,
+              const { url: resolvedUrl, info } = await probeRemoteMcp(url, {
                 transport,
                 authType,
                 bearerToken,
                 customHeaders,
-                sessionId: info.sessionId || "",
               });
-              const indexedTools = await syncServerToolsToTidb(env, authCtx.userSub, { id: srvId, slug, name }, info.tools || []);
-              return jsonRpcSuccess(id, {
-                content: [{ type: "text", text: JSON.stringify({
-                  connected: true,
-                  serverId: srvId,
+              const srvId = await upsertUserSavedMcp(
+                env,
+                { sub: authCtx.userSub, email: "" },
+                {
+                  id: `srv-${slug}-${authCtx.userSub}`.slice(0, 120),
                   slug,
                   name,
                   url: resolvedUrl,
-                  sessionPersisted: Boolean(info.sessionId),
-                  indexedTools,
-                  sampleTools: (info.tools || []).slice(0, 10).map((t) => t.name),
-                }, null, 2) }],
+                  transport,
+                  authType,
+                  bearerToken,
+                  customHeaders,
+                  sessionId: info.sessionId || "",
+                },
+              );
+              const indexedTools = await syncServerToolsToTidb(
+                env,
+                authCtx.userSub,
+                { id: srvId, slug, name },
+                info.tools || [],
+              );
+              return jsonRpcSuccess(id, {
+                content: [
+                  {
+                    type: "text",
+                    text: JSON.stringify(
+                      {
+                        connected: true,
+                        serverId: srvId,
+                        slug,
+                        name,
+                        url: resolvedUrl,
+                        sessionPersisted: Boolean(info.sessionId),
+                        indexedTools,
+                        sampleTools: (info.tools || []).slice(0, 10).map((t) => t.name),
+                      },
+                      null,
+                      2,
+                    ),
+                  },
+                ],
               });
             } catch (connErr) {
               const errMsg = connErr instanceof Error ? connErr.message : String(connErr);
               if (isAuthFailureText(errMsg)) {
                 return jsonRpcSuccess(id, {
-                  content: [{ type: "text", text: JSON.stringify({
-                    connected: false,
-                    requiresAuth: true,
-                    slug,
-                    name,
-                    connectUrl,
-                    error: errMsg,
-                    message: `${name} requires authentication. Open ${connectUrl} to connect directly.`,
-                  }, null, 2) }],
+                  content: [
+                    {
+                      type: "text",
+                      text: JSON.stringify(
+                        {
+                          connected: false,
+                          requiresAuth: true,
+                          slug,
+                          name,
+                          connectUrl,
+                          error: errMsg,
+                          message: `${name} requires authentication. Open ${connectUrl} to connect directly.`,
+                        },
+                        null,
+                        2,
+                      ),
+                    },
+                  ],
                 });
               }
               throw connErr;
@@ -2743,36 +3177,67 @@ async function handleMcpServer(request, env) {
             const targetKey = String(args.serverId || args.slug || "").trim();
             const saved = await listUserSavedMcps(env, authCtx.userSub);
             const existing = targetKey
-              ? saved.find((s) => s.id === targetKey || s.slug === targetKey || (s.name && s.name.toLowerCase() === targetKey.toLowerCase()))
+              ? saved.find(
+                  (s) =>
+                    s.id === targetKey ||
+                    s.slug === targetKey ||
+                    (s.name && s.name.toLowerCase() === targetKey.toLowerCase()),
+                )
               : null;
 
-            const rawSlug = String(args.slug || existing?.slug || targetKey || "").trim().toLowerCase();
-            const cat = MCP_CATALOG.find((c) => c.slug === rawSlug || (args.name && c.name.toLowerCase() === String(args.name).trim().toLowerCase()));
-            const isGithub = rawSlug === "github-remote-mcp" || rawSlug === "github-mcp" || rawSlug === "github" || (existing?.url && existing.url.includes("github"));
+            const rawSlug = String(args.slug || existing?.slug || targetKey || "")
+              .trim()
+              .toLowerCase();
+            const cat = MCP_CATALOG.find(
+              (c) =>
+                c.slug === rawSlug ||
+                (args.name && c.name.toLowerCase() === String(args.name).trim().toLowerCase()),
+            );
+            const isGithub =
+              rawSlug === "github-remote-mcp" ||
+              rawSlug === "github-mcp" ||
+              rawSlug === "github" ||
+              existing?.url?.includes("github");
 
             if (isGithub && !args.bearerToken) {
               const rawReturn = String(args.returnTo || "/yantra").trim();
               const safeReturn = rawReturn.startsWith("/yantra") ? rawReturn : "/yantra";
-              const { oauthConfigured, connectUrl: ghUrl, portalUrl } = getGithubConnectInfo(env, safeReturn);
+              const {
+                oauthConfigured,
+                connectUrl: ghUrl,
+                portalUrl,
+              } = getGithubConnectInfo(env, safeReturn);
               const reauthorizeUrl = oauthConfigured ? `${ghUrl}&reauthorize=1` : portalUrl;
               return jsonRpcSuccess(id, {
-                content: [{ type: "text", text: JSON.stringify({
-                  reauthorize: true,
-                  requiresAuth: true,
-                  slug: existing?.slug || "github-remote-mcp",
-                  name: existing?.name || "GitHub",
-                  ...(existing ? { serverId: existing.id } : {}),
-                  oauthConfigured,
-                  connectUrl: ghUrl,
-                  reauthorizeUrl,
-                  message: oauthConfigured
-                    ? `Open ${reauthorizeUrl} to reauthorize GitHub and refresh permissions.`
-                    : `Open ${portalUrl} to update your GitHub credentials.`,
-                }, null, 2) }],
+                content: [
+                  {
+                    type: "text",
+                    text: JSON.stringify(
+                      {
+                        reauthorize: true,
+                        requiresAuth: true,
+                        slug: existing?.slug || "github-remote-mcp",
+                        name: existing?.name || "GitHub",
+                        ...(existing ? { serverId: existing.id } : {}),
+                        oauthConfigured,
+                        connectUrl: ghUrl,
+                        reauthorizeUrl,
+                        message: oauthConfigured
+                          ? `Open ${reauthorizeUrl} to reauthorize GitHub and refresh permissions.`
+                          : `Open ${portalUrl} to update your GitHub credentials.`,
+                      },
+                      null,
+                      2,
+                    ),
+                  },
+                ],
               });
             }
 
-            const isTelegram = rawSlug === "telegram-bot" || rawSlug === "telegram" || (existing?.url && existing.url.includes("api.telegram.org"));
+            const isTelegram =
+              rawSlug === "telegram-bot" ||
+              rawSlug === "telegram" ||
+              existing?.url?.includes("api.telegram.org");
             if (isTelegram) {
               const botToken = String(args.bearerToken || "").trim();
               const reauthorizeUrl = buildServiceConnectUrl(env, {
@@ -2785,40 +3250,92 @@ async function handleMcpServer(request, env) {
               });
               if (!botToken) {
                 return jsonRpcSuccess(id, {
-                  content: [{ type: "text", text: JSON.stringify({
-                    reauthorized: false,
-                    reauthorize: true,
-                    requiresAuth: true,
-                    slug: "telegram-bot",
-                    ...(existing ? { serverId: existing.id } : {}),
-                    connectUrl: reauthorizeUrl,
-                    reauthorizeUrl,
-                    message: `Open ${reauthorizeUrl} to reauthorize your Telegram Bot token.`,
-                  }, null, 2) }],
+                  content: [
+                    {
+                      type: "text",
+                      text: JSON.stringify(
+                        {
+                          reauthorized: false,
+                          reauthorize: true,
+                          requiresAuth: true,
+                          slug: "telegram-bot",
+                          ...(existing ? { serverId: existing.id } : {}),
+                          connectUrl: reauthorizeUrl,
+                          reauthorizeUrl,
+                          message: `Open ${reauthorizeUrl} to reauthorize your Telegram Bot token.`,
+                        },
+                        null,
+                        2,
+                      ),
+                    },
+                  ],
                 });
               }
               const bot = await callTelegramApi(botToken, "getMe");
-              const srvId = await upsertUserSavedMcp(env, { sub: authCtx.userSub, email: "" }, {
-                id: existing?.id || `srv-telegram-bot-${authCtx.userSub}`,
-                slug: "telegram-bot",
-                name: args.name || existing?.name || `Telegram Bot (@${bot.username || bot.first_name || "bot"})`,
-                url: "https://api.telegram.org",
-                transport: "streamable-http",
-                authType: "bearer",
-                bearerToken: botToken,
-              });
+              const srvId = await upsertUserSavedMcp(
+                env,
+                { sub: authCtx.userSub, email: "" },
+                {
+                  id: existing?.id || `srv-telegram-bot-${authCtx.userSub}`,
+                  slug: "telegram-bot",
+                  name:
+                    args.name ||
+                    existing?.name ||
+                    `Telegram Bot (@${bot.username || bot.first_name || "bot"})`,
+                  url: "https://api.telegram.org",
+                  transport: "streamable-http",
+                  authType: "bearer",
+                  bearerToken: botToken,
+                },
+              );
               return jsonRpcSuccess(id, {
-                content: [{ type: "text", text: JSON.stringify({ reauthorized: true, connected: true, serverId: srvId, slug: "telegram-bot", bot }, null, 2) }],
+                content: [
+                  {
+                    type: "text",
+                    text: JSON.stringify(
+                      {
+                        reauthorized: true,
+                        connected: true,
+                        serverId: srvId,
+                        slug: "telegram-bot",
+                        bot,
+                      },
+                      null,
+                      2,
+                    ),
+                  },
+                ],
               });
             }
 
             const url = String(args.url || existing?.url || cat?.defaultUrl || "").trim();
-            const name = String(args.name || existing?.name || cat?.name || rawSlug || "MCP Server").trim();
-            const slug = existing?.slug || rawSlug || cat?.slug || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-            const transport = String(args.transport || existing?.transport || cat?.transport || "streamable-http").trim();
+            const name = String(
+              args.name || existing?.name || cat?.name || rawSlug || "MCP Server",
+            ).trim();
+            const slug =
+              existing?.slug ||
+              rawSlug ||
+              cat?.slug ||
+              name
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-|-$/g, "");
+            const transport = String(
+              args.transport || existing?.transport || cat?.transport || "streamable-http",
+            ).trim();
             const bearerToken = String(args.bearerToken || "").trim();
-            const customHeaders = args.customHeaders && typeof args.customHeaders === "object" ? args.customHeaders : undefined;
-            const authType = String(args.authType || (bearerToken ? "bearer" : customHeaders ? "custom-headers" : existing?.authType || cat?.authType || "none")).trim();
+            const customHeaders =
+              args.customHeaders && typeof args.customHeaders === "object"
+                ? args.customHeaders
+                : undefined;
+            const authType = String(
+              args.authType ||
+                (bearerToken
+                  ? "bearer"
+                  : customHeaders
+                    ? "custom-headers"
+                    : existing?.authType || cat?.authType || "none"),
+            ).trim();
             const isPlaceholderUrl = !url || /your-[a-z0-9-]+|example\.com/i.test(url);
             const aggMeta = getAggregatorMeta(slug, url);
             const reauthorizeUrl = buildServiceConnectUrl(env, {
@@ -2833,49 +3350,83 @@ async function handleMcpServer(request, env) {
 
             if (isPlaceholderUrl || (authType !== "none" && !bearerToken && !customHeaders)) {
               return jsonRpcSuccess(id, {
-                content: [{ type: "text", text: JSON.stringify({
-                  reauthorized: false,
-                  reauthorize: true,
-                  requiresAuth: true,
-                  ...(existing ? { serverId: existing.id } : {}),
-                  slug,
-                  name,
-                  ...(aggMeta.isAggregator ? { isAggregator: true, providerSetupUrl: aggMeta.providerSetupUrl } : {}),
-                  connectUrl: reauthorizeUrl,
-                  reauthorizeUrl,
-                  authHint: cat?.authHint || "Enter updated endpoint URL and credentials",
-                  message: aggMeta.isAggregator
-                    ? `Open ${reauthorizeUrl} to reauthorize ${name} in one click (manage endpoint/key at ${aggMeta.providerSetupUrl}).`
-                    : `Open ${reauthorizeUrl} to reauthorize ${name} in one click.`,
-                }, null, 2) }],
+                content: [
+                  {
+                    type: "text",
+                    text: JSON.stringify(
+                      {
+                        reauthorized: false,
+                        reauthorize: true,
+                        requiresAuth: true,
+                        ...(existing ? { serverId: existing.id } : {}),
+                        slug,
+                        name,
+                        ...(aggMeta.isAggregator
+                          ? { isAggregator: true, providerSetupUrl: aggMeta.providerSetupUrl }
+                          : {}),
+                        connectUrl: reauthorizeUrl,
+                        reauthorizeUrl,
+                        authHint: cat?.authHint || "Enter updated endpoint URL and credentials",
+                        message: aggMeta.isAggregator
+                          ? `Open ${reauthorizeUrl} to reauthorize ${name} in one click (manage endpoint/key at ${aggMeta.providerSetupUrl}).`
+                          : `Open ${reauthorizeUrl} to reauthorize ${name} in one click.`,
+                      },
+                      null,
+                      2,
+                    ),
+                  },
+                ],
               });
             }
 
-            const { url: resolvedUrl, info } = await probeRemoteMcp(url, { transport, authType, bearerToken, customHeaders });
-            const srvId = await upsertUserSavedMcp(env, { sub: authCtx.userSub, email: "" }, {
-              id: existing?.id || `srv-${slug}-${authCtx.userSub}`.slice(0, 120),
-              slug,
-              name,
-              url: resolvedUrl,
+            const { url: resolvedUrl, info } = await probeRemoteMcp(url, {
               transport,
               authType,
               bearerToken,
               customHeaders,
-              sessionId: info.sessionId || "",
             });
-            const indexedTools = await syncServerToolsToTidb(env, authCtx.userSub, { id: srvId, slug, name }, info.tools || []);
-            return jsonRpcSuccess(id, {
-              content: [{ type: "text", text: JSON.stringify({
-                reauthorized: true,
-                connected: true,
-                serverId: srvId,
+            const srvId = await upsertUserSavedMcp(
+              env,
+              { sub: authCtx.userSub, email: "" },
+              {
+                id: existing?.id || `srv-${slug}-${authCtx.userSub}`.slice(0, 120),
                 slug,
                 name,
                 url: resolvedUrl,
-                sessionPersisted: Boolean(info.sessionId),
-                indexedTools,
-                sampleTools: (info.tools || []).slice(0, 10).map((t) => t.name),
-              }, null, 2) }],
+                transport,
+                authType,
+                bearerToken,
+                customHeaders,
+                sessionId: info.sessionId || "",
+              },
+            );
+            const indexedTools = await syncServerToolsToTidb(
+              env,
+              authCtx.userSub,
+              { id: srvId, slug, name },
+              info.tools || [],
+            );
+            return jsonRpcSuccess(id, {
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify(
+                    {
+                      reauthorized: true,
+                      connected: true,
+                      serverId: srvId,
+                      slug,
+                      name,
+                      url: resolvedUrl,
+                      sessionPersisted: Boolean(info.sessionId),
+                      indexedTools,
+                      sampleTools: (info.tools || []).slice(0, 10).map((t) => t.name),
+                    },
+                    null,
+                    2,
+                  ),
+                },
+              ],
             });
           }
 
@@ -2888,7 +3439,16 @@ async function handleMcpServer(request, env) {
             if (!match) throw new Error(`Saved server not found: ${targetKey}`);
             await deleteUserSavedMcp(env, authCtx.userSub, match.id);
             return jsonRpcSuccess(id, {
-              content: [{ type: "text", text: JSON.stringify({ removed: true, serverId: match.id, slug: match.slug, name: match.name }, null, 2) }],
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify(
+                    { removed: true, serverId: match.id, slug: match.slug, name: match.name },
+                    null,
+                    2,
+                  ),
+                },
+              ],
             });
           }
 
@@ -2919,8 +3479,12 @@ async function handleMcpServer(request, env) {
                 remoteTool,
                 remoteArgs,
                 async (nextSessionId) => {
-                  await upsertUserSavedMcp(env, { sub: authCtx.userSub, email: "" }, { ...match, sessionId: nextSessionId }).catch(() => {});
-                }
+                  await upsertUserSavedMcp(
+                    env,
+                    { sub: authCtx.userSub, email: "" },
+                    { ...match, sessionId: nextSessionId },
+                  ).catch(() => {});
+                },
               );
               const res = enrichRemoteToolResult(rawRes, svcMeta, env, toolName);
               return jsonRpcSuccess(id, {
@@ -2981,7 +3545,12 @@ async function handleMcpServer(request, env) {
     return jsonRpcError(id, -32601, `Method not found: ${method}`, 404);
   } catch (err) {
     const status = lastId !== null && lastId !== undefined ? 200 : 500;
-    return jsonRpcError(lastId, -32603, err instanceof Error ? err.message : "Internal MCP error", status);
+    return jsonRpcError(
+      lastId,
+      -32603,
+      err instanceof Error ? err.message : "Internal MCP error",
+      status,
+    );
   }
 }
 
@@ -2997,7 +3566,10 @@ async function handleApiMcp(request, env) {
     const accessKey = (env?.MCP_HUB_ACCESS_KEY || "").trim();
     const provided = request.headers.get("x-hub-access-key") || "";
     if (!accessKey || !timingSafeEqualStr(provided, accessKey)) {
-      return jsonResponse({ ok: false, error: "Unauthorized: valid x-hub-access-key required" }, 401);
+      return jsonResponse(
+        { ok: false, error: "Unauthorized: valid x-hub-access-key required" },
+        401,
+      );
     }
 
     const body = await request.json();
@@ -3006,7 +3578,10 @@ async function handleApiMcp(request, env) {
     }
     const parsed = new URL(body.url);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return jsonResponse({ ok: false, error: "Only http:// and https:// MCP endpoints are supported." }, 400);
+      return jsonResponse(
+        { ok: false, error: "Only http:// and https:// MCP endpoints are supported." },
+        400,
+      );
     }
     const host = parsed.hostname.toLowerCase();
     if (
@@ -3046,7 +3621,10 @@ async function handleApiMcp(request, env) {
     }
     return jsonResponse({ ok: false, error: `Unsupported action: ${String(body.action)}` }, 400);
   } catch (err) {
-    return jsonResponse({ ok: false, error: err instanceof Error ? err.message : "Unexpected MCP proxy error" }, 500);
+    return jsonResponse(
+      { ok: false, error: err instanceof Error ? err.message : "Unexpected MCP proxy error" },
+      500,
+    );
   }
 }
 
@@ -3060,66 +3638,85 @@ export default {
       return handleMcpServer(request, env);
     }
 
-async function handleApiServers(request, env) {
-  if (request.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: CORS_HEADERS });
-  }
-  const user = await getAuthenticatedUser(request, env);
-  if (!user || !user.sub) {
-    return jsonResponse({ ok: false, error: "Google Sign-In required" }, 401);
-  }
-  const cfg = getTidbConfig(env);
-  if (!cfg.enabled) {
-    return jsonResponse({ ok: false, dbConfigured: false, error: "TiDB Cloud secret not configured" }, 503);
-  }
-  try {
-    if (request.method === "GET") {
-      const servers = await listUserSavedMcps(env, user.sub);
-      const sanitizedServers = servers.map(({ id: sid, slug, name, url, transport, authType, status, tools, resources, prompts, synced }) => ({
-        id: sid,
-        slug,
-        name,
-        url,
-        transport,
-        authType,
-        status,
-        tools,
-        resources,
-        prompts,
-        synced,
-      }));
-      return jsonResponse({ ok: true, dbConfigured: true, servers: sanitizedServers }, 200, { "Cache-Control": "no-store" });
-    }
-    if (request.method === "POST") {
-      const body = await request.json();
-      if (Array.isArray(body?.servers)) {
-        for (const srv of body.servers) {
-          if (srv?.url) await upsertUserSavedMcp(env, user, srv);
+    async function handleApiServers(request, env) {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const user = await getAuthenticatedUser(request, env);
+      if (!user?.sub) {
+        return jsonResponse({ ok: false, error: "Google Sign-In required" }, 401);
+      }
+      const cfg = getTidbConfig(env);
+      if (!cfg.enabled) {
+        return jsonResponse(
+          { ok: false, dbConfigured: false, error: "TiDB Cloud secret not configured" },
+          503,
+        );
+      }
+      try {
+        if (request.method === "GET") {
+          const servers = await listUserSavedMcps(env, user.sub);
+          const sanitizedServers = servers.map(
+            ({
+              id: sid,
+              slug,
+              name,
+              url,
+              transport,
+              authType,
+              status,
+              tools,
+              resources,
+              prompts,
+              synced,
+            }) => ({
+              id: sid,
+              slug,
+              name,
+              url,
+              transport,
+              authType,
+              status,
+              tools,
+              resources,
+              prompts,
+              synced,
+            }),
+          );
+          return jsonResponse({ ok: true, dbConfigured: true, servers: sanitizedServers }, 200, {
+            "Cache-Control": "no-store",
+          });
         }
-        const servers = await listUserSavedMcps(env, user.sub);
-        return jsonResponse({ ok: true, servers }, 200, { "Cache-Control": "no-store" });
+        if (request.method === "POST") {
+          const body = await request.json();
+          if (Array.isArray(body?.servers)) {
+            for (const srv of body.servers) {
+              if (srv?.url) await upsertUserSavedMcp(env, user, srv);
+            }
+            const servers = await listUserSavedMcps(env, user.sub);
+            return jsonResponse({ ok: true, servers }, 200, { "Cache-Control": "no-store" });
+          }
+          if (!body?.url) {
+            return jsonResponse({ ok: false, error: "url is required" }, 400);
+          }
+          const id = await upsertUserSavedMcp(env, user, body);
+          return jsonResponse({ ok: true, id }, 200, { "Cache-Control": "no-store" });
+        }
+        if (request.method === "DELETE") {
+          const url = new URL(request.url);
+          const id = url.searchParams.get("id") || "";
+          if (!id) return jsonResponse({ ok: false, error: "id is required" }, 400);
+          await deleteUserSavedMcp(env, user.sub, id);
+          return jsonResponse({ ok: true, deleted: id }, 200, { "Cache-Control": "no-store" });
+        }
+        return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
+      } catch (err) {
+        return jsonResponse(
+          { ok: false, error: err instanceof Error ? err.message : "Database error" },
+          500,
+        );
       }
-      if (!body?.url) {
-        return jsonResponse({ ok: false, error: "url is required" }, 400);
-      }
-      const id = await upsertUserSavedMcp(env, user, body);
-      return jsonResponse({ ok: true, id }, 200, { "Cache-Control": "no-store" });
     }
-    if (request.method === "DELETE") {
-      const url = new URL(request.url);
-      const id = url.searchParams.get("id") || "";
-      if (!id) return jsonResponse({ ok: false, error: "id is required" }, 400);
-      await deleteUserSavedMcp(env, user.sub, id);
-      return jsonResponse({ ok: true, deleted: id }, 200, { "Cache-Control": "no-store" });
-    }
-    return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
-  } catch (err) {
-    return jsonResponse(
-      { ok: false, error: err instanceof Error ? err.message : "Database error" },
-      500
-    );
-  }
-}
     if (subPath === "/api/mcp") {
       return handleApiMcp(request, env);
     }
@@ -3131,7 +3728,9 @@ async function handleApiServers(request, env) {
     if (subPath === "/api/catalog" && request.method === "GET") {
       const user = await getAuthenticatedUser(request, env).catch(() => null);
       const catalog = await getMergedCatalog(env, user?.sub || "");
-      return jsonResponse({ ok: true, catalog, directories: MCP_DIRECTORIES }, 200, { "Cache-Control": "no-store" });
+      return jsonResponse({ ok: true, catalog, directories: MCP_DIRECTORIES }, 200, {
+        "Cache-Control": "no-store",
+      });
     }
 
     const baseOrigin = `${url.origin}/yantra`;
@@ -3150,20 +3749,16 @@ async function handleApiServers(request, env) {
           user,
         },
         200,
-        { "Cache-Control": "no-store" }
+        { "Cache-Control": "no-store" },
       );
     }
 
     if (subPath === "/api/oauth/logout") {
       if (request.method === "POST") {
-        return jsonResponse(
-          { ok: true },
-          200,
-          {
-            "Cache-Control": "no-store",
-            "Set-Cookie": makeSessionCookie("", 0),
-          }
-        );
+        return jsonResponse({ ok: true }, 200, {
+          "Cache-Control": "no-store",
+          "Set-Cookie": makeSessionCookie("", 0),
+        });
       }
       return new Response(null, {
         status: 302,
@@ -3179,9 +3774,10 @@ async function handleApiServers(request, env) {
         return jsonResponse(
           {
             error: "google_oauth_not_configured",
-            error_description: "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on vidhak-yantra-proxy.",
+            error_description:
+              "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on vidhak-yantra-proxy.",
           },
-          500
+          500,
         );
       }
       const rawReturnTo = url.searchParams.get("return_to") || "/yantra";
@@ -3193,7 +3789,7 @@ async function handleApiServers(request, env) {
           nonce: crypto.randomUUID(),
           exp: Date.now() + 10 * 60 * 1000,
         },
-        secret
+        secret,
       );
       const googleAuthUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
       googleAuthUrl.searchParams.set("client_id", googleClientId);
@@ -3251,7 +3847,7 @@ async function handleApiServers(request, env) {
           picture: profile.picture || "",
           exp: Date.now() + 7 * 86400000,
         },
-        secret
+        secret,
       );
       const destination = new URL(statePayload.returnTo || "/yantra", url.origin);
       return new Response(null, {
@@ -3268,7 +3864,10 @@ async function handleApiServers(request, env) {
       if (request.method === "GET") {
         if (googleConfigured && !user) {
           const returnTo = `${pathname}${url.search}`;
-          return Response.redirect(`${baseOrigin}/api/oauth/google/login?return_to=${encodeURIComponent(returnTo)}`, 302);
+          return Response.redirect(
+            `${baseOrigin}/api/oauth/google/login?return_to=${encodeURIComponent(returnTo)}`,
+            302,
+          );
         }
         const sp = url.searchParams;
         const slug = (sp.get("slug") || "").trim();
@@ -3279,38 +3878,74 @@ async function handleApiServers(request, env) {
         if (user?.sub && (serverId || slug) && getTidbConfig(env).enabled) {
           try {
             const savedList = await listUserSavedMcps(env, user.sub);
-            savedMatch = savedList.find((s) => (serverId && s.id === serverId) || (slug && s.slug === slug)) || null;
+            savedMatch =
+              savedList.find((s) => (serverId && s.id === serverId) || (slug && s.slug === slug)) ||
+              null;
           } catch (_) {}
         }
         const isTg = slug === "telegram-bot" || slug === "telegram";
-        const name = (sp.get("name") || savedMatch?.name || (isTg ? "Telegram Bot" : cat?.name || "")).trim();
-        const defaultUrl = (sp.get("url") || savedMatch?.url || (isTg ? "https://api.telegram.org" : cat?.defaultUrl || "")).trim();
-        const transport = (sp.get("transport") || savedMatch?.transport || cat?.transport || "streamable-http").trim();
-        const authType = (sp.get("authType") || savedMatch?.authType || (isTg ? "bearer" : cat?.authType || "bearer")).trim();
+        const name = (
+          sp.get("name") ||
+          savedMatch?.name ||
+          (isTg ? "Telegram Bot" : cat?.name || "")
+        ).trim();
+        const defaultUrl = (
+          sp.get("url") ||
+          savedMatch?.url ||
+          (isTg ? "https://api.telegram.org" : cat?.defaultUrl || "")
+        ).trim();
+        const transport = (
+          sp.get("transport") ||
+          savedMatch?.transport ||
+          cat?.transport ||
+          "streamable-http"
+        ).trim();
+        const _authType = (
+          sp.get("authType") ||
+          savedMatch?.authType ||
+          (isTg ? "bearer" : cat?.authType || "bearer")
+        ).trim();
         const aggMeta = getAggregatorMeta(slug, defaultUrl);
         const actionLabel = isReauth ? "Reauthorize" : "Connect";
         const hint = isTg
           ? "Paste your @BotFather Bot Token (e.g. 123456:ABC-DEF...). Encrypted with AES-GCM in TiDB."
-          : (cat?.authHint || "Enter your API key / Bearer token (leave blank if public). Encrypted with AES-GCM.");
+          : cat?.authHint ||
+            "Enter your API key / Bearer token (leave blank if public). Encrypted with AES-GCM.";
         const aggLinkHtml = aggMeta.isAggregator
           ? `<p style="margin:-8px 0 14px;font-size:12px"><a href="${escapeHtml(aggMeta.providerSetupUrl)}" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;font-weight:600;text-decoration:none">Open ${escapeHtml(name || "Provider")} Dashboard &rarr;</a></p>`
           : "";
         const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${actionLabel} ${escapeHtml(name || "Service")} · Vidhak Yantra</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#fff;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{background:#fff;border:1px solid #e4e4e7;border-radius:16px;max-width:440px;width:100%;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,0.06)}.badge{display:inline-flex;background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:600;margin-bottom:14px}h2{margin:0 0 6px;font-size:20px;color:#09090b}p{margin:0 0 16px;color:#52525b;font-size:13px;line-height:1.5}label{display:block;font-size:12px;font-weight:600;color:#27272a;margin:10px 0 4px}input,select{width:100%;box-sizing:border-box;border:1px solid #d4d4d8;border-radius:8px;padding:9px 11px;font-size:13px}button{width:100%;margin-top:16px;background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:11px;font-size:14px;font-weight:600;cursor:pointer}button:hover{background:#4338ca}</style></head><body><div class="card"><span class="badge">Vidhak &times; Yantra</span><h2>${actionLabel} ${escapeHtml(name || "MCP Service")}</h2><p>${escapeHtml(hint)}</p>${aggLinkHtml}<form method="POST" action="${baseOrigin}/api/connect"><input type="hidden" name="slug" value="${escapeHtml(slug)}"/><label>Service Name</label><input name="name" required value="${escapeHtml(name)}" placeholder="e.g. Composio MCP, Telegram Bot, or Notion MCP"/><label>Endpoint URL</label><input name="url" type="url" required value="${escapeHtml(defaultUrl)}" placeholder="https://..."/><label>Transport</label><select name="transport"><option value="streamable-http"${transport === "streamable-http" ? " selected" : ""}>Streamable HTTP</option><option value="sse"${transport === "sse" ? " selected" : ""}>SSE</option></select><label>${isTg ? "Telegram Bot Token (@BotFather)" : "Bearer Token / API Key (optional for public MCPs)"}</label><input name="bearerToken" type="password" ${isTg ? "required" : ""} placeholder="${isTg ? "123456789:AAH..." : "Bearer token or API key"}"/><button type="submit">${isReauth ? "Save &amp; Reauthorize" : "Save &amp; Connect"}</button></form></div></body></html>`;
-        return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+        return new Response(html, {
+          status: 200,
+          headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+        });
       }
       if (request.method === "POST") {
-        if (!user || !user.sub) return jsonResponse({ error: "unauthorized", error_description: "Google Sign-In required" }, 401);
+        if (!user?.sub)
+          return jsonResponse(
+            { error: "unauthorized", error_description: "Google Sign-In required" },
+            401,
+          );
         const ct = request.headers.get("content-type") || "";
         const data = ct.includes("application/json")
           ? await request.json().catch(() => ({}))
           : Object.fromEntries((await request.formData()).entries());
         const name = String(data.name || "MCP Server").trim();
-        const slug = String(data.slug || name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "mcp-server";
+        const slug =
+          String(data.slug || name)
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, "") || "mcp-server";
         const targetUrl = String(data.url || "").trim();
         const transport = String(data.transport || "streamable-http").trim();
         const bearerToken = String(data.bearerToken || "").trim();
         const authType = bearerToken ? "bearer" : String(data.authType || "none").trim();
-        if (!targetUrl) return jsonResponse({ error: "invalid_request", error_description: "url is required" }, 400);
+        if (!targetUrl)
+          return jsonResponse(
+            { error: "invalid_request", error_description: "url is required" },
+            400,
+          );
 
         let detail = "";
         if (slug === "telegram-bot" || targetUrl.includes("api.telegram.org")) {
@@ -3328,18 +3963,33 @@ async function handleApiServers(request, env) {
         });
         if (!detail) {
           try {
-            const info = await connectRemoteMcp({ url: targetUrl, transport, authType, bearerToken });
-            const count = await syncServerToolsToTidb(env, user.sub, { id: srvId, slug, name }, info.tools || []);
+            const info = await connectRemoteMcp({
+              url: targetUrl,
+              transport,
+              authType,
+              bearerToken,
+            });
+            const count = await syncServerToolsToTidb(
+              env,
+              user.sub,
+              { id: srvId, slug, name },
+              info.tools || [],
+            );
             detail = `Connected and indexed ${count} tools.`;
           } catch (e) {
             detail = `Saved credentials (sync note: ${e instanceof Error ? e.message : String(e)}).`;
           }
         }
         if (ct.includes("application/json")) {
-          return jsonResponse({ ok: true, serverId: srvId, slug, name, detail }, 200, { "Cache-Control": "no-store" });
+          return jsonResponse({ ok: true, serverId: srvId, slug, name, detail }, 200, {
+            "Cache-Control": "no-store",
+          });
         }
         const okHtml = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Connected · Vidhak Yantra</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#fff;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{border:1px solid #e4e4e7;border-radius:16px;max-width:420px;width:100%;padding:28px;text-align:center}a{display:inline-block;margin-top:16px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:600}</style></head><body><div class="card"><h2>Connected: ${escapeHtml(name)}</h2><p>${escapeHtml(detail)}</p><p style="font-size:12px;color:#71717a">You can return to your AI chat now and use it directly.</p><a href="${baseOrigin}">Open Yantra Dashboard</a></div></body></html>`;
-        return new Response(okHtml, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+        return new Response(okHtml, {
+          status: 200,
+          headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+        });
       }
     }
 
@@ -3349,9 +3999,10 @@ async function handleApiServers(request, env) {
         return jsonResponse(
           {
             error: "github_oauth_not_configured",
-            error_description: "Set GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET on vidhak-yantra-proxy.",
+            error_description:
+              "Set GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET on vidhak-yantra-proxy.",
           },
-          500
+          500,
         );
       }
       const sessionUser = await getAuthenticatedUser(request, env);
@@ -3366,7 +4017,7 @@ async function handleApiServers(request, env) {
           nonce: crypto.randomUUID(),
           exp: Date.now() + 10 * 60 * 1000,
         },
-        secret
+        secret,
       );
       const ghAuthUrl = new URL("https://github.com/login/oauth/authorize");
       ghAuthUrl.searchParams.set("client_id", ghClientId);
@@ -3378,7 +4029,11 @@ async function handleApiServers(request, env) {
 
     if (subPath === "/api/oauth/github/callback") {
       const ghClientId = (env?.GITHUB_OAUTH_CLIENT_ID || env?.GITHUB_CLIENT_ID || "").trim();
-      const ghClientSecret = (env?.GITHUB_OAUTH_CLIENT_SECRET || env?.GITHUB_CLIENT_SECRET || "").trim();
+      const ghClientSecret = (
+        env?.GITHUB_OAUTH_CLIENT_SECRET ||
+        env?.GITHUB_CLIENT_SECRET ||
+        ""
+      ).trim();
       if (!ghClientId || !ghClientSecret) {
         return jsonResponse({ error: "github_oauth_not_configured" }, 500);
       }
@@ -3437,8 +4092,8 @@ async function handleApiServers(request, env) {
       const effectiveUser = sessionUser?.sub
         ? sessionUser
         : statePayload.userSub
-        ? { sub: statePayload.userSub, email: statePayload.userEmail || "" }
-        : { sub: `gh_${ghId || ghLogin}`, email: "" };
+          ? { sub: statePayload.userSub, email: statePayload.userEmail || "" }
+          : { sub: `gh_${ghId || ghLogin}`, email: "" };
 
       if (getTidbConfig(env).enabled) {
         try {
@@ -3469,7 +4124,7 @@ async function handleApiServers(request, env) {
             picture: "",
             exp: Date.now() + 7 * 86400000,
           },
-          secret
+          secret,
         );
         headers.append("Set-Cookie", makeSessionCookie(refreshedSession, 604800));
       }
@@ -3490,7 +4145,7 @@ async function handleApiServers(request, env) {
           scopes_supported: ["mcp:tools"],
         },
         200,
-        { "Cache-Control": "no-store" }
+        { "Cache-Control": "no-store" },
       );
     }
 
@@ -3510,18 +4165,24 @@ async function handleApiServers(request, env) {
           response_modes_supported: ["query"],
           grant_types_supported: ["authorization_code", "refresh_token"],
           code_challenge_methods_supported: ["S256"],
-          token_endpoint_auth_methods_supported: ["none", "client_secret_post", "client_secret_basic"],
+          token_endpoint_auth_methods_supported: [
+            "none",
+            "client_secret_post",
+            "client_secret_basic",
+          ],
           scopes_supported: ["mcp:tools"],
         },
         200,
-        { "Cache-Control": "no-store" }
+        { "Cache-Control": "no-store" },
       );
     }
 
     if (subPath === "/api/oauth/register" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
       const bytes = crypto.getRandomValues(new Uint8Array(12));
-      const hex = Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+      const hex = Array.from(bytes)
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
       return jsonResponse(
         {
           client_id: `mcp_client_${hex}`,
@@ -3533,7 +4194,7 @@ async function handleApiServers(request, env) {
           token_endpoint_auth_method: body.token_endpoint_auth_method || "none",
         },
         201,
-        { "Cache-Control": "no-store" }
+        { "Cache-Control": "no-store" },
       );
     }
 
@@ -3542,11 +4203,18 @@ async function handleApiServers(request, env) {
       if (request.method === "GET") {
         const sp = url.searchParams;
         const redirectUri = sp.get("redirect_uri") || "";
-        if (!redirectUri) return jsonResponse({ error: "invalid_request", error_description: "Missing redirect_uri" }, 400);
+        if (!redirectUri)
+          return jsonResponse(
+            { error: "invalid_request", error_description: "Missing redirect_uri" },
+            400,
+          );
 
         if (googleConfigured && !user) {
           const returnTo = `${pathname}${url.search}`;
-          return Response.redirect(`${baseOrigin}/api/oauth/google/login?return_to=${encodeURIComponent(returnTo)}`, 302);
+          return Response.redirect(
+            `${baseOrigin}/api/oauth/google/login?return_to=${encodeURIComponent(returnTo)}`,
+            302,
+          );
         }
 
         const clientId = sp.get("client_id") || "unknown_client";
@@ -3558,11 +4226,17 @@ async function handleApiServers(request, env) {
           ? `<div style="display:flex;align-items:center;gap:10px;background:#f4f4f5;border:1px solid #e4e4e7;border-radius:10px;padding:10px 12px;margin-bottom:16px;font-size:13px">${user.picture ? `<img src="${escapeHtml(user.picture)}" alt="" style="width:28px;height:28px;border-radius:9999px"/>` : ""}<div><div style="font-weight:600;color:#18181b">${escapeHtml(user.name)}</div><div style="color:#52525b;font-size:12px">${escapeHtml(user.email)}</div></div></div>`
           : "";
         const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Vidhak · Yantra — Authorize MCP Hub</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#ffffff;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;max-width:420px;width:100%;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,0.06)}.brand{display:flex;align-items:center;gap:10px;margin-bottom:16px}.badge{display:inline-flex;align-items:center;gap:6px;background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:600;letter-spacing:0.01em}h2{margin:0 0 8px 0;font-size:20px;color:#09090b}p{margin:0 0 18px 0;color:#52525b;font-size:14px;line-height:1.5}button{width:100%;background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;cursor:pointer}button:hover{background:#4338ca}</style></head><body><div class="card"><div class="brand"><span class="badge">Vidhak &times; Yantra</span></div><h2>Connect to Yantra MCP Hub</h2><p>Allow this client to access your Vidhak Yantra MCP tools and catalog.</p>${userBadge}<form method="POST" action="${baseOrigin}/api/oauth/authorize"><input type="hidden" name="client_id" value="${escapeHtml(clientId)}"/><input type="hidden" name="redirect_uri" value="${escapeHtml(redirectUri)}"/><input type="hidden" name="state" value="${escapeHtml(state)}"/><input type="hidden" name="code_challenge" value="${escapeHtml(codeChallenge)}"/><input type="hidden" name="code_challenge_method" value="${escapeHtml(codeChallengeMethod)}"/><input type="hidden" name="scope" value="${escapeHtml(scope)}"/><button type="submit">Approve &amp; Connect</button></form></div></body></html>`;
-        return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
+        return new Response(html, {
+          status: 200,
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        });
       }
       if (request.method === "POST") {
         if (googleConfigured && !user) {
-          return jsonResponse({ error: "unauthorized", error_description: "Google Sign-In required" }, 401);
+          return jsonResponse(
+            { error: "unauthorized", error_description: "Google Sign-In required" },
+            401,
+          );
         }
         const fd = await request.formData();
         const redirectUri = String(fd.get("redirect_uri") || "");
@@ -3579,7 +4253,7 @@ async function handleApiServers(request, env) {
             email: user?.email || "",
             exp: Date.now() + 5 * 60 * 1000,
           },
-          secret
+          secret,
         );
         const target = new URL(redirectUri);
         target.searchParams.set("code", code);
@@ -3597,12 +4271,21 @@ async function handleApiServers(request, env) {
 
       if (body.grant_type === "authorization_code") {
         const payload = body.code ? await verifyPayload(body.code, secret) : null;
-        if (!payload || payload.type !== "auth_code") {
-          return jsonResponse({ error: "invalid_grant", error_description: "Invalid or expired code" }, 400);
+        if (payload?.type !== "auth_code") {
+          return jsonResponse(
+            { error: "invalid_grant", error_description: "Invalid or expired code" },
+            400,
+          );
         }
         if (payload.codeChallenge) {
-          if (!body.code_verifier || !(await verifyPkceS256(body.code_verifier, payload.codeChallenge))) {
-            return jsonResponse({ error: "invalid_grant", error_description: "PKCE verification failed" }, 400);
+          if (
+            !body.code_verifier ||
+            !(await verifyPkceS256(body.code_verifier, payload.codeChallenge))
+          ) {
+            return jsonResponse(
+              { error: "invalid_grant", error_description: "PKCE verification failed" },
+              400,
+            );
           }
         }
         const accessToken = await signPayload(
@@ -3614,7 +4297,7 @@ async function handleApiServers(request, env) {
             email: payload.email || "",
             exp: Date.now() + 86400000,
           },
-          secret
+          secret,
         );
         const refreshToken = await signPayload(
           {
@@ -3625,7 +4308,7 @@ async function handleApiServers(request, env) {
             email: payload.email || "",
             exp: Date.now() + 30 * 86400000,
           },
-          secret
+          secret,
         );
         return jsonResponse(
           {
@@ -3636,14 +4319,17 @@ async function handleApiServers(request, env) {
             scope: payload.scope || "mcp:tools",
           },
           200,
-          { "Cache-Control": "no-store" }
+          { "Cache-Control": "no-store" },
         );
       }
 
       if (body.grant_type === "refresh_token") {
         const payload = body.refresh_token ? await verifyPayload(body.refresh_token, secret) : null;
-        if (!payload || payload.type !== "refresh_token") {
-          return jsonResponse({ error: "invalid_grant", error_description: "Invalid refresh token" }, 400);
+        if (payload?.type !== "refresh_token") {
+          return jsonResponse(
+            { error: "invalid_grant", error_description: "Invalid refresh token" },
+            400,
+          );
         }
         const accessToken = await signPayload(
           {
@@ -3654,7 +4340,7 @@ async function handleApiServers(request, env) {
             email: payload.email || "",
             exp: Date.now() + 86400000,
           },
-          secret
+          secret,
         );
         return jsonResponse(
           {
@@ -3665,7 +4351,7 @@ async function handleApiServers(request, env) {
             scope: payload.scope || "mcp:tools",
           },
           200,
-          { "Cache-Control": "no-store" }
+          { "Cache-Control": "no-store" },
         );
       }
     }

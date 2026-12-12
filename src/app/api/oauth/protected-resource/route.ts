@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { getOrigin } from "@/lib/oauth";
 
 export async function GET(req: NextRequest) {
@@ -15,6 +15,6 @@ export async function GET(req: NextRequest) {
         "Cache-Control": "no-store",
         "Access-Control-Allow-Origin": "*",
       },
-    }
+    },
   );
 }

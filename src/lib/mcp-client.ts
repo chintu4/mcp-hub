@@ -1,4 +1,4 @@
-import {
+import type {
   McpAuthType,
   McpPrompt,
   McpResource,
@@ -31,7 +31,7 @@ const PROTOCOL_VERSION = "2025-03-26";
 
 function buildHeaders(
   opts: McpRequestOptions,
-  extraHeaders?: Record<string, string>
+  extraHeaders?: Record<string, string>,
 ): Record<string, string> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -45,9 +45,7 @@ function buildHeaders(
 
   if (opts.authType === "bearer" && opts.bearerToken?.trim()) {
     const token = opts.bearerToken.trim();
-    headers["Authorization"] = token.startsWith("Bearer ")
-      ? token
-      : `Bearer ${token}`;
+    headers.Authorization = token.startsWith("Bearer ") ? token : `Bearer ${token}`;
   } else if (opts.authType === "custom-headers" && opts.customHeaders) {
     for (const [k, v] of Object.entries(opts.customHeaders)) {
       if (k.trim() && v !== undefined) {
@@ -98,7 +96,7 @@ async function sendJsonRpc<T = unknown>(
   opts: McpRequestOptions,
   method: string,
   params?: Record<string, unknown>,
-  isNotification = false
+  isNotification = false,
 ): Promise<{ data: T | null; sessionId?: string }> {
   const body: Record<string, unknown> = {
     jsonrpc: "2.0",
@@ -134,7 +132,7 @@ async function sendJsonRpc<T = unknown>(
       throw new Error(
         `HTTP ${response.status} ${response.statusText}${
           errorText ? `: ${errorText.slice(0, 300)}` : ""
-        }`
+        }`,
       );
     }
 
@@ -199,24 +197,18 @@ export async function connectMcpServer(opts: McpRequestOptions): Promise<{
   const sessionId = initRes.sessionId;
   const sessionOpts: McpRequestOptions = { ...opts, sessionId };
 
-  await sendJsonRpc(sessionOpts, "notifications/initialized", {}, true).catch(
-    () => null
-  );
+  await sendJsonRpc(sessionOpts, "notifications/initialized", {}, true).catch(() => null);
 
   const [toolsRes, resourcesRes, promptsRes] = await Promise.all([
-    sendJsonRpc<{ tools?: McpTool[] }>(sessionOpts, "tools/list", {}).catch(
-      () => ({ data: { tools: [] } })
-    ),
-    sendJsonRpc<{ resources?: McpResource[] }>(
-      sessionOpts,
-      "resources/list",
-      {}
-    ).catch(() => ({ data: { resources: [] } })),
-    sendJsonRpc<{ prompts?: McpPrompt[] }>(
-      sessionOpts,
-      "prompts/list",
-      {}
-    ).catch(() => ({ data: { prompts: [] } })),
+    sendJsonRpc<{ tools?: McpTool[] }>(sessionOpts, "tools/list", {}).catch(() => ({
+      data: { tools: [] },
+    })),
+    sendJsonRpc<{ resources?: McpResource[] }>(sessionOpts, "resources/list", {}).catch(() => ({
+      data: { resources: [] },
+    })),
+    sendJsonRpc<{ prompts?: McpPrompt[] }>(sessionOpts, "prompts/list", {}).catch(() => ({
+      data: { prompts: [] },
+    })),
   ]);
 
   return {
@@ -234,7 +226,7 @@ export async function connectMcpServer(opts: McpRequestOptions): Promise<{
 }
 
 export async function disconnectMcpServer(
-  opts: McpRequestOptions
+  opts: McpRequestOptions,
 ): Promise<{ terminated: boolean }> {
   if (!opts.sessionId) {
     return { terminated: true };
@@ -254,7 +246,7 @@ export async function disconnectMcpServer(
 export async function callMcpTool(
   opts: McpRequestOptions,
   toolName: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
 ): Promise<unknown> {
   const res = await sendJsonRpc(opts, "tools/call", {
     name: toolName,

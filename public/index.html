@@ -39,15 +39,15 @@
       <div class="flex flex-wrap items-center gap-2">
         <div id="authArea" class="flex items-center gap-2">
           <a href="/yantra/api/oauth/google/login" id="googleSignInBtn" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-900 text-sm font-medium transition shadow-sm">
-            <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/></svg>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/></svg>
             Sign in with Google
           </a>
         </div>
         <a href="/yantra/pricing" class="px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-700 text-sm font-medium transition">Pricing</a>
-        <button onclick="openModal()" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-zinc-900_KEEP text-sm font-medium transition">
+        <button type="button" onclick="openModal()" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-zinc-900_KEEP text-sm font-medium transition">
           + Add MCP Server
         </button>
-        <button onclick="toggleJsonPanel()" class="px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-100 border border-zinc-300 text-zinc-800 text-sm font-medium transition">
+        <button type="button" onclick="toggleJsonPanel()" class="px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-100 border border-zinc-300 text-zinc-800 text-sm font-medium transition">
           Import / Export mcp.json
         </button>
       </div>
@@ -65,7 +65,7 @@
         </div>
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           <code id="gatewayUrl" class="px-3 py-2 rounded-lg bg-zinc-50 border border-zinc-200 text-xs sm:text-sm text-indigo-600 font-mono select-all">/yantra/mcp</code>
-          <button onclick="copyGatewayUrl(this)" class="px-3.5 py-2 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-xs font-medium text-zinc-900 transition whitespace-nowrap">
+          <button type="button" onclick="copyGatewayUrl(this)" class="px-3.5 py-2 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-xs font-medium text-zinc-900 transition whitespace-nowrap">
             Copy URL
           </button>
         </div>
@@ -75,20 +75,20 @@
     <section id="jsonPanel" class="hidden mt-6 rounded-xl bg-white border border-zinc-200 p-5">
       <div class="flex items-center justify-between mb-3">
         <h3 class="text-sm font-semibold text-zinc-900">mcp.json Configuration</h3>
-        <button onclick="toggleJsonPanel()" class="text-xs text-zinc-600 hover:text-zinc-900">Close</button>
+        <button type="button" onclick="toggleJsonPanel()" class="text-xs text-zinc-600 hover:text-zinc-900">Close</button>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <div class="flex items-center justify-between mb-1.5">
             <span class="text-xs text-zinc-600">Exported Config</span>
-            <button onclick="copyExportJson(this)" class="text-xs text-indigo-600 hover:text-indigo-600">Copy JSON</button>
+            <button type="button" onclick="copyExportJson(this)" class="text-xs text-indigo-600 hover:text-indigo-600">Copy JSON</button>
           </div>
           <pre id="exportJsonBox" class="h-44 overflow-auto rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-xs text-zinc-700 font-mono"></pre>
         </div>
         <div>
           <div class="flex items-center justify-between mb-1.5">
             <span class="text-xs text-zinc-600">Paste mcp.json to Import</span>
-            <button onclick="importMcpJson()" class="text-xs text-emerald-700 hover:text-emerald-700 font-medium">Import Servers</button>
+            <button type="button" onclick="importMcpJson()" class="text-xs text-emerald-700 hover:text-emerald-700 font-medium">Import Servers</button>
           </div>
           <textarea id="importJsonBox" placeholder='{"mcpServers": {"bluesky": {"url": "https://bluesky.bot/api/mcp"}}}' class="w-full h-44 rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-xs text-zinc-800 font-mono focus:outline-none focus:border-indigo-500"></textarea>
         </div>
@@ -112,12 +112,12 @@
         <div id="inspectorPanel" class="hidden rounded-xl bg-white border border-zinc-200 p-5 space-y-5">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-zinc-200">
             <div>
-              <h3 id="inspName" class="text-base font-semibold text-zinc-900"></h3>
+              <h3 id="inspName" class="text-base font-semibold text-zinc-900">Server</h3>
               <p id="inspMeta" class="text-xs text-zinc-600 font-mono mt-0.5 break-all"></p>
             </div>
             <div class="flex items-center gap-2">
-              <button id="inspConnectBtn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-medium text-zinc-900_KEEP">Connect</button>
-              <button id="inspDeleteBtn" class="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-red-50 hover:text-red-700 text-xs font-medium text-zinc-700">Remove</button>
+              <button type="button" id="inspConnectBtn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-medium text-zinc-900_KEEP">Connect</button>
+              <button type="button" id="inspDeleteBtn" class="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-red-50 hover:text-red-700 text-xs font-medium text-zinc-700">Remove</button>
             </div>
           </div>
 
@@ -134,17 +134,17 @@
                 <span class="text-xs text-zinc-600">Selected Tool:</span>
                 <span id="runToolName" class="ml-1.5 text-sm font-mono font-semibold text-indigo-600"></span>
               </div>
-              <button onclick="executeSelectedTool()" id="runToolBtn" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-zinc-900_KEEP">
+              <button type="button" onclick="executeSelectedTool()" id="runToolBtn" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-zinc-900_KEEP">
                 Run Tool
               </button>
             </div>
             <p id="runToolDesc" class="text-xs text-zinc-600"></p>
             <div>
-              <label class="block text-xs text-zinc-600 mb-1">Arguments (JSON)</label>
+              <label for="runToolArgs" class="block text-xs text-zinc-600 mb-1">Arguments (JSON)</label>
               <textarea id="runToolArgs" rows="4" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 p-2.5 text-xs font-mono text-zinc-800 focus:outline-none focus:border-indigo-500">{}</textarea>
             </div>
             <div>
-              <label class="block text-xs text-zinc-600 mb-1">Response</label>
+              <p class="block text-xs text-zinc-600 mb-1">Response</p>
               <pre id="runToolOutput" class="max-h-64 overflow-auto rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-xs font-mono text-emerald-700">Ready.</pre>
             </div>
           </div>
@@ -169,33 +169,34 @@
       <div id="catalogCategories" class="flex flex-wrap gap-1.5"></div>
       <div id="catalogGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
     </section>
+    </main>
   </div>
 
   <div id="serverModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
     <div class="w-full max-w-md rounded-xl bg-white border border-zinc-200 p-6 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-semibold text-zinc-900">Add MCP Server</h3>
-        <button onclick="closeModal()" class="text-zinc-600 hover:text-zinc-900 text-sm">✕</button>
+        <button type="button" onclick="closeModal()" class="text-zinc-600 hover:text-zinc-900 text-sm">✕</button>
       </div>
       <div class="space-y-3">
         <div>
-          <label class="block text-xs text-zinc-600 mb-1">Server Name</label>
+          <label for="fName" class="block text-xs text-zinc-600 mb-1">Server Name</label>
           <input id="fName" type="text" placeholder="Bluesky MCP" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:border-indigo-500" />
         </div>
         <div>
-          <label class="block text-xs text-zinc-600 mb-1">MCP Endpoint URL</label>
+          <label for="fUrl" class="block text-xs text-zinc-600 mb-1">MCP Endpoint URL</label>
           <input id="fUrl" type="url" placeholder="https://bluesky.bot/api/mcp" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm text-zinc-900 font-mono focus:outline-none focus:border-indigo-500" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs text-zinc-600 mb-1">Transport</label>
+            <label for="fTransport" class="block text-xs text-zinc-600 mb-1">Transport</label>
             <select id="fTransport" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm text-zinc-900">
               <option value="streamable-http">Streamable HTTP</option>
               <option value="sse">SSE</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs text-zinc-600 mb-1">Authentication</label>
+            <label for="fAuthType" class="block text-xs text-zinc-600 mb-1">Authentication</label>
             <select id="fAuthType" onchange="toggleBearerInput()" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm text-zinc-900">
               <option value="none">None</option>
               <option value="bearer">Bearer Token</option>
@@ -204,32 +205,32 @@
         </div>
         <div id="fBearerWrap" class="hidden space-y-3">
           <div>
-            <label class="block text-xs text-zinc-600 mb-1">Bearer Token / API Key</label>
+            <label for="fBearer" class="block text-xs text-zinc-600 mb-1">Bearer Token / API Key</label>
             <input id="fBearer" type="password" placeholder="sk-... or Bearer token" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm text-zinc-900 font-mono focus:outline-none focus:border-indigo-500" />
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label class="block text-xs text-zinc-600 mb-1">OAuth Client ID (optional)</label>
+              <label for="fClientId" class="block text-xs text-zinc-600 mb-1">OAuth Client ID (optional)</label>
               <input id="fClientId" type="text" placeholder="client_id" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-1.5 text-xs text-zinc-900 font-mono focus:outline-none focus:border-indigo-500" />
             </div>
             <div>
-              <label class="block text-xs text-zinc-600 mb-1">OAuth Client Secret (optional)</label>
+              <label for="fClientSecret" class="block text-xs text-zinc-600 mb-1">OAuth Client Secret (optional)</label>
               <input id="fClientSecret" type="password" placeholder="client_secret" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-1.5 text-xs text-zinc-900 font-mono focus:outline-none focus:border-indigo-500" />
             </div>
           </div>
         </div>
       </div>
       <div class="flex justify-end gap-2 pt-2">
-        <button onclick="closeModal()" class="px-4 py-2 rounded-lg bg-zinc-100 text-xs font-medium text-zinc-700">Cancel</button>
-        <button onclick="saveServer()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-zinc-900">Save &amp; Connect</button>
+        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg bg-zinc-100 text-xs font-medium text-zinc-700">Cancel</button>
+        <button type="button" onclick="saveServer()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-zinc-900">Save &amp; Connect</button>
       </div>
     </div>
   </div>
 
   <script>
     const API_BASE = window.location.pathname.startsWith('/yantra') ? '/yantra/api/mcp' : '/api/mcp';
-    const STORAGE_KEY = 'yantra_mcp_servers_v1';
-    document.getElementById('gatewayUrl').textContent = window.location.origin + '/yantra/mcp';
+    const _STORAGE_KEY = 'yantra_mcp_servers_v1';
+    document.getElementById('gatewayUrl').textContent = `${window.location.origin}/yantra/mcp`;
 
     const CATALOG = [
       { slug: 'composio-mcp', name: 'Composio MCP', category: 'Aggregator', description: '[Official Aggregator] Connect your Composio-hosted MCP endpoint (GitHub, Gmail, Google Drive, Slack, Notion, Linear, X, Reddit, and 250+ apps).', defaultUrl: 'https://mcp.composio.dev/your-server-id', transport: 'streamable-http', authType: 'bearer' },
@@ -362,7 +363,7 @@
           </div>
           <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-zinc-200 text-xs text-zinc-600">
             <span>${(s.tools || []).length} tools</span>
-            <button onclick="event.stopPropagation(); toggleConnection('${s.id}')" class="text-indigo-600 hover:text-indigo-600 font-medium">
+            <button type="button" onclick="event.stopPropagation(); toggleConnection('${s.id}')" class="text-indigo-600 hover:text-indigo-600 font-medium">
               ${s.status === 'connected' ? 'Disconnect' : 'Connect'}
             </button>
           </div>
@@ -462,7 +463,7 @@
       renderInspector();
     }
 
-    async function toggleConnection(id) {
+    async function _toggleConnection(id) {
       const s = servers.find(x => x.id === id);
       if (!s) return;
       if (s.status === 'connected') {
@@ -511,7 +512,7 @@
       render();
     }
 
-    async function executeSelectedTool() {
+    async function _executeSelectedTool() {
       const s = servers.find(x => x.id === selectedServerId);
       if (!s || !selectedTool) return;
       const outEl = document.getElementById('runToolOutput');
@@ -536,11 +537,11 @@
         if (!res.ok || !data.ok) throw new Error(data.error || 'Tool call failed');
         outEl.textContent = JSON.stringify(data.result, null, 2);
       } catch (err) {
-        outEl.textContent = 'Error: ' + (err.message || String(err));
+        outEl.textContent = `Error: ${err.message || String(err)}`;
       }
     }
 
-    function setCatalogSearch(val) {
+    function _setCatalogSearch(val) {
       catalogSearchQuery = String(val || '').trim().toLowerCase();
       renderCatalog();
     }
@@ -593,7 +594,7 @@
           </div>
           <div class="flex items-center justify-between pt-2 border-t border-zinc-200">
             <code class="text-[11px] text-zinc-500 truncate max-w-[190px]">${escapeHtml(item.defaultUrl)}</code>
-            <button onclick="openModalWithTemplate('${item.slug}')" class="text-xs font-medium text-indigo-600 hover:text-indigo-600">Use Template →</button>
+            <button type="button" onclick="openModalWithTemplate('${item.slug}')" class="text-xs font-medium text-indigo-600 hover:text-indigo-600">Use Template →</button>
           </div>
         `;
         grid.appendChild(card);
@@ -610,7 +611,7 @@
       document.getElementById('serverModal').classList.remove('hidden');
     }
 
-    function openModalWithTemplate(slug) {
+    function _openModalWithTemplate(slug) {
       const tpl = CATALOG.find(x => x.slug === slug);
       if (!tpl) return openModal();
       document.getElementById('fName').value = tpl.name;
@@ -631,12 +632,12 @@
       document.getElementById('fBearerWrap').classList.toggle('hidden', v !== 'bearer');
     }
 
-    async function saveServer() {
+    async function _saveServer() {
       const name = document.getElementById('fName').value.trim() || 'MCP Server';
       const url = document.getElementById('fUrl').value.trim();
       if (!url) return alert('Please enter a valid MCP endpoint URL.');
       const newSrv = {
-        id: 'srv-' + Date.now(),
+        id: `srv-${Date.now()}`,
         name,
         url,
         transport: document.getElementById('fTransport').value,
@@ -669,19 +670,19 @@
       document.getElementById('exportJsonBox').textContent = buildExportJson();
     }
 
-    function copyGatewayUrl(btn) {
+    function _copyGatewayUrl(btn) {
       navigator.clipboard.writeText(document.getElementById('gatewayUrl').textContent.trim());
       btn.textContent = 'Copied!';
       setTimeout(() => (btn.textContent = 'Copy URL'), 1500);
     }
 
-    function copyExportJson(btn) {
+    function _copyExportJson(btn) {
       navigator.clipboard.writeText(document.getElementById('exportJsonBox').textContent);
       btn.textContent = 'Copied!';
       setTimeout(() => (btn.textContent = 'Copy JSON'), 1500);
     }
 
-    function importMcpJson() {
+    function _importMcpJson() {
       try {
         const parsed = JSON.parse(document.getElementById('importJsonBox').value);
         if (!parsed.mcpServers || typeof parsed.mcpServers !== 'object') {
@@ -690,7 +691,7 @@
         for (const [k, v] of Object.entries(parsed.mcpServers)) {
           if (v && typeof v.url === 'string') {
             servers.push({
-              id: 'srv-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+              id: `srv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
               name: k,
               url: v.url,
               transport: 'streamable-http',
@@ -707,7 +708,7 @@
         render();
         toggleJsonPanel();
       } catch (e) {
-        alert('Invalid JSON: ' + e.message);
+        alert(`Invalid JSON: ${e.message}`);
       }
     }
 
@@ -723,12 +724,12 @@
     let dbConfigured = false;
 
     function getStorageKey() {
-      return currentUser && currentUser.email
+      return currentUser?.email
         ? `yantra_mcp_servers_v1_${currentUser.email.toLowerCase()}`
         : 'yantra_mcp_servers_v1';
     }
 
-    async function logoutGoogle() {
+    async function _logoutGoogle() {
       await fetch('/yantra/api/oauth/logout', { method: 'POST', credentials: 'same-origin' });
       window.location.reload();
     }
@@ -778,7 +779,7 @@
               ${avatarHtml}
               <span class="max-w-[150px] truncate" title="${escapeHtml(data.user.email)}">${escapeHtml(data.user.email || data.user.name)}</span>
               ${syncBadge}
-              <button onclick="logoutGoogle()" class="ml-1 text-zinc-600 hover:text-zinc-900 underline">Sign out</button>
+              <button type="button" onclick="logoutGoogle()" class="ml-1 text-zinc-600 hover:text-zinc-900 underline">Sign out</button>
             </div>
           `;
           const userKey = getStorageKey();

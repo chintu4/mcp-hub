@@ -1,6 +1,5 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertCircle,
@@ -24,11 +23,13 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { MCP_CATALOG } from "@/lib/catalog";
+import type React from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { MCP_CATALOG } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
-import {
+import type {
   McpAuthType,
   McpCatalogTemplate,
   McpServerConfig,
@@ -164,7 +165,7 @@ export default function McpHubPage() {
 
   const activeOrg = useMemo(
     () => orgs.find((o) => o.id === activeOrgId) ?? null,
-    [orgs, activeOrgId]
+    [orgs, activeOrgId],
   );
 
   const loadWorkspaceContext = useCallback(async () => {
@@ -235,7 +236,7 @@ export default function McpHubPage() {
         setSettingsLoading(false);
       }
     },
-    [activeOrgId]
+    [activeOrgId],
   );
 
   useEffect(() => {
@@ -272,7 +273,7 @@ export default function McpHubPage() {
 
   const selectedServer = useMemo(
     () => servers.find((s) => s.id === selectedServerId) ?? null,
-    [servers, selectedServerId]
+    [servers, selectedServerId],
   );
 
   const stats = useMemo(() => {
@@ -290,9 +291,7 @@ export default function McpHubPage() {
     const q = toolSearch.trim().toLowerCase();
     if (!q) return selectedServer.tools;
     return selectedServer.tools.filter(
-      (t) =>
-        t.name.toLowerCase().includes(q) ||
-        (t.description ?? "").toLowerCase().includes(q)
+      (t) => t.name.toLowerCase().includes(q) || (t.description ?? "").toLowerCase().includes(q),
     );
   }, [selectedServer, toolSearch]);
 
@@ -428,7 +427,20 @@ export default function McpHubPage() {
     };
 
     if (form.id) {
-      setServers((prev) => prev.map((s) => (s.id === form.id ? { ...s, ...serverPayload, status: s.status, tools: s.tools, resources: s.resources, prompts: s.prompts } : s)));
+      setServers((prev) =>
+        prev.map((s) =>
+          s.id === form.id
+            ? {
+                ...s,
+                ...serverPayload,
+                status: s.status,
+                tools: s.tools,
+                resources: s.resources,
+                prompts: s.prompts,
+              }
+            : s,
+        ),
+      );
     } else {
       setServers((prev) => [serverPayload, ...prev]);
       setSelectedServerId(serverPayload.id);
@@ -447,7 +459,9 @@ export default function McpHubPage() {
 
   async function handleConnect(server: McpServerConfig) {
     setServers((prev) =>
-      prev.map((s) => (s.id === server.id ? { ...s, status: "connecting", lastError: undefined } : s))
+      prev.map((s) =>
+        s.id === server.id ? { ...s, status: "connecting", lastError: undefined } : s,
+      ),
     );
 
     try {
@@ -483,14 +497,14 @@ export default function McpHubPage() {
                 lastConnectedAt: new Date().toISOString(),
                 lastError: undefined,
               }
-            : s
-        )
+            : s,
+        ),
       );
       setSelectedServerId(server.id);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Connection failed";
       setServers((prev) =>
-        prev.map((s) => (s.id === server.id ? { ...s, status: "error", lastError: message } : s))
+        prev.map((s) => (s.id === server.id ? { ...s, status: "error", lastError: message } : s)),
       );
     }
   }
@@ -516,8 +530,10 @@ export default function McpHubPage() {
 
     setServers((prev) =>
       prev.map((s) =>
-        s.id === server.id ? { ...s, status: "disconnected", sessionId: undefined, lastError: undefined } : s
-      )
+        s.id === server.id
+          ? { ...s, status: "disconnected", sessionId: undefined, lastError: undefined }
+          : s,
+      ),
     );
 
     if (selectedServerId === server.id) {
@@ -534,9 +550,12 @@ export default function McpHubPage() {
       setToolOutput(null);
     }
     if (activeOrgId) {
-      await fetch(`${getApiBase()}/servers?orgId=${encodeURIComponent(activeOrgId)}&id=${encodeURIComponent(id)}`, {
-        method: "DELETE",
-      }).catch(() => {});
+      await fetch(
+        `${getApiBase()}/servers?orgId=${encodeURIComponent(activeOrgId)}&id=${encodeURIComponent(id)}`,
+        {
+          method: "DELETE",
+        },
+      ).catch(() => {});
     }
   }
 
@@ -583,8 +602,8 @@ export default function McpHubPage() {
         JSON.stringify(
           { ok: false, error: err instanceof Error ? err.message : "Failed to execute tool" },
           null,
-          2
-        )
+          2,
+        ),
       );
     } finally {
       setToolRunning(false);
@@ -618,7 +637,13 @@ export default function McpHubPage() {
     const res = await fetch(`${api}/observability${qs}`, { method: "DELETE" });
     if (res.ok) {
       setAuditLogs([]);
-      setAuditSummary({ totalCalls: 0, successCount: 0, errorCount: 0, authErrorCount: 0, avgLatencyMs: 0 });
+      setAuditSummary({
+        totalCalls: 0,
+        successCount: 0,
+        errorCount: 0,
+        authErrorCount: 0,
+        avgLatencyMs: 0,
+      });
     }
   }
 
@@ -675,7 +700,7 @@ export default function McpHubPage() {
     if (!activeOrgId) return;
     const res = await fetch(
       `${getApiBase()}/orgs/${encodeURIComponent(activeOrgId)}/keys?id=${encodeURIComponent(keyId)}`,
-      { method: "DELETE" }
+      { method: "DELETE" },
     );
     if (res.ok) loadSettingsAndLogs(activeOrgId);
   }
@@ -691,7 +716,9 @@ export default function McpHubPage() {
       const entry: Record<string, unknown> = { url: s.url };
       if (s.authType === "bearer" && s.bearerToken) {
         entry.headers = {
-          Authorization: s.bearerToken.startsWith("Bearer ") ? s.bearerToken : `Bearer ${s.bearerToken}`,
+          Authorization: s.bearerToken.startsWith("Bearer ")
+            ? s.bearerToken
+            : `Bearer ${s.bearerToken}`,
         };
       } else if (s.authType === "custom-headers" && s.customHeaders) {
         entry.headers = s.customHeaders;
@@ -764,7 +791,10 @@ export default function McpHubPage() {
                 <h1 className="text-base font-semibold tracking-tight text-zinc-900">
                   Yantra MCP Hub
                 </h1>
-                <Badge variant="secondary" className="border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] uppercase tracking-wide text-indigo-700">
+                <Badge
+                  variant="secondary"
+                  className="border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] uppercase tracking-wide text-indigo-700"
+                >
                   Vidhak
                 </Badge>
               </div>
@@ -800,6 +830,7 @@ export default function McpHubPage() {
             </a>
 
             <button
+              type="button"
               onClick={() => {
                 setIsSettingsOpen(true);
                 loadSettingsAndLogs();
@@ -811,6 +842,7 @@ export default function McpHubPage() {
             </button>
 
             <button
+              type="button"
               onClick={() => setIsExportOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50"
             >
@@ -819,6 +851,7 @@ export default function McpHubPage() {
             </button>
 
             <button
+              type="button"
               onClick={() => openNewModal()}
               className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-indigo-500"
             >
@@ -837,6 +870,7 @@ export default function McpHubPage() {
               <span>{connectedBanner}</span>
             </div>
             <button
+              type="button"
               onClick={() => setConnectedBanner(null)}
               className="rounded p-1 text-emerald-700 hover:bg-emerald-100"
             >
@@ -860,6 +894,7 @@ export default function McpHubPage() {
           </div>
           <div className="flex flex-col justify-center gap-2 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
             <button
+              type="button"
               onClick={handleConnectAll}
               disabled={servers.length === 0}
               className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-40"
@@ -868,6 +903,7 @@ export default function McpHubPage() {
               Connect All
             </button>
             <button
+              type="button"
               onClick={handleDisconnectAll}
               disabled={stats.connected === 0}
               className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-40"
@@ -897,6 +933,7 @@ export default function McpHubPage() {
                   Pick a template from the catalog below or add any custom remote MCP URL.
                 </p>
                 <button
+                  type="button"
                   onClick={() => openNewModal()}
                   className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
                 >
@@ -913,12 +950,23 @@ export default function McpHubPage() {
                   const isError = server.status === "error";
 
                   return (
+                    // biome-ignore lint/a11y/useSemanticElements: card contains nested action buttons
                     <div
                       key={server.id}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => {
                         setSelectedServerId(server.id);
                         setSelectedTool(null);
                         setToolOutput(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedServerId(server.id);
+                          setSelectedTool(null);
+                          setToolOutput(null);
+                        }
                       }}
                       className={`cursor-pointer rounded-xl border p-4 transition ${
                         isSelected
@@ -969,8 +1017,13 @@ export default function McpHubPage() {
                           <span>{server.resources.length} resources</span>
                         </div>
 
-                        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                        <fieldset
+                          className="m-0 flex items-center gap-1.5 border-0 p-0"
+                          onClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => e.stopPropagation()}
+                        >
                           <button
+                            type="button"
                             onClick={() => openEditModal(server)}
                             title="Edit server"
                             className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
@@ -978,6 +1031,7 @@ export default function McpHubPage() {
                             <Settings2 className="h-3.5 w-3.5" />
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleDeleteServer(server.id)}
                             title="Remove server"
                             className="rounded-md p-1.5 text-zinc-500 hover:bg-rose-50 hover:text-rose-600"
@@ -987,6 +1041,7 @@ export default function McpHubPage() {
 
                           {isConnected ? (
                             <button
+                              type="button"
                               onClick={() => handleDisconnect(server)}
                               className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
                             >
@@ -995,6 +1050,7 @@ export default function McpHubPage() {
                             </button>
                           ) : (
                             <button
+                              type="button"
                               onClick={() => handleConnect(server)}
                               disabled={isConnecting}
                               className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-indigo-500 disabled:opacity-50"
@@ -1003,7 +1059,7 @@ export default function McpHubPage() {
                               {isConnecting ? "Connecting..." : "Connect"}
                             </button>
                           )}
-                        </div>
+                        </fieldset>
                       </div>
                     </div>
                   );
@@ -1017,7 +1073,9 @@ export default function McpHubPage() {
               {!selectedServer ? (
                 <div className="py-16 text-center">
                   <Terminal className="mx-auto h-8 w-8 text-zinc-400" />
-                  <p className="mt-3 text-sm font-medium text-zinc-800">Select an MCP server to inspect</p>
+                  <p className="mt-3 text-sm font-medium text-zinc-800">
+                    Select an MCP server to inspect
+                  </p>
                   <p className="mt-1 text-xs text-zinc-500">
                     Connect to a server to browse its tools, resources, and prompts.
                   </p>
@@ -1026,7 +1084,9 @@ export default function McpHubPage() {
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4">
                     <div>
-                      <h3 className="text-base font-semibold text-zinc-900">{selectedServer.name}</h3>
+                      <h3 className="text-base font-semibold text-zinc-900">
+                        {selectedServer.name}
+                      </h3>
                       <p className="text-xs text-zinc-500">
                         {selectedServer.serverInfo?.name
                           ? `${selectedServer.serverInfo.name} v${selectedServer.serverInfo.version ?? "?"} · Protocol ${selectedServer.serverInfo.protocolVersion ?? "MCP"}`
@@ -1036,6 +1096,7 @@ export default function McpHubPage() {
                     <div className="flex items-center gap-2">
                       {selectedServer.status === "connected" ? (
                         <button
+                          type="button"
                           onClick={() => handleDisconnect(selectedServer)}
                           className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
                         >
@@ -1044,6 +1105,7 @@ export default function McpHubPage() {
                         </button>
                       ) : (
                         <button
+                          type="button"
                           onClick={() => handleConnect(selectedServer)}
                           className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
                         >
@@ -1058,6 +1120,7 @@ export default function McpHubPage() {
                     <div className="flex gap-1 rounded-lg bg-zinc-100 p-1">
                       {(["tools", "resources", "prompts"] as const).map((tab) => (
                         <button
+                          type="button"
                           key={tab}
                           onClick={() => setActiveTab(tab)}
                           className={`rounded-md px-3 py-1 text-xs font-medium capitalize transition ${
@@ -1094,8 +1157,8 @@ export default function McpHubPage() {
                   {selectedServer.status !== "connected" ? (
                     <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-6 text-center text-xs text-zinc-600">
                       This server is currently{" "}
-                      <span className="font-medium text-zinc-900">{selectedServer.status}</span>. Click{" "}
-                      <strong>Connect</strong> to load tools and run requests.
+                      <span className="font-medium text-zinc-900">{selectedServer.status}</span>.
+                      Click <strong>Connect</strong> to load tools and run requests.
                     </div>
                   ) : activeTab === "tools" ? (
                     <div className="grid gap-4 md:grid-cols-2">
@@ -1105,6 +1168,7 @@ export default function McpHubPage() {
                         ) : (
                           filteredTools.map((tool) => (
                             <button
+                              type="button"
                               key={tool.name}
                               onClick={() => {
                                 setSelectedTool(tool);
@@ -1117,9 +1181,13 @@ export default function McpHubPage() {
                                   : "border-zinc-200 bg-white hover:border-zinc-300"
                               }`}
                             >
-                              <p className="font-mono text-xs font-semibold text-indigo-700">{tool.name}</p>
+                              <p className="font-mono text-xs font-semibold text-indigo-700">
+                                {tool.name}
+                              </p>
                               {tool.description && (
-                                <p className="mt-1 line-clamp-2 text-xs text-zinc-600">{tool.description}</p>
+                                <p className="mt-1 line-clamp-2 text-xs text-zinc-600">
+                                  {tool.description}
+                                </p>
                               )}
                             </button>
                           ))
@@ -1138,6 +1206,7 @@ export default function McpHubPage() {
                                 {selectedTool.name}
                               </span>
                               <button
+                                type="button"
                                 onClick={handleRunTool}
                                 disabled={toolRunning}
                                 className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
@@ -1159,10 +1228,14 @@ export default function McpHubPage() {
                             )}
 
                             <div>
-                              <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+                              <label
+                                htmlFor="tool-args-json"
+                                className="mb-1 block text-[11px] font-medium text-zinc-600"
+                              >
                                 Arguments (JSON)
                               </label>
                               <textarea
+                                id="tool-args-json"
                                 rows={4}
                                 value={toolArgsInput}
                                 onChange={(e) => setToolArgsInput(e.target.value)}
@@ -1172,9 +1245,9 @@ export default function McpHubPage() {
 
                             {toolOutput && (
                               <div>
-                                <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+                                <p className="mb-1 block text-[11px] font-medium text-zinc-600">
                                   Result
-                                </label>
+                                </p>
                                 <pre className="max-h-44 overflow-auto rounded-md border border-zinc-200 bg-white p-2 font-mono text-[11px] text-emerald-700">
                                   {toolOutput}
                                 </pre>
@@ -1192,9 +1265,14 @@ export default function McpHubPage() {
                         </p>
                       ) : (
                         selectedServer.resources.map((res) => (
-                          <div key={res.uri} className="rounded-lg border border-zinc-200 bg-white p-3">
+                          <div
+                            key={res.uri}
+                            className="rounded-lg border border-zinc-200 bg-white p-3"
+                          >
                             <p className="text-xs font-semibold text-zinc-900">{res.name}</p>
-                            <p className="mt-0.5 font-mono text-[11px] text-indigo-600">{res.uri}</p>
+                            <p className="mt-0.5 font-mono text-[11px] text-indigo-600">
+                              {res.uri}
+                            </p>
                             {res.description && (
                               <p className="mt-1 text-xs text-zinc-600">{res.description}</p>
                             )}
@@ -1210,8 +1288,13 @@ export default function McpHubPage() {
                         </p>
                       ) : (
                         selectedServer.prompts.map((prompt) => (
-                          <div key={prompt.name} className="rounded-lg border border-zinc-200 bg-white p-3">
-                            <p className="font-mono text-xs font-semibold text-indigo-700">{prompt.name}</p>
+                          <div
+                            key={prompt.name}
+                            className="rounded-lg border border-zinc-200 bg-white p-3"
+                          >
+                            <p className="font-mono text-xs font-semibold text-indigo-700">
+                              {prompt.name}
+                            </p>
                             {prompt.description && (
                               <p className="mt-1 text-xs text-zinc-600">{prompt.description}</p>
                             )}
@@ -1231,7 +1314,8 @@ export default function McpHubPage() {
             <div>
               <h2 className="text-sm font-semibold text-zinc-900">Vidhak Yantra MCP Catalog</h2>
               <p className="text-xs text-zinc-500">
-                Quick-add templates across Social, Cloud, Developer, Databases, Productivity, AI, and Aggregators.
+                Quick-add templates across Social, Cloud, Developer, Databases, Productivity, AI,
+                and Aggregators.
               </p>
             </div>
             <div className="relative w-64">
@@ -1249,6 +1333,7 @@ export default function McpHubPage() {
           <div className="flex flex-wrap gap-1.5">
             {catalogCategories.map((cat) => (
               <button
+                type="button"
                 key={cat}
                 onClick={() => setCatalogCategory(cat)}
                 className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
@@ -1281,6 +1366,7 @@ export default function McpHubPage() {
                 <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3">
                   <span className="text-[11px] text-zinc-500">{item.transport}</span>
                   <button
+                    type="button"
                     onClick={() => openNewModal(item)}
                     className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-800 transition hover:bg-indigo-600 hover:text-white"
                   >
@@ -1305,6 +1391,7 @@ export default function McpHubPage() {
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setIsSettingsOpen(false)}
                 className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
               >
@@ -1314,6 +1401,7 @@ export default function McpHubPage() {
 
             <div className="flex gap-2 border-b border-zinc-200 bg-white px-6 pt-3">
               <button
+                type="button"
                 onClick={() => setSettingsTab("observability")}
                 className={`border-b-2 pb-2.5 text-xs font-semibold transition ${
                   settingsTab === "observability"
@@ -1327,6 +1415,7 @@ export default function McpHubPage() {
                 </span>
               </button>
               <button
+                type="button"
                 onClick={() => setSettingsTab("b2b")}
                 className={`border-b-2 pb-2.5 text-xs font-semibold transition ${
                   settingsTab === "b2b"
@@ -1364,7 +1453,9 @@ export default function McpHubPage() {
                         Tool Call Observability ({activeOrg ? activeOrg.name : "Personal"})
                       </p>
                       <p className="mt-1 text-xs text-zinc-500">
-                        Off by default. When enabled, Yantra logs tool name, server, latency, status, and recovery hints asynchronously after responses are sent—zero impact on tool speed. Arguments and secrets are never stored.
+                        Off by default. When enabled, Yantra logs tool name, server, latency,
+                        status, and recovery hints asynchronously after responses are sent—zero
+                        impact on tool speed. Arguments and secrets are never stored.
                       </p>
                     </div>
                     <button
@@ -1389,19 +1480,27 @@ export default function McpHubPage() {
                     <div className="grid grid-cols-4 gap-3">
                       <div className="rounded-lg border border-zinc-200 bg-white p-3">
                         <p className="text-[11px] text-zinc-500">Total Calls</p>
-                        <p className="text-lg font-semibold text-zinc-900">{auditSummary.totalCalls}</p>
+                        <p className="text-lg font-semibold text-zinc-900">
+                          {auditSummary.totalCalls}
+                        </p>
                       </div>
                       <div className="rounded-lg border border-zinc-200 bg-white p-3">
                         <p className="text-[11px] text-zinc-500">Success</p>
-                        <p className="text-lg font-semibold text-emerald-600">{auditSummary.successCount}</p>
+                        <p className="text-lg font-semibold text-emerald-600">
+                          {auditSummary.successCount}
+                        </p>
                       </div>
                       <div className="rounded-lg border border-zinc-200 bg-white p-3">
                         <p className="text-[11px] text-zinc-500">Auth Errors</p>
-                        <p className="text-lg font-semibold text-amber-600">{auditSummary.authErrorCount}</p>
+                        <p className="text-lg font-semibold text-amber-600">
+                          {auditSummary.authErrorCount}
+                        </p>
                       </div>
                       <div className="rounded-lg border border-zinc-200 bg-white p-3">
                         <p className="text-[11px] text-zinc-500">Avg Latency</p>
-                        <p className="text-lg font-semibold text-indigo-600">{auditSummary.avgLatencyMs} ms</p>
+                        <p className="text-lg font-semibold text-indigo-600">
+                          {auditSummary.avgLatencyMs} ms
+                        </p>
                       </div>
                     </div>
                   )}
@@ -1411,6 +1510,7 @@ export default function McpHubPage() {
                       <h4 className="text-xs font-semibold text-zinc-700">Recent Tool Calls</h4>
                       <div className="flex items-center gap-2">
                         <button
+                          type="button"
                           onClick={() => loadSettingsAndLogs()}
                           className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs text-zinc-700 hover:bg-zinc-50"
                         >
@@ -1418,6 +1518,7 @@ export default function McpHubPage() {
                           Refresh
                         </button>
                         <button
+                          type="button"
                           onClick={handleClearLogs}
                           className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs text-rose-600 hover:bg-rose-50"
                         >
@@ -1446,7 +1547,9 @@ export default function McpHubPage() {
                             {auditLogs.map((log) => (
                               <tr key={log.id}>
                                 <td className="px-3 py-2 font-mono text-[11px] text-zinc-900">
-                                  {log.remoteTool ? `${log.toolName} → ${log.remoteTool}` : log.toolName}
+                                  {log.remoteTool
+                                    ? `${log.toolName} → ${log.remoteTool}`
+                                    : log.toolName}
                                 </td>
                                 <td className="px-3 py-2 text-zinc-600">{log.serverKey || "—"}</td>
                                 <td className="px-3 py-2">
@@ -1492,7 +1595,8 @@ export default function McpHubPage() {
 
                   {!activeOrg ? (
                     <div className="rounded-lg border border-zinc-200 bg-zinc-50/50 p-6 text-center text-xs text-zinc-500">
-                      Create an organization above or select one from the header workspace switcher to manage members and B2B API keys.
+                      Create an organization above or select one from the header workspace switcher
+                      to manage members and B2B API keys.
                     </div>
                   ) : (
                     <>
@@ -1511,7 +1615,9 @@ export default function McpHubPage() {
                           />
                           <select
                             value={newKeyRole}
-                            onChange={(e) => setNewKeyRole(e.target.value as "member" | "admin" | "viewer")}
+                            onChange={(e) =>
+                              setNewKeyRole(e.target.value as "member" | "admin" | "viewer")
+                            }
                             className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-800"
                           >
                             <option value="member">member</option>
@@ -1528,23 +1634,38 @@ export default function McpHubPage() {
 
                         {createdRawKey && (
                           <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
-                            <p className="font-semibold">Copy your new Org API key now (shown once):</p>
-                            <code className="mt-1 block break-all font-mono text-[11px]">{createdRawKey}</code>
+                            <p className="font-semibold">
+                              Copy your new Org API key now (shown once):
+                            </p>
+                            <code className="mt-1 block break-all font-mono text-[11px]">
+                              {createdRawKey}
+                            </code>
                           </div>
                         )}
 
                         <div className="space-y-1.5">
                           {orgKeys.map((k) => (
-                            <div key={k.id} className="flex items-center justify-between rounded-lg border border-zinc-100 px-3 py-2 text-xs">
+                            <div
+                              key={k.id}
+                              className="flex items-center justify-between rounded-lg border border-zinc-100 px-3 py-2 text-xs"
+                            >
                               <div>
                                 <span className="font-medium text-zinc-900">{k.name}</span>
-                                <span className="ml-2 font-mono text-[11px] text-zinc-500">{k.keyPrefix}...</span>
-                                <span className="ml-2 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-600">{k.role}</span>
+                                <span className="ml-2 font-mono text-[11px] text-zinc-500">
+                                  {k.keyPrefix}...
+                                </span>
+                                <span className="ml-2 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-600">
+                                  {k.role}
+                                </span>
                               </div>
                               {k.revokedAt ? (
                                 <span className="text-[11px] text-rose-600">Revoked</span>
                               ) : (
-                                <button onClick={() => handleRevokeKey(k.id)} className="text-[11px] text-rose-600 hover:underline">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRevokeKey(k.id)}
+                                  className="text-[11px] text-rose-600 hover:underline"
+                                >
                                   Revoke
                                 </button>
                               )}
@@ -1568,7 +1689,9 @@ export default function McpHubPage() {
                           />
                           <select
                             value={newMemberRole}
-                            onChange={(e) => setNewMemberRole(e.target.value as "member" | "admin" | "viewer")}
+                            onChange={(e) =>
+                              setNewMemberRole(e.target.value as "member" | "admin" | "viewer")
+                            }
                             className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-800"
                           >
                             <option value="member">member</option>
@@ -1584,9 +1707,14 @@ export default function McpHubPage() {
                         </form>
                         <div className="space-y-1.5">
                           {orgMembers.map((m) => (
-                            <div key={m.id} className="flex items-center justify-between rounded-lg border border-zinc-100 px-3 py-2 text-xs">
+                            <div
+                              key={m.id}
+                              className="flex items-center justify-between rounded-lg border border-zinc-100 px-3 py-2 text-xs"
+                            >
                               <span className="text-zinc-800">{m.userEmail || m.userSub}</span>
-                              <span className="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600">{m.role}</span>
+                              <span className="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600">
+                                {m.role}
+                              </span>
                             </div>
                           ))}
                         </div>
@@ -1608,6 +1736,7 @@ export default function McpHubPage() {
                 {form.id ? "Edit MCP Server" : "Add MCP Server"}
               </h3>
               <button
+                type="button"
                 onClick={() => setIsModalOpen(false)}
                 className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
               >
@@ -1617,13 +1746,21 @@ export default function McpHubPage() {
 
             <form onSubmit={handleSaveServer} className="mt-4 space-y-4">
               {formError && (
-                <div className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{formError}</div>
+                <div className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                  {formError}
+                </div>
               )}
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700">Name</label>
+                  <label
+                    htmlFor="server-form-name"
+                    className="mb-1 block text-xs font-medium text-zinc-700"
+                  >
+                    Name
+                  </label>
                   <input
+                    id="server-form-name"
                     type="text"
                     value={form.name}
                     onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
@@ -1632,8 +1769,14 @@ export default function McpHubPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700">Category</label>
+                  <label
+                    htmlFor="server-form-category"
+                    className="mb-1 block text-xs font-medium text-zinc-700"
+                  >
+                    Category
+                  </label>
                   <input
+                    id="server-form-category"
                     type="text"
                     value={form.category}
                     onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
@@ -1644,8 +1787,14 @@ export default function McpHubPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-700">MCP Endpoint URL</label>
+                <label
+                  htmlFor="server-form-url"
+                  className="mb-1 block text-xs font-medium text-zinc-700"
+                >
+                  MCP Endpoint URL
+                </label>
                 <input
+                  id="server-form-url"
                   type="url"
                   value={form.url}
                   onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))}
@@ -1656,10 +1805,18 @@ export default function McpHubPage() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700">Transport</label>
+                  <label
+                    htmlFor="server-form-transport"
+                    className="mb-1 block text-xs font-medium text-zinc-700"
+                  >
+                    Transport
+                  </label>
                   <select
+                    id="server-form-transport"
                     value={form.transport}
-                    onChange={(e) => setForm((f) => ({ ...f, transport: e.target.value as McpTransport }))}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, transport: e.target.value as McpTransport }))
+                    }
                     className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                   >
                     <option value="streamable-http">Streamable HTTP</option>
@@ -1667,10 +1824,18 @@ export default function McpHubPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700">Authentication</label>
+                  <label
+                    htmlFor="server-form-auth"
+                    className="mb-1 block text-xs font-medium text-zinc-700"
+                  >
+                    Authentication
+                  </label>
                   <select
+                    id="server-form-auth"
                     value={form.authType}
-                    onChange={(e) => setForm((f) => ({ ...f, authType: e.target.value as McpAuthType }))}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, authType: e.target.value as McpAuthType }))
+                    }
                     className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                   >
                     <option value="none">None</option>
@@ -1682,8 +1847,14 @@ export default function McpHubPage() {
 
               {form.authType === "bearer" && (
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700">Bearer Token</label>
+                  <label
+                    htmlFor="server-form-bearer"
+                    className="mb-1 block text-xs font-medium text-zinc-700"
+                  >
+                    Bearer Token
+                  </label>
                   <input
+                    id="server-form-bearer"
                     type="password"
                     value={form.bearerToken}
                     onChange={(e) => setForm((f) => ({ ...f, bearerToken: e.target.value }))}
@@ -1695,8 +1866,14 @@ export default function McpHubPage() {
 
               {form.authType === "custom-headers" && (
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700">Custom Headers (JSON)</label>
+                  <label
+                    htmlFor="server-form-headers"
+                    className="mb-1 block text-xs font-medium text-zinc-700"
+                  >
+                    Custom Headers (JSON)
+                  </label>
                   <textarea
+                    id="server-form-headers"
                     rows={3}
                     value={form.customHeadersJson}
                     onChange={(e) => setForm((f) => ({ ...f, customHeadersJson: e.target.value }))}
@@ -1731,6 +1908,7 @@ export default function McpHubPage() {
             <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
               <h3 className="text-base font-semibold text-zinc-900">Import / Export mcp.json</h3>
               <button
+                type="button"
                 onClick={() => setIsExportOpen(false)}
                 className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
               >
@@ -1745,6 +1923,7 @@ export default function McpHubPage() {
                     Export Connected MCPs (Cursor / Claude Desktop format)
                   </span>
                   <button
+                    type="button"
                     onClick={() => {
                       navigator.clipboard.writeText(buildMcpJsonExport(true));
                       setCopiedFlag(true);
@@ -1762,8 +1941,14 @@ export default function McpHubPage() {
               </div>
 
               <div className="border-t border-zinc-200 pt-4">
-                <label className="mb-2 block text-xs font-medium text-zinc-700">Import from mcp.json</label>
+                <label
+                  htmlFor="import-mcp-json"
+                  className="mb-2 block text-xs font-medium text-zinc-700"
+                >
+                  Import from mcp.json
+                </label>
                 <textarea
+                  id="import-mcp-json"
                   rows={5}
                   value={importText}
                   onChange={(e) => setImportText(e.target.value)}
@@ -1772,6 +1957,7 @@ export default function McpHubPage() {
                 />
                 <div className="mt-3 flex justify-end">
                   <button
+                    type="button"
                     onClick={handleImportMcpJson}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
                   >

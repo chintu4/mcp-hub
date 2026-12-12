@@ -1,9 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import {
   callMcpTool,
   connectMcpServer,
   disconnectMcpServer,
-  McpRequestOptions,
+  type McpRequestOptions,
 } from "@/lib/mcp-client";
 
 interface McpActionBody {
@@ -34,17 +34,14 @@ export async function POST(req: NextRequest) {
       if (provided !== accessKey) {
         return NextResponse.json(
           { ok: false, error: "Unauthorized: invalid hub access key" },
-          { status: 401 }
+          { status: 401 },
         );
       }
     }
 
     const body = (await req.json()) as McpActionBody;
     if (!body?.url) {
-      return NextResponse.json(
-        { ok: false, error: "MCP server URL is required" },
-        { status: 400 }
-      );
+      return NextResponse.json({ ok: false, error: "MCP server URL is required" }, { status: 400 });
     }
 
     validateUrl(body.url);
@@ -72,24 +69,19 @@ export async function POST(req: NextRequest) {
       if (!body.toolName) {
         return NextResponse.json(
           { ok: false, error: "toolName is required for call-tool" },
-          { status: 400 }
+          { status: 400 },
         );
       }
-      const result = await callMcpTool(
-        opts,
-        body.toolName,
-        body.toolArgs ?? {}
-      );
+      const result = await callMcpTool(opts, body.toolName, body.toolArgs ?? {});
       return NextResponse.json({ ok: true, result });
     }
 
     return NextResponse.json(
       { ok: false, error: `Unsupported action: ${String(body.action)}` },
-      { status: 400 }
+      { status: 400 },
     );
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Unexpected MCP proxy error";
+    const message = err instanceof Error ? err.message : "Unexpected MCP proxy error";
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
 }

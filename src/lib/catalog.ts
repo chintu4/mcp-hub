@@ -1,4 +1,4 @@
-import { McpCatalogTemplate } from "@/types/mcp";
+import type { McpCatalogTemplate } from "@/types/mcp";
 
 export const MCP_CATALOG: McpCatalogTemplate[] = [
   // Aggregators (1,000+ tools via single endpoint)
@@ -164,8 +164,7 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     slug: "cloudflare-observability-mcp",
     name: "Cloudflare Observability MCP",
     category: "Cloud",
-    description:
-      "[Official] Query Cloudflare Workers logs, invocations, and analytics telemetry.",
+    description: "[Official] Query Cloudflare Workers logs, invocations, and analytics telemetry.",
     defaultUrl: "https://observability.mcp.cloudflare.com/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -175,8 +174,7 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     slug: "cloudflare-builds-mcp",
     name: "Cloudflare Workers Builds MCP",
     category: "Cloud",
-    description:
-      "[Official] Inspect and manage Cloudflare Workers CI builds and build logs.",
+    description: "[Official] Inspect and manage Cloudflare Workers CI builds and build logs.",
     defaultUrl: "https://builds.mcp.cloudflare.com/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -197,8 +195,7 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     slug: "vercel-platform-mcp",
     name: "Vercel Official MCP",
     category: "Cloud",
-    description:
-      "[Official] Manage Vercel projects, deployments, domains, and build logs.",
+    description: "[Official] Manage Vercel projects, deployments, domains, and build logs.",
     defaultUrl: "https://mcp.vercel.com",
     transport: "streamable-http",
     authType: "bearer",
@@ -219,8 +216,7 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     slug: "render-mcp",
     name: "Render MCP",
     category: "Cloud",
-    description:
-      "[Official] Deploy and inspect Render web services, databases, and logs.",
+    description: "[Official] Deploy and inspect Render web services, databases, and logs.",
     defaultUrl: "https://mcp.render.com/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -230,8 +226,7 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     slug: "heroku-mcp",
     name: "Heroku MCP",
     category: "Cloud",
-    description:
-      "[Official] Manage Heroku apps, dynos, add-ons, and release logs.",
+    description: "[Official] Manage Heroku apps, dynos, add-ons, and release logs.",
     defaultUrl: "https://mcp.heroku.com/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -298,8 +293,7 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     slug: "gitlab-mcp",
     name: "GitLab MCP",
     category: "Developer",
-    description:
-      "[Official] Manage GitLab projects, issues, merge requests, and CI/CD pipelines.",
+    description: "[Official] Manage GitLab projects, issues, merge requests, and CI/CD pipelines.",
     defaultUrl: "https://gitlab.com/api/v4/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -320,8 +314,7 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     slug: "rootly-mcp",
     name: "Rootly MCP",
     category: "Developer",
-    description:
-      "[Official] Manage Rootly incidents, alerts, postmortems, and on-call schedules.",
+    description: "[Official] Manage Rootly incidents, alerts, postmortems, and on-call schedules.",
     defaultUrl: "https://mcp.rootly.com/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -410,8 +403,7 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     slug: "prisma-mcp",
     name: "Prisma MCP",
     category: "Databases",
-    description:
-      "[Official] Manage Prisma Postgres databases, schemas, and migrations.",
+    description: "[Official] Manage Prisma Postgres databases, schemas, and migrations.",
     defaultUrl: "https://mcp.prisma.io/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -467,8 +459,7 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     slug: "notion-mcp",
     name: "Notion MCP",
     category: "Productivity",
-    description:
-      "[Official] Search pages, update databases, and manage Notion workspace content.",
+    description: "[Official] Search pages, update databases, and manage Notion workspace content.",
     defaultUrl: "https://mcp.notion.com/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -500,8 +491,7 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     slug: "asana-mcp",
     name: "Asana MCP",
     category: "Productivity",
-    description:
-      "[Official] Manage Asana tasks, projects, goals, and team portfolios.",
+    description: "[Official] Manage Asana tasks, projects, goals, and team portfolios.",
     defaultUrl: "https://mcp.asana.com/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -511,8 +501,7 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     slug: "clickup-mcp",
     name: "ClickUp MCP",
     category: "Productivity",
-    description:
-      "[Official] Manage ClickUp tasks, docs, lists, and spaces.",
+    description: "[Official] Manage ClickUp tasks, docs, lists, and spaces.",
     defaultUrl: "https://mcp.clickup.com/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -522,8 +511,7 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     slug: "monday-mcp",
     name: "monday.com MCP",
     category: "Productivity",
-    description:
-      "[Official] Manage monday.com boards, items, columns, and updates.",
+    description: "[Official] Manage monday.com boards, items, columns, and updates.",
     defaultUrl: "https://mcp.monday.com/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -569,7 +557,8 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     name: "Razorpay MCP",
     category: "Payments",
     publisherType: "official",
-    description: "[Official] Create and track Razorpay payments, Payment Links, orders, refunds, settlements, payouts, and QR codes.",
+    description:
+      "[Official] Create and track Razorpay payments, Payment Links, orders, refunds, settlements, payouts, and QR codes.",
     defaultUrl: "https://mcp.razorpay.com/mcp",
     transport: "streamable-http",
     authType: "bearer",
@@ -590,8 +579,7 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     slug: "exa-mcp",
     name: "Exa Search MCP",
     category: "AI",
-    description:
-      "[Official] Neural web search and research returning clean, full-page contents.",
+    description: "[Official] Neural web search and research returning clean, full-page contents.",
     defaultUrl: "https://mcp.exa.ai/mcp",
     transport: "streamable-http",
     authType: "none",
@@ -636,8 +624,7 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     slug: "cloudflare-worker-mcp",
     name: "Cloudflare Worker MCP",
     category: "Custom / Edge",
-    description:
-      "Remote Streamable HTTP or SSE MCP server deployed on Cloudflare Workers.",
+    description: "Remote Streamable HTTP or SSE MCP server deployed on Cloudflare Workers.",
     defaultUrl: "https://your-worker.workers.dev/mcp",
     transport: "streamable-http",
     authType: "bearer",

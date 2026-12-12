@@ -1,10 +1,6 @@
 export type McpTransport = "streamable-http" | "sse";
 
-export type McpConnectionStatus =
-  | "disconnected"
-  | "connecting"
-  | "connected"
-  | "error";
+export type McpConnectionStatus = "disconnected" | "connecting" | "connected" | "error";
 
 export type McpAuthType = "none" | "bearer" | "custom-headers";
 
@@ -62,6 +58,7 @@ export interface McpCatalogTemplate {
   slug: string;
   name: string;
   category: string;
+  publisherType?: "official" | "community";
   description: string;
   defaultUrl: string;
   transport: McpTransport;

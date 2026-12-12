@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { MCP_CATALOG } from "@/lib/catalog";
 import { callMcpTool, connectMcpServer } from "@/lib/mcp-client";
 import { getOrigin, verifyPayload } from "@/lib/oauth";
@@ -13,7 +13,8 @@ interface JsonRpcRequest {
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version",
+  "Access-Control-Allow-Headers":
+    "Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version",
   "Access-Control-Expose-Headers": "Mcp-Session-Id",
 };
 
@@ -45,8 +46,7 @@ const HUB_TOOLS = [
   },
   {
     name: "hub_call_remote_tool",
-    description:
-      "Invoke a tool on a remote MCP server through the MCP Hub gateway.",
+    description: "Invoke a tool on a remote MCP server through the MCP Hub gateway.",
     inputSchema: {
       type: "object",
       required: ["url", "toolName"],
@@ -73,7 +73,7 @@ function unauthorizedResponse(req: NextRequest) {
         ...CORS_HEADERS,
         "WWW-Authenticate": `Bearer realm="mcp-hub", resource_metadata="${origin}/.well-known/oauth-protected-resource"`,
       },
-    }
+    },
   );
 }
 
@@ -95,11 +95,11 @@ function isAuthorized(req: NextRequest): boolean {
 function jsonRpcSuccess(
   id: string | number | null | undefined,
   result: unknown,
-  extraHeaders: Record<string, string> = {}
+  extraHeaders: Record<string, string> = {},
 ) {
   return NextResponse.json(
     { jsonrpc: "2.0", id: id ?? null, result },
-    { headers: { ...CORS_HEADERS, ...extraHeaders } }
+    { headers: { ...CORS_HEADERS, ...extraHeaders } },
   );
 }
 
@@ -107,11 +107,11 @@ function jsonRpcError(
   id: string | number | null | undefined,
   code: number,
   message: string,
-  status = 400
+  status = 400,
 ) {
   return NextResponse.json(
     { jsonrpc: "2.0", id: id ?? null, error: { code, message } },
-    { status, headers: CORS_HEADERS }
+    { status, headers: CORS_HEADERS },
   );
 }
 
@@ -128,7 +128,7 @@ export async function GET(req: NextRequest) {
       endpoint: "/mcp",
       status: "ready",
     },
-    { headers: CORS_HEADERS }
+    { headers: CORS_HEADERS },
   );
 }
 
@@ -140,8 +140,7 @@ export async function POST(req: NextRequest) {
     const { id, method, params } = body;
 
     if (method === "initialize") {
-      const sessionId =
-        req.headers.get("mcp-session-id") || crypto.randomUUID();
+      const sessionId = req.headers.get("mcp-session-id") || crypto.randomUUID();
       return jsonRpcSuccess(
         id,
         {
@@ -149,7 +148,7 @@ export async function POST(req: NextRequest) {
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "mcp-hub-vercel", version: "0.1.0" },
         },
-        { "Mcp-Session-Id": sessionId }
+        { "Mcp-Session-Id": sessionId },
       );
     }
 
@@ -202,7 +201,7 @@ export async function POST(req: NextRequest) {
             bearerToken,
           },
           remoteTool,
-          remoteArgs
+          remoteArgs,
         );
         return jsonRpcSuccess(id, {
           content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
@@ -218,7 +217,7 @@ export async function POST(req: NextRequest) {
       null,
       -32603,
       err instanceof Error ? err.message : "Internal MCP error",
-      500
+      500,
     );
   }
 }

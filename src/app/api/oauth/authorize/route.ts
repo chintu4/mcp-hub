@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { signPayload } from "@/lib/oauth";
 
 function escapeHtml(str: string): string {
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   if (!redirectUri) {
     return NextResponse.json(
       { error: "invalid_request", error_description: "Missing redirect_uri" },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -74,15 +74,13 @@ export async function POST(req: NextRequest) {
   const redirectUri = String(formData.get("redirect_uri") || "");
   const state = String(formData.get("state") || "");
   const codeChallenge = String(formData.get("code_challenge") || "");
-  const codeChallengeMethod = String(
-    formData.get("code_challenge_method") || "S256"
-  );
+  const codeChallengeMethod = String(formData.get("code_challenge_method") || "S256");
   const scope = String(formData.get("scope") || "mcp:tools");
 
   if (!redirectUri) {
     return NextResponse.json(
       { error: "invalid_request", error_description: "Missing redirect_uri" },
-      { status: 400 }
+      { status: 400 },
     );
   }
 

@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Check, Layers, Mail } from "lucide-react";
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -29,10 +29,11 @@ export default function PricingPage() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-base font-semibold tracking-tight">
-                  Yantra MCP Hub
-                </span>
-                <Badge variant="secondary" className="border-indigo-200 bg-indigo-50 text-[10px] uppercase tracking-wide text-indigo-700">
+                <span className="text-base font-semibold tracking-tight">Yantra MCP Hub</span>
+                <Badge
+                  variant="secondary"
+                  className="border-indigo-200 bg-indigo-50 text-[10px] uppercase tracking-wide text-indigo-700"
+                >
                   Vidhak
                 </Badge>
               </div>
@@ -42,10 +43,7 @@ export default function PricingPage() {
             </div>
           </Link>
 
-          <Link
-            href="/"
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-          >
+          <Link href="/" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
             Back to Dashboard
           </Link>
         </div>
@@ -63,7 +61,8 @@ export default function PricingPage() {
             “Spend to grow, not just to own.”
           </blockquote>
           <p className="mt-2 text-base text-muted-foreground">
-            Start free with basic limits, or unlock unlimited MCPs and aggregators for just ₹1/month.
+            Start free with basic limits, or unlock unlimited MCPs and aggregators for just
+            ₹1/month.
           </p>
         </div>
 
@@ -119,7 +118,10 @@ export default function PricingPage() {
                   <p className="text-xs font-semibold uppercase tracking-wider text-primary">
                     Individual
                   </p>
-                  <Badge variant="secondary" className="border-indigo-200 bg-indigo-50 text-[10px] text-indigo-700">
+                  <Badge
+                    variant="secondary"
+                    className="border-indigo-200 bg-indigo-50 text-[10px] text-indigo-700"
+                  >
                     Best Value
                   </Badge>
                 </div>
@@ -172,11 +174,10 @@ export default function PricingPage() {
                 <p className="text-xs font-semibold uppercase tracking-wider text-primary">
                   Business
                 </p>
-                <CardTitle className="mt-2 text-4xl font-bold tracking-tight">
-                  Custom
-                </CardTitle>
+                <CardTitle className="mt-2 text-4xl font-bold tracking-tight">Custom</CardTitle>
                 <CardDescription className="pt-1">
-                  For teams and enterprises needing shared B2B workspaces, custom integrations, and dedicated support.
+                  For teams and enterprises needing shared B2B workspaces, custom integrations, and
+                  dedicated support.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -214,10 +215,7 @@ export default function PricingPage() {
 
         <p className="mt-10 text-center text-sm text-muted-foreground">
           Questions or custom business requirements? Reach out at{" "}
-          <a
-            href="mailto:connect@vidhak.com"
-            className="font-medium text-primary hover:underline"
-          >
+          <a href="mailto:connect@vidhak.com" className="font-medium text-primary hover:underline">
             connect@vidhak.com
           </a>
           .

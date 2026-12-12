@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { signPayload, verifyPayload, verifyPkceS256 } from "@/lib/oauth";
 
 interface AuthCodePayload {
@@ -18,9 +18,7 @@ interface RefreshPayload {
   exp: number;
 }
 
-async function parseTokenBody(
-  req: NextRequest
-): Promise<Record<string, string>> {
+async function parseTokenBody(req: NextRequest): Promise<Record<string, string>> {
   const ct = req.headers.get("content-type") || "";
   if (ct.includes("application/json")) {
     return (await req.json().catch(() => ({}))) as Record<string, string>;
@@ -46,33 +44,30 @@ export async function POST(req: NextRequest) {
     if (!code) {
       return NextResponse.json(
         { error: "invalid_request", error_description: "Missing code" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     const payload = verifyPayload<AuthCodePayload>(code);
-    if (!payload || payload.type !== "auth_code") {
+    if (payload?.type !== "auth_code") {
       return NextResponse.json(
         { error: "invalid_grant", error_description: "Invalid or expired code" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     if (redirectUri && payload.redirectUri && redirectUri !== payload.redirectUri) {
       return NextResponse.json(
         { error: "invalid_grant", error_description: "redirect_uri mismatch" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     if (payload.codeChallenge) {
-      if (
-        !codeVerifier ||
-        !verifyPkceS256(codeVerifier, payload.codeChallenge)
-      ) {
+      if (!codeVerifier || !verifyPkceS256(codeVerifier, payload.codeChallenge)) {
         return NextResponse.json(
           { error: "invalid_grant", error_description: "PKCE verification failed" },
-          { status: 400 }
+          { status: 400 },
         );
       }
     }
@@ -99,17 +94,17 @@ export async function POST(req: NextRequest) {
         refresh_token: refreshToken,
         scope: payload.scope || "mcp:tools",
       },
-      { headers: { "Cache-Control": "no-store" } }
+      { headers: { "Cache-Control": "no-store" } },
     );
   }
 
   if (grantType === "refresh_token") {
     const rt = body.refresh_token;
     const payload = rt ? verifyPayload<RefreshPayload>(rt) : null;
-    if (!payload || payload.type !== "refresh_token") {
+    if (payload?.type !== "refresh_token") {
       return NextResponse.json(
         { error: "invalid_grant", error_description: "Invalid refresh_token" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -128,12 +123,9 @@ export async function POST(req: NextRequest) {
         refresh_token: rt,
         scope: payload.scope || "mcp:tools",
       },
-      { headers: { "Cache-Control": "no-store" } }
+      { headers: { "Cache-Control": "no-store" } },
     );
   }
 
-  return NextResponse.json(
-    { error: "unsupported_grant_type" },
-    { status: 400 }
-  );
+  return NextResponse.json({ error: "unsupported_grant_type" }, { status: 400 });
 }

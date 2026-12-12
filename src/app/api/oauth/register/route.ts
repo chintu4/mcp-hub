@@ -1,5 +1,5 @@
-import crypto from "crypto";
-import { NextRequest, NextResponse } from "next/server";
+import crypto from "node:crypto";
+import { type NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: NextRequest) {
   try {
@@ -30,9 +30,6 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch {
-    return NextResponse.json(
-      { error: "invalid_client_metadata" },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: "invalid_client_metadata" }, { status: 400 });
   }
 }
