@@ -463,6 +463,11 @@
       { slug: 'gdrive-mcp-bridge', name: 'Google Drive MCP (Bridge)', category: 'Productivity', description: '[Community / Bridge] Search and read Google Drive files and Docs (or use Composio MCP).', defaultUrl: 'https://your-gdrive-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
       { slug: 'blogger-mcp', name: 'Google Blogger MCP', category: 'Productivity', description: '[Official / Built-in] Manage Google Blogger blogs and posts (list, create, update, publish) via one-click Google OAuth in Yantra.', defaultUrl: 'https://blogger.googleapis.com/v3', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'google-forms-mcp', name: 'Google Forms MCP', category: 'Productivity', description: '[Official / Built-in] Create Google Forms, add/update questions, and read responses via forms.googleapis.com/v1 and Google OAuth in Yantra.', defaultUrl: 'https://forms.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'google-docs-mcp', name: 'Google Docs MCP', category: 'Productivity', description: '[Official / Built-in] Create, read, and edit Google Docs documents via docs.googleapis.com/v1 and Google OAuth in Yantra.', defaultUrl: 'https://docs.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'google-apps-script-mcp', name: 'Google Apps Script MCP', category: 'Productivity', description: '[Official / Built-in] Create, read, update, and run Google Apps Script projects via script.googleapis.com/v1 and Google OAuth in Yantra.', defaultUrl: 'https://script.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'google-sheets-mcp', name: 'Google Sheets MCP', category: 'Productivity', description: '[Official / Built-in] Create spreadsheets, read/write cell ranges, and batch-update sheets via sheets.googleapis.com/v4 and Google OAuth in Yantra.', defaultUrl: 'https://sheets.googleapis.com/v4', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'google-slides-mcp', name: 'Google Slides MCP', category: 'Productivity', description: '[Official / Built-in] Create presentations, read slides, and batch-update decks via slides.googleapis.com/v1 and Google OAuth in Yantra.', defaultUrl: 'https://slides.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'wikimedia-commons-mcp', name: 'Wikimedia Commons MCP', category: 'Media', description: '[Official / Built-in] Search Wikimedia Commons media files, retrieve direct file URLs, licenses, and attribution metadata, and browse categories via commons.wikimedia.org.', defaultUrl: 'https://commons.wikimedia.org/w/api.php', transport: 'streamable-http', authType: 'none' },
       { slug: 'unsplash-mcp', name: 'Unsplash MCP', category: 'Media', description: '[Official / Built-in] Search high-res Unsplash photos & collections, pull random photos, and retrieve attribution via api.unsplash.com.', defaultUrl: 'https://api.unsplash.com', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'razorpay-mcp', name: 'Razorpay MCP', category: 'Payments', description: '[Official] Create and track Razorpay payments, Payment Links, orders, refunds, settlements, payouts, and QR codes.', defaultUrl: 'https://mcp.razorpay.com/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'tavily-mcp', name: 'Tavily MCP', category: 'AI', description: '[Official] Real-time AI web search, content extraction, site crawl, map, and research via Tavily remote MCP.', defaultUrl: 'https://mcp.tavily.com/mcp/', transport: 'streamable-http', authType: 'bearer' },
@@ -1663,8 +1668,18 @@
       const params = new URLSearchParams(window.location.search);
       const gh = params.get('gh_connected');
       const gf = params.get('gforms_connected');
+      const gd = params.get('gdocs_connected');
+      const gas = params.get('gappsscript_connected');
+      const gs = params.get('gsheets_connected');
+      const gsl = params.get('gslides_connected');
+      const oauthErr = params.get('auth_error');
       if (gh) showBanner(`GitHub (@${gh}) connected to Vidhak Yantra.`);
       else if (gf) showBanner(`Google Forms (${gf}) connected to Vidhak Yantra.`);
+      else if (gd) showBanner(`Google Docs (${gd}) connected to Vidhak Yantra.`);
+      else if (gas) showBanner(`Google Apps Script (${gas}) connected to Vidhak Yantra.`);
+      else if (gs) showBanner(`Google Sheets (${gs}) connected to Vidhak Yantra.`);
+      else if (gsl) showBanner(`Google Slides (${gsl}) connected to Vidhak Yantra.`);
+      else if (oauthErr) showBanner(`Google authorization failed: ${oauthErr}`);
       loadLocalSkills();
       await initGoogleAuth();
       const loadedFromCloud = await syncCloudData();

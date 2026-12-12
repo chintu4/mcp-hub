@@ -443,6 +443,66 @@ const MCP_CATALOG = [
     authHint: "Connect via Google OAuth in Yantra (/api/oauth/gforms/login)",
   },
   {
+    slug: "google-docs-mcp",
+    name: "Google Docs MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description:
+      "[Official / Built-in] Create, read, and edit Google Docs documents via docs.googleapis.com/v1 and Google OAuth in Yantra.",
+    defaultUrl: "https://docs.googleapis.com/v1",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Connect via Google OAuth in Yantra (/api/oauth/gdocs/login)",
+  },
+  {
+    slug: "google-apps-script-mcp",
+    name: "Google Apps Script MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description:
+      "[Official / Built-in] Create, read, update, and run Google Apps Script projects and deployments via script.googleapis.com/v1 and Google OAuth in Yantra.",
+    defaultUrl: "https://script.googleapis.com/v1",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Connect via Google OAuth in Yantra (/api/oauth/gappsscript/login)",
+  },
+  {
+    slug: "google-sheets-mcp",
+    name: "Google Sheets MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description:
+      "[Official / Built-in] Create spreadsheets, read/write cell ranges, and batch-update sheets via sheets.googleapis.com/v4 and Google OAuth in Yantra.",
+    defaultUrl: "https://sheets.googleapis.com/v4",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Connect via Google OAuth in Yantra (/api/oauth/gsheets/login)",
+  },
+  {
+    slug: "google-slides-mcp",
+    name: "Google Slides MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description:
+      "[Official / Built-in] Create presentations, read slides, and batch-update decks via slides.googleapis.com/v1 and Google OAuth in Yantra.",
+    defaultUrl: "https://slides.googleapis.com/v1",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Connect via Google OAuth in Yantra (/api/oauth/gslides/login)",
+  },
+  {
+    slug: "wikimedia-commons-mcp",
+    name: "Wikimedia Commons MCP",
+    category: "Media",
+    publisherType: "official",
+    description:
+      "[Official / Built-in] Search Wikimedia Commons media files, retrieve direct file URLs, licenses, and attribution metadata, and browse categories via commons.wikimedia.org.",
+    defaultUrl: "https://commons.wikimedia.org/w/api.php",
+    transport: "streamable-http",
+    authType: "none",
+    authHint: "Public MediaWiki API (no auth required)",
+  },
+  {
     slug: "unsplash-mcp",
     name: "Unsplash MCP",
     category: "Media",
@@ -1110,6 +1170,374 @@ const GFORMS_TOOLS = [
   },
 ];
 
+const GDOCS_TOOLS = [
+  {
+    name: "gdocs_connect_link",
+    description:
+      "Get the Yantra Google OAuth connection link for Google Docs and check whether Google Docs is connected.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        returnTo: { type: "string", description: "Optional return path (default /yantra)" },
+      },
+    },
+  },
+  {
+    name: "gdocs_create_document",
+    description: "Create a new Google Docs document.",
+    inputSchema: {
+      type: "object",
+      required: ["title"],
+      properties: {
+        title: { type: "string", description: "Document title" },
+      },
+    },
+  },
+  {
+    name: "gdocs_get_document",
+    description: "Get a Google Docs document by ID, including its body content and structure.",
+    inputSchema: {
+      type: "object",
+      required: ["documentId"],
+      properties: {
+        documentId: { type: "string", description: "Google Docs document ID" },
+      },
+    },
+  },
+  {
+    name: "gdocs_batch_update",
+    description:
+      "Apply one or more batchUpdate requests to a Google Docs document (e.g. insertText, deleteContentRange, updateTextStyle).",
+    inputSchema: {
+      type: "object",
+      required: ["documentId", "requests"],
+      properties: {
+        documentId: { type: "string", description: "Google Docs document ID" },
+        requests: {
+          type: "array",
+          description: "Array of Google Docs API batchUpdate request objects",
+          items: { type: "object" },
+        },
+      },
+    },
+  },
+];
+
+const GAPPSSCRIPT_TOOLS = [
+  {
+    name: "gappsscript_connect_link",
+    description:
+      "Get the Yantra Google OAuth connection link for Google Apps Script and check whether it is connected.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        returnTo: { type: "string", description: "Optional return path (default /yantra)" },
+      },
+    },
+  },
+  {
+    name: "gappsscript_create_project",
+    description: "Create a new Google Apps Script project.",
+    inputSchema: {
+      type: "object",
+      required: ["title"],
+      properties: {
+        title: { type: "string", description: "Apps Script project title" },
+        parentId: { type: "string", description: "Optional Drive file ID to bind the script to" },
+      },
+    },
+  },
+  {
+    name: "gappsscript_get_project",
+    description: "Get metadata for a Google Apps Script project.",
+    inputSchema: {
+      type: "object",
+      required: ["scriptId"],
+      properties: {
+        scriptId: { type: "string", description: "Apps Script project ID" },
+      },
+    },
+  },
+  {
+    name: "gappsscript_get_content",
+    description: "Get the source files and manifest of a Google Apps Script project.",
+    inputSchema: {
+      type: "object",
+      required: ["scriptId"],
+      properties: {
+        scriptId: { type: "string", description: "Apps Script project ID" },
+        versionNumber: { type: "number", description: "Optional version number" },
+      },
+    },
+  },
+  {
+    name: "gappsscript_update_content",
+    description: "Update the source files and manifest of a Google Apps Script project.",
+    inputSchema: {
+      type: "object",
+      required: ["scriptId", "files"],
+      properties: {
+        scriptId: { type: "string", description: "Apps Script project ID" },
+        files: {
+          type: "array",
+          description: "Array of Apps Script file objects ({ name, type, source })",
+          items: { type: "object" },
+        },
+      },
+    },
+  },
+  {
+    name: "gappsscript_run_function",
+    description: "Execute a function in a deployed Google Apps Script project.",
+    inputSchema: {
+      type: "object",
+      required: ["scriptId", "functionName"],
+      properties: {
+        scriptId: { type: "string", description: "Apps Script project ID" },
+        functionName: { type: "string", description: "Name of the function to run" },
+        parameters: {
+          type: "array",
+          description: "Optional positional arguments to pass to the function",
+          items: {},
+        },
+        devMode: {
+          type: "boolean",
+          description: "Run latest saved code instead of deployed version",
+        },
+      },
+    },
+  },
+];
+
+const GSHEETS_TOOLS = [
+  {
+    name: "gsheets_connect_link",
+    description:
+      "Get the Yantra Google OAuth connection link for Google Sheets and check whether Google Sheets is connected.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        returnTo: { type: "string", description: "Optional return path (default /yantra)" },
+      },
+    },
+  },
+  {
+    name: "gsheets_create_spreadsheet",
+    description: "Create a new Google Sheets spreadsheet.",
+    inputSchema: {
+      type: "object",
+      required: ["title"],
+      properties: {
+        title: { type: "string", description: "Spreadsheet title" },
+        sheetTitles: {
+          type: "array",
+          description: "Optional list of initial sheet tab names",
+          items: { type: "string" },
+        },
+      },
+    },
+  },
+  {
+    name: "gsheets_get_spreadsheet",
+    description: "Get metadata and sheet tabs for a Google Sheets spreadsheet.",
+    inputSchema: {
+      type: "object",
+      required: ["spreadsheetId"],
+      properties: {
+        spreadsheetId: { type: "string", description: "Google Sheets spreadsheet ID" },
+        includeGridData: { type: "boolean", description: "Whether to include cell grid data" },
+      },
+    },
+  },
+  {
+    name: "gsheets_get_values",
+    description: "Read cell values from a range in a Google Sheets spreadsheet.",
+    inputSchema: {
+      type: "object",
+      required: ["spreadsheetId", "range"],
+      properties: {
+        spreadsheetId: { type: "string", description: "Google Sheets spreadsheet ID" },
+        range: { type: "string", description: "A1 notation range (e.g. Sheet1!A1:D10)" },
+      },
+    },
+  },
+  {
+    name: "gsheets_update_values",
+    description: "Write cell values to a range in a Google Sheets spreadsheet.",
+    inputSchema: {
+      type: "object",
+      required: ["spreadsheetId", "range", "values"],
+      properties: {
+        spreadsheetId: { type: "string", description: "Google Sheets spreadsheet ID" },
+        range: { type: "string", description: "A1 notation range (e.g. Sheet1!A1:D10)" },
+        values: {
+          type: "array",
+          description: "2D array of cell values",
+          items: { type: "array", items: {} },
+        },
+        valueInputOption: {
+          type: "string",
+          description: "USER_ENTERED (default) or RAW",
+        },
+      },
+    },
+  },
+  {
+    name: "gsheets_append_values",
+    description: "Append rows to a range in a Google Sheets spreadsheet.",
+    inputSchema: {
+      type: "object",
+      required: ["spreadsheetId", "range", "values"],
+      properties: {
+        spreadsheetId: { type: "string", description: "Google Sheets spreadsheet ID" },
+        range: { type: "string", description: "A1 notation range (e.g. Sheet1!A1)" },
+        values: {
+          type: "array",
+          description: "2D array of rows to append",
+          items: { type: "array", items: {} },
+        },
+        valueInputOption: {
+          type: "string",
+          description: "USER_ENTERED (default) or RAW",
+        },
+      },
+    },
+  },
+  {
+    name: "gsheets_batch_update",
+    description: "Apply structural batchUpdate requests to a Google Sheets spreadsheet.",
+    inputSchema: {
+      type: "object",
+      required: ["spreadsheetId", "requests"],
+      properties: {
+        spreadsheetId: { type: "string", description: "Google Sheets spreadsheet ID" },
+        requests: {
+          type: "array",
+          description: "Array of Google Sheets API batchUpdate request objects",
+          items: { type: "object" },
+        },
+      },
+    },
+  },
+];
+
+const GSLIDES_TOOLS = [
+  {
+    name: "gslides_connect_link",
+    description:
+      "Get the Yantra Google OAuth connection link for Google Slides and check whether Google Slides is connected.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        returnTo: { type: "string", description: "Optional return path (default /yantra)" },
+      },
+    },
+  },
+  {
+    name: "gslides_create_presentation",
+    description: "Create a new Google Slides presentation.",
+    inputSchema: {
+      type: "object",
+      required: ["title"],
+      properties: {
+        title: { type: "string", description: "Presentation title" },
+      },
+    },
+  },
+  {
+    name: "gslides_get_presentation",
+    description: "Get a Google Slides presentation by ID, including its slides and elements.",
+    inputSchema: {
+      type: "object",
+      required: ["presentationId"],
+      properties: {
+        presentationId: { type: "string", description: "Google Slides presentation ID" },
+      },
+    },
+  },
+  {
+    name: "gslides_batch_update",
+    description:
+      "Apply one or more batchUpdate requests to a Google Slides presentation (e.g. createSlide, insertText, replaceAllText).",
+    inputSchema: {
+      type: "object",
+      required: ["presentationId", "requests"],
+      properties: {
+        presentationId: { type: "string", description: "Google Slides presentation ID" },
+        requests: {
+          type: "array",
+          description: "Array of Google Slides API batchUpdate request objects",
+          items: { type: "object" },
+        },
+      },
+    },
+  },
+];
+
+const WIKIMEDIA_TOOLS = [
+  {
+    name: "wikimedia_search_media",
+    description: "Search Wikimedia Commons for media files (images, audio, video) by keyword.",
+    inputSchema: {
+      type: "object",
+      required: ["query"],
+      properties: {
+        query: { type: "string", description: "Search query (e.g. 'Eiffel Tower')" },
+        limit: {
+          type: "number",
+          description: "Maximum number of results to return (1-50, default 10)",
+        },
+        offset: {
+          type: "number",
+          description: "Pagination offset (default 0)",
+        },
+      },
+    },
+  },
+  {
+    name: "wikimedia_get_file_info",
+    description:
+      "Get direct file URLs, dimensions, MIME type, license, and attribution metadata for one or more Wikimedia Commons files.",
+    inputSchema: {
+      type: "object",
+      required: ["titles"],
+      properties: {
+        titles: {
+          type: "string",
+          description:
+            "Pipe-separated File: titles (e.g. 'File:Example.jpg' or 'File:A.jpg|File:B.png')",
+        },
+        thumbWidth: {
+          type: "number",
+          description: "Optional thumbnail width in pixels (e.g. 800)",
+        },
+      },
+    },
+  },
+  {
+    name: "wikimedia_list_category",
+    description: "List media files or subcategories in a Wikimedia Commons category.",
+    inputSchema: {
+      type: "object",
+      required: ["category"],
+      properties: {
+        category: {
+          type: "string",
+          description: "Category name (with or without 'Category:' prefix)",
+        },
+        limit: {
+          type: "number",
+          description: "Maximum number of members to return (1-50, default 20)",
+        },
+        type: {
+          type: "string",
+          description: "Filter by member type: 'file', 'subcat', or 'page' (default 'file')",
+        },
+      },
+    },
+  },
+];
+
 const UNSPLASH_TOOLS = [
   {
     name: "unsplash_connect_link",
@@ -1415,7 +1843,12 @@ const HUB_TOOLS = [
   ...TELEGRAM_TOOLS,
   ...BLOGGER_TOOLS,
   ...GFORMS_TOOLS,
+  ...GDOCS_TOOLS,
+  ...GAPPSSCRIPT_TOOLS,
+  ...GSHEETS_TOOLS,
+  ...GSLIDES_TOOLS,
   ...UNSPLASH_TOOLS,
+  ...WIKIMEDIA_TOOLS,
 ];
 
 function toBase64Utf8(str) {
@@ -1467,7 +1900,7 @@ function getBloggerConnectInfo(env, returnTo = "/yantra") {
   return { oauthConfigured, connectUrl, portalUrl: origin };
 }
 
-function getGformsConnectInfo(env, returnTo = "/yantra") {
+function getGoogleServiceConnectInfo(env, servicePath, returnTo = "/yantra") {
   const origin = (env?.YANTRA_BASE_ORIGIN || "https://vidhak.com/yantra").replace(/\/+$/, "");
   const rawReturn = String(returnTo || "/yantra").trim();
   const safeReturn = rawReturn.startsWith("/yantra") ? rawReturn : "/yantra";
@@ -1475,9 +1908,472 @@ function getGformsConnectInfo(env, returnTo = "/yantra") {
     (env?.GOOGLE_CLIENT_ID || "").trim() && (env?.GOOGLE_CLIENT_SECRET || "").trim(),
   );
   const connectUrl = oauthConfigured
-    ? `${origin}/api/oauth/gforms/login?return_to=${encodeURIComponent(safeReturn)}`
+    ? `${origin}/api/oauth/${servicePath}/login?return_to=${encodeURIComponent(safeReturn)}`
     : origin;
   return { oauthConfigured, connectUrl, portalUrl: origin };
+}
+
+function getGformsConnectInfo(env, returnTo = "/yantra") {
+  return getGoogleServiceConnectInfo(env, "gforms", returnTo);
+}
+
+async function resolveGoogleServiceAuth(explicitToken, env, userSub, slug, apiHost) {
+  const cleanExplicit = String(explicitToken || "").trim();
+  if (cleanExplicit) return { token: cleanExplicit, server: null };
+  if (!userSub || !getTidbConfig(env).enabled) return { token: "", server: null };
+  try {
+    const servers = await listUserSavedMcps(env, userSub);
+    const match = servers.find(
+      (s) =>
+        s.enabled !== false &&
+        (s.slug === slug || s.url?.includes(apiHost)) &&
+        (s.bearerToken || s.refreshToken),
+    );
+    if (!match) return { token: "", server: null };
+    let token = String(match.bearerToken || "").trim();
+    if (!token && match.refreshToken) {
+      token = await refreshBloggerAccessToken(match.refreshToken, env);
+      if (token) {
+        await upsertUserSavedMcp(
+          env,
+          { sub: userSub, email: "" },
+          { ...match, bearerToken: token, refreshToken: match.refreshToken },
+        ).catch(() => {});
+      }
+    }
+    return { token, server: match };
+  } catch {
+    return { token: "", server: null };
+  }
+}
+
+async function callGoogleServiceApi(auth, baseUrl, method, apiPath, jsonBody, env, userSub) {
+  const doFetch = async (accessToken) => {
+    const headers = { Authorization: `Bearer ${accessToken}`, Accept: "application/json" };
+    const init = { method, headers };
+    if (jsonBody !== undefined) {
+      headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(jsonBody);
+    }
+    return fetch(`${baseUrl}${apiPath}`, init);
+  };
+
+  let token = String(auth.token || "").trim();
+  if (!token && auth.server?.refreshToken) {
+    token = await refreshBloggerAccessToken(auth.server.refreshToken, env);
+  }
+  if (!token) throw new Error("Google service is not connected");
+
+  let res = await doFetch(token);
+  if (res.status === 401 && auth.server?.refreshToken) {
+    const refreshed = await refreshBloggerAccessToken(auth.server.refreshToken, env);
+    if (refreshed) {
+      if (userSub && getTidbConfig(env).enabled) {
+        await upsertUserSavedMcp(
+          env,
+          { sub: userSub, email: "" },
+          { ...auth.server, bearerToken: refreshed, refreshToken: auth.server.refreshToken },
+        ).catch(() => {});
+      }
+      res = await doFetch(refreshed);
+    }
+  }
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = { raw: text };
+  }
+  if (!res.ok) {
+    const msg = data?.error?.message || data?.error || text || `HTTP ${res.status}`;
+    throw new Error(`Google API error (${res.status}): ${msg}`);
+  }
+  return data;
+}
+
+async function executeGoogleServiceTool({
+  toolName,
+  args,
+  env,
+  userSub,
+  servicePath,
+  serviceLabel,
+  slug,
+  apiHost,
+  baseUrl,
+  handlers,
+}) {
+  const { connectUrl, oauthConfigured, portalUrl } = getGoogleServiceConnectInfo(
+    env,
+    servicePath,
+    args.returnTo || "/yantra",
+  );
+  const auth = await resolveGoogleServiceAuth(args.token, env, userSub, slug, apiHost);
+  const connectPrefix = servicePath;
+  if (toolName === `${connectPrefix}_connect_link`) {
+    return {
+      connected: Boolean(auth.token),
+      oauthConfigured,
+      connectUrl,
+      portalUrl,
+      message: auth.token
+        ? `${serviceLabel} is connected. You can call ${connectPrefix}_* tools right now.`
+        : `Click ${connectUrl} to connect ${serviceLabel} via Google OAuth.`,
+    };
+  }
+  if (!auth.token) {
+    throw new Error(
+      `${serviceLabel} is not connected.\nNext step: Call \`${connectPrefix}_connect_link\` or open ${connectUrl} to authorize ${serviceLabel}.`,
+    );
+  }
+  const handler = handlers[toolName];
+  if (!handler) {
+    throw new Error(`Unknown ${serviceLabel} tool: ${toolName}`);
+  }
+  return handler({ auth, baseUrl, args, env, userSub });
+}
+
+async function executeWikimediaTool(toolName, args) {
+  const endpoint = "https://commons.wikimedia.org/w/api.php";
+  const callWikiApi = async (params) => {
+    const qs = new URLSearchParams({
+      action: "query",
+      format: "json",
+      origin: "*",
+      ...params,
+    });
+    const res = await fetch(`${endpoint}?${qs.toString()}`, {
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "mcp-hub/1.0 (https://vidhak.com; wikimedia-commons-mcp)",
+      },
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`Wikimedia Commons API error (${res.status}): ${text || res.statusText}`);
+    }
+    return res.json();
+  };
+
+  if (toolName === "wikimedia_search_media") {
+    if (!args.query) throw new Error("query is required");
+    const limit = Math.min(Math.max(Number(args.limit || 10), 1), 50);
+    const offset = Math.max(Number(args.offset || 0), 0);
+    return callWikiApi({
+      list: "search",
+      srsearch: String(args.query),
+      srnamespace: "6",
+      srlimit: String(limit),
+      sroffset: String(offset),
+    });
+  }
+
+  if (toolName === "wikimedia_get_file_info") {
+    if (!args.titles) throw new Error("titles is required");
+    const params = {
+      titles: String(args.titles),
+      prop: "imageinfo",
+      iiprop: "url|size|mime|extmetadata",
+    };
+    if (args.thumbWidth) {
+      params.iiurlwidth = String(Math.max(Number(args.thumbWidth), 1));
+    }
+    return callWikiApi(params);
+  }
+
+  if (toolName === "wikimedia_list_category") {
+    if (!args.category) throw new Error("category is required");
+    const rawCat = String(args.category).trim();
+    const cmtitle = rawCat.startsWith("Category:") ? rawCat : `Category:${rawCat}`;
+    const limit = Math.min(Math.max(Number(args.limit || 20), 1), 50);
+    const cmtype = String(args.type || "file");
+    return callWikiApi({
+      list: "categorymembers",
+      cmtitle,
+      cmtype,
+      cmlimit: String(limit),
+    });
+  }
+
+  throw new Error(`Unknown Wikimedia Commons tool: ${toolName}`);
+}
+
+async function executeGdocsTool(toolName, args, env, userSub) {
+  return executeGoogleServiceTool({
+    toolName,
+    args,
+    env,
+    userSub,
+    servicePath: "gdocs",
+    serviceLabel: "Google Docs",
+    slug: "google-docs-mcp",
+    apiHost: "docs.googleapis.com",
+    baseUrl: "https://docs.googleapis.com/v1",
+    handlers: {
+      gdocs_create_document: ({ auth, baseUrl, args: a, env: e, userSub: u }) => {
+        if (!a.title) throw new Error("title is required");
+        return callGoogleServiceApi(
+          auth,
+          baseUrl,
+          "POST",
+          "/documents",
+          { title: String(a.title) },
+          e,
+          u,
+        );
+      },
+      gdocs_get_document: ({ auth, baseUrl, args: a, env: e, userSub: u }) => {
+        if (!a.documentId) throw new Error("documentId is required");
+        return callGoogleServiceApi(
+          auth,
+          baseUrl,
+          "GET",
+          `/documents/${encodeURIComponent(String(a.documentId))}`,
+          undefined,
+          e,
+          u,
+        );
+      },
+      gdocs_batch_update: ({ auth, baseUrl, args: a, env: e, userSub: u }) => {
+        if (!a.documentId) throw new Error("documentId is required");
+        if (!Array.isArray(a.requests)) throw new Error("requests array is required");
+        return callGoogleServiceApi(
+          auth,
+          baseUrl,
+          "POST",
+          `/documents/${encodeURIComponent(String(a.documentId))}:batchUpdate`,
+          { requests: a.requests },
+          e,
+          u,
+        );
+      },
+    },
+  });
+}
+
+async function executeGappsscriptTool(toolName, args, env, userSub) {
+  return executeGoogleServiceTool({
+    toolName,
+    args,
+    env,
+    userSub,
+    servicePath: "gappsscript",
+    serviceLabel: "Google Apps Script",
+    slug: "google-apps-script-mcp",
+    apiHost: "script.googleapis.com",
+    baseUrl: "https://script.googleapis.com/v1",
+    handlers: {
+      gappsscript_create_project: ({ auth, baseUrl, args: a, env: e, userSub: u }) => {
+        if (!a.title) throw new Error("title is required");
+        const body = { title: String(a.title) };
+        if (a.parentId) body.parentId = String(a.parentId);
+        return callGoogleServiceApi(auth, baseUrl, "POST", "/projects", body, e, u);
+      },
+      gappsscript_get_project: ({ auth, baseUrl, args: a, env: e, userSub: u }) => {
+        if (!a.scriptId) throw new Error("scriptId is required");
+        return callGoogleServiceApi(
+          auth,
+          baseUrl,
+          "GET",
+          `/projects/${encodeURIComponent(String(a.scriptId))}`,
+          undefined,
+          e,
+          u,
+        );
+      },
+      gappsscript_get_content: ({ auth, baseUrl, args: a, env: e, userSub: u }) => {
+        if (!a.scriptId) throw new Error("scriptId is required");
+        const qs = a.versionNumber
+          ? `?versionNumber=${encodeURIComponent(String(a.versionNumber))}`
+          : "";
+        return callGoogleServiceApi(
+          auth,
+          baseUrl,
+          "GET",
+          `/projects/${encodeURIComponent(String(a.scriptId))}/content${qs}`,
+          undefined,
+          e,
+          u,
+        );
+      },
+      gappsscript_update_content: ({ auth, baseUrl, args: a, env: e, userSub: u }) => {
+        if (!a.scriptId) throw new Error("scriptId is required");
+        if (!Array.isArray(a.files)) throw new Error("files array is required");
+        return callGoogleServiceApi(
+          auth,
+          baseUrl,
+          "PUT",
+          `/projects/${encodeURIComponent(String(a.scriptId))}/content`,
+          { files: a.files },
+          e,
+          u,
+        );
+      },
+      gappsscript_run_function: ({ auth, baseUrl, args: a, env: e, userSub: u }) => {
+        if (!a.scriptId) throw new Error("scriptId is required");
+        if (!a.functionName) throw new Error("functionName is required");
+        const body = { function: String(a.functionName) };
+        if (Array.isArray(a.parameters)) body.parameters = a.parameters;
+        if (typeof a.devMode === "boolean") body.devMode = a.devMode;
+        return callGoogleServiceApi(
+          auth,
+          baseUrl,
+          "POST",
+          `/scripts/${encodeURIComponent(String(a.scriptId))}:run`,
+          body,
+          e,
+          u,
+        );
+      },
+    },
+  });
+}
+
+async function executeGsheetsTool(toolName, args, env, userSub) {
+  return executeGoogleServiceTool({
+    toolName,
+    args,
+    env,
+    userSub,
+    servicePath: "gsheets",
+    serviceLabel: "Google Sheets",
+    slug: "google-sheets-mcp",
+    apiHost: "sheets.googleapis.com",
+    baseUrl: "https://sheets.googleapis.com/v4",
+    handlers: {
+      gsheets_create_spreadsheet: ({ auth, baseUrl, args: a, env: e, userSub: u }) => {
+        if (!a.title) throw new Error("title is required");
+        const body = { properties: { title: String(a.title) } };
+        if (Array.isArray(a.sheetTitles) && a.sheetTitles.length > 0) {
+          body.sheets = a.sheetTitles.map((t) => ({ properties: { title: String(t) } }));
+        }
+        return callGoogleServiceApi(auth, baseUrl, "POST", "/spreadsheets", body, e, u);
+      },
+      gsheets_get_spreadsheet: ({ auth, baseUrl, args: a, env: e, userSub: u }) => {
+        if (!a.spreadsheetId) throw new Error("spreadsheetId is required");
+        const qs = a.includeGridData ? "?includeGridData=true" : "";
+        return callGoogleServiceApi(
+          auth,
+          baseUrl,
+          "GET",
+          `/spreadsheets/${encodeURIComponent(String(a.spreadsheetId))}${qs}`,
+          undefined,
+          e,
+          u,
+        );
+      },
+      gsheets_get_values: ({ auth, baseUrl, args: a, env: e, userSub: u }) => {
+        if (!a.spreadsheetId) throw new Error("spreadsheetId is required");
+        if (!a.range) throw new Error("range is required");
+        return callGoogleServiceApi(
+          auth,
+          baseUrl,
+          "GET",
+          `/spreadsheets/${encodeURIComponent(String(a.spreadsheetId))}/values/${encodeURIComponent(String(a.range))}`,
+          undefined,
+          e,
+          u,
+        );
+      },
+      gsheets_update_values: ({ auth, baseUrl, args: a, env: e, userSub: u }) => {
+        if (!a.spreadsheetId) throw new Error("spreadsheetId is required");
+        if (!a.range) throw new Error("range is required");
+        if (!Array.isArray(a.values)) throw new Error("values 2D array is required");
+        const opt = encodeURIComponent(String(a.valueInputOption || "USER_ENTERED"));
+        return callGoogleServiceApi(
+          auth,
+          baseUrl,
+          "PUT",
+          `/spreadsheets/${encodeURIComponent(String(a.spreadsheetId))}/values/${encodeURIComponent(String(a.range))}?valueInputOption=${opt}`,
+          { range: String(a.range), values: a.values },
+          e,
+          u,
+        );
+      },
+      gsheets_append_values: ({ auth, baseUrl, args: a, env: e, userSub: u }) => {
+        if (!a.spreadsheetId) throw new Error("spreadsheetId is required");
+        if (!a.range) throw new Error("range is required");
+        if (!Array.isArray(a.values)) throw new Error("values 2D array is required");
+        const opt = encodeURIComponent(String(a.valueInputOption || "USER_ENTERED"));
+        return callGoogleServiceApi(
+          auth,
+          baseUrl,
+          "POST",
+          `/spreadsheets/${encodeURIComponent(String(a.spreadsheetId))}/values/${encodeURIComponent(String(a.range))}:append?valueInputOption=${opt}`,
+          { range: String(a.range), values: a.values },
+          e,
+          u,
+        );
+      },
+      gsheets_batch_update: ({ auth, baseUrl, args: a, env: e, userSub: u }) => {
+        if (!a.spreadsheetId) throw new Error("spreadsheetId is required");
+        if (!Array.isArray(a.requests)) throw new Error("requests array is required");
+        return callGoogleServiceApi(
+          auth,
+          baseUrl,
+          "POST",
+          `/spreadsheets/${encodeURIComponent(String(a.spreadsheetId))}:batchUpdate`,
+          { requests: a.requests },
+          e,
+          u,
+        );
+      },
+    },
+  });
+}
+
+async function executeGslidesTool(toolName, args, env, userSub) {
+  return executeGoogleServiceTool({
+    toolName,
+    args,
+    env,
+    userSub,
+    servicePath: "gslides",
+    serviceLabel: "Google Slides",
+    slug: "google-slides-mcp",
+    apiHost: "slides.googleapis.com",
+    baseUrl: "https://slides.googleapis.com/v1",
+    handlers: {
+      gslides_create_presentation: ({ auth, baseUrl, args: a, env: e, userSub: u }) => {
+        if (!a.title) throw new Error("title is required");
+        return callGoogleServiceApi(
+          auth,
+          baseUrl,
+          "POST",
+          "/presentations",
+          { title: String(a.title) },
+          e,
+          u,
+        );
+      },
+      gslides_get_presentation: ({ auth, baseUrl, args: a, env: e, userSub: u }) => {
+        if (!a.presentationId) throw new Error("presentationId is required");
+        return callGoogleServiceApi(
+          auth,
+          baseUrl,
+          "GET",
+          `/presentations/${encodeURIComponent(String(a.presentationId))}`,
+          undefined,
+          e,
+          u,
+        );
+      },
+      gslides_batch_update: ({ auth, baseUrl, args: a, env: e, userSub: u }) => {
+        if (!a.presentationId) throw new Error("presentationId is required");
+        if (!Array.isArray(a.requests)) throw new Error("requests array is required");
+        return callGoogleServiceApi(
+          auth,
+          baseUrl,
+          "POST",
+          `/presentations/${encodeURIComponent(String(a.presentationId))}:batchUpdate`,
+          { requests: a.requests },
+          e,
+          u,
+        );
+      },
+    },
+  });
 }
 
 function buildServiceConnectUrl(env, meta = {}) {
@@ -1514,6 +2410,33 @@ function buildServiceConnectUrl(env, meta = {}) {
       return `${gformsConnectUrl}${gformsConnectUrl.includes("?") ? "&" : "?"}reauthorize=1`;
     }
     return gformsConnectUrl;
+  }
+  const googleServiceSlugMap = {
+    "google-docs-mcp": "gdocs",
+    "gdocs-mcp": "gdocs",
+    "google-docs": "gdocs",
+    "google-apps-script-mcp": "gappsscript",
+    "gappsscript-mcp": "gappsscript",
+    "google-apps-script": "gappsscript",
+    "google-sheets-mcp": "gsheets",
+    "gsheets-mcp": "gsheets",
+    "google-sheets": "gsheets",
+    "google-slides-mcp": "gslides",
+    "gslides-mcp": "gslides",
+    "google-slides": "gslides",
+  };
+  const googleServicePath = googleServiceSlugMap[slug];
+  if (googleServicePath) {
+    const { connectUrl: svcUrl, oauthConfigured: svcOauth } = getGoogleServiceConnectInfo(
+      env,
+      googleServicePath,
+      meta.returnTo || "/yantra",
+    );
+    if (svcOauth) {
+      return meta.reauthorize
+        ? `${svcUrl}${svcUrl.includes("?") ? "&" : "?"}reauthorize=1`
+        : svcUrl;
+    }
   }
   const qs = new URLSearchParams();
   if (slug) qs.set("slug", slug);
@@ -4543,7 +5466,12 @@ async function handleMcpServer(request, env) {
               ...TELEGRAM_TOOLS,
               ...BLOGGER_TOOLS,
               ...GFORMS_TOOLS,
+              ...GDOCS_TOOLS,
+              ...GAPPSSCRIPT_TOOLS,
+              ...GSHEETS_TOOLS,
+              ...GSLIDES_TOOLS,
               ...UNSPLASH_TOOLS,
+              ...WIKIMEDIA_TOOLS,
             ]
               .filter((t) => {
                 const hay = `${t.name} ${t.description || ""}`.toLowerCase();
@@ -5483,6 +6411,44 @@ async function handleMcpServer(request, env) {
         }
       }
 
+      const googleToolExecutors = [
+        ["gdocs_", executeGdocsTool],
+        ["gappsscript_", executeGappsscriptTool],
+        ["gsheets_", executeGsheetsTool],
+        ["gslides_", executeGslidesTool],
+      ];
+      for (const [prefix, executor] of googleToolExecutors) {
+        if (toolName.startsWith(prefix)) {
+          try {
+            const result = await executor(toolName, args, env, authCtx.userSub);
+            return jsonRpcSuccess(id, {
+              content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+            });
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            return jsonRpcSuccess(id, {
+              content: [{ type: "text", text: msg }],
+              isError: true,
+            });
+          }
+        }
+      }
+
+      if (toolName.startsWith("wikimedia_")) {
+        try {
+          const wikiResult = await executeWikimediaTool(toolName, args);
+          return jsonRpcSuccess(id, {
+            content: [{ type: "text", text: JSON.stringify(wikiResult, null, 2) }],
+          });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          return jsonRpcSuccess(id, {
+            content: [{ type: "text", text: msg }],
+            isError: true,
+          });
+        }
+      }
+
       if (toolName.startsWith("blogger_")) {
         try {
           const bResult = await executeBloggerTool(toolName, args, env, authCtx.userSub);
@@ -5707,6 +6673,50 @@ const GFORMS_OAUTH_CFG = {
   displayPrefix: "Google Forms",
   apiUrl: "https://forms.googleapis.com/v1",
   fallbackPrefix: "gforms",
+};
+
+const GOOGLE_SERVICE_OAUTH_CFGS = {
+  gdocs: {
+    expectedStateType: "gdocs_oauth_state",
+    errorParam: "gdocs_error",
+    connectedParam: "gdocs_connected",
+    slug: "google-docs-mcp",
+    displayPrefix: "Google Docs",
+    apiUrl: "https://docs.googleapis.com/v1",
+    fallbackPrefix: "gdocs",
+    scope: "openid email profile https://www.googleapis.com/auth/documents",
+  },
+  gappsscript: {
+    expectedStateType: "gappsscript_oauth_state",
+    errorParam: "gappsscript_error",
+    connectedParam: "gappsscript_connected",
+    slug: "google-apps-script-mcp",
+    displayPrefix: "Google Apps Script",
+    apiUrl: "https://script.googleapis.com/v1",
+    fallbackPrefix: "gappsscript",
+    scope:
+      "openid email profile https://www.googleapis.com/auth/script.projects https://www.googleapis.com/auth/script.deployments",
+  },
+  gsheets: {
+    expectedStateType: "gsheets_oauth_state",
+    errorParam: "gsheets_error",
+    connectedParam: "gsheets_connected",
+    slug: "google-sheets-mcp",
+    displayPrefix: "Google Sheets",
+    apiUrl: "https://sheets.googleapis.com/v4",
+    fallbackPrefix: "gsheets",
+    scope: "openid email profile https://www.googleapis.com/auth/spreadsheets",
+  },
+  gslides: {
+    expectedStateType: "gslides_oauth_state",
+    errorParam: "gslides_error",
+    connectedParam: "gslides_connected",
+    slug: "google-slides-mcp",
+    displayPrefix: "Google Slides",
+    apiUrl: "https://slides.googleapis.com/v1",
+    fallbackPrefix: "gslides",
+    scope: "openid email profile https://www.googleapis.com/auth/presentations",
+  },
 };
 
 async function handleApiMcp(request, env) {
@@ -6053,6 +7063,21 @@ export default {
           googleClientId,
           googleClientSecret,
           GFORMS_OAUTH_CFG,
+        );
+      }
+      const extraGoogleCfg = Object.values(GOOGLE_SERVICE_OAUTH_CFGS).find(
+        (c) => c.expectedStateType === statePayload.type,
+      );
+      if (extraGoogleCfg) {
+        return completeGoogleServiceOAuth(
+          request,
+          env,
+          url,
+          baseOrigin,
+          secret,
+          googleClientId,
+          googleClientSecret,
+          extraGoogleCfg,
         );
       }
       if (statePayload.type !== "google_oauth_state") {
@@ -6482,6 +7507,59 @@ export default {
         googleClientId,
         googleClientSecret,
         GFORMS_OAUTH_CFG,
+      );
+    }
+
+    const extraOAuthMatch = subPath.match(
+      /^\/api\/oauth\/(gdocs|gappsscript|gsheets|gslides)\/(login|callback)$/,
+    );
+    if (extraOAuthMatch) {
+      const [, svcKey, action] = extraOAuthMatch;
+      const svcCfg = GOOGLE_SERVICE_OAUTH_CFGS[svcKey];
+      if (action === "login") {
+        if (!googleConfigured) {
+          return jsonResponse(
+            {
+              error: "google_oauth_not_configured",
+              error_description:
+                "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on vidhak-yantra-proxy.",
+            },
+            500,
+          );
+        }
+        const sessionUser = await getAuthenticatedUser(request, env);
+        const rawReturnTo = url.searchParams.get("return_to") || "/yantra";
+        const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra";
+        const state = await signPayload(
+          {
+            type: svcCfg.expectedStateType,
+            returnTo,
+            userSub: sessionUser?.sub || "",
+            userEmail: sessionUser?.email || "",
+            nonce: crypto.randomUUID(),
+            exp: Date.now() + 10 * 60 * 1000,
+          },
+          secret,
+        );
+        const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+        authUrl.searchParams.set("client_id", googleClientId);
+        authUrl.searchParams.set("redirect_uri", `${baseOrigin}/api/oauth/google/callback`);
+        authUrl.searchParams.set("response_type", "code");
+        authUrl.searchParams.set("scope", svcCfg.scope);
+        authUrl.searchParams.set("access_type", "offline");
+        authUrl.searchParams.set("prompt", "consent select_account");
+        authUrl.searchParams.set("state", state);
+        return Response.redirect(authUrl.toString(), 302);
+      }
+      return completeGoogleServiceOAuth(
+        request,
+        env,
+        url,
+        baseOrigin,
+        secret,
+        googleClientId,
+        googleClientSecret,
+        svcCfg,
       );
     }
 

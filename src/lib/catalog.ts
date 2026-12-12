@@ -573,8 +573,68 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     authType: "bearer",
     authHint: "Connect via Google OAuth in Yantra (/api/oauth/gforms/login)",
   },
+  {
+    slug: "google-docs-mcp",
+    name: "Google Docs MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description:
+      "[Official / Built-in] Create, read, and edit Google Docs documents via docs.googleapis.com/v1 and one-click Google OAuth in Yantra.",
+    defaultUrl: "https://docs.googleapis.com/v1",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Connect via Google OAuth in Yantra (/api/oauth/gdocs/login)",
+  },
+  {
+    slug: "google-apps-script-mcp",
+    name: "Google Apps Script MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description:
+      "[Official / Built-in] Create, read, update, and run Google Apps Script projects and deployments via script.googleapis.com/v1 and one-click Google OAuth in Yantra.",
+    defaultUrl: "https://script.googleapis.com/v1",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Connect via Google OAuth in Yantra (/api/oauth/gappsscript/login)",
+  },
+  {
+    slug: "google-sheets-mcp",
+    name: "Google Sheets MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description:
+      "[Official / Built-in] Create spreadsheets, read/write cell ranges, and batch-update sheets via sheets.googleapis.com/v4 and one-click Google OAuth in Yantra.",
+    defaultUrl: "https://sheets.googleapis.com/v4",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Connect via Google OAuth in Yantra (/api/oauth/gsheets/login)",
+  },
+  {
+    slug: "google-slides-mcp",
+    name: "Google Slides MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description:
+      "[Official / Built-in] Create presentations, read slides, and batch-update decks via slides.googleapis.com/v1 and one-click Google OAuth in Yantra.",
+    defaultUrl: "https://slides.googleapis.com/v1",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Connect via Google OAuth in Yantra (/api/oauth/gslides/login)",
+  },
 
   // Media
+  {
+    slug: "wikimedia-commons-mcp",
+    name: "Wikimedia Commons MCP",
+    category: "Media",
+    publisherType: "official",
+    description:
+      "[Official / Built-in] Search Wikimedia Commons media files, retrieve direct file URLs, licenses, and attribution metadata, and browse categories via commons.wikimedia.org.",
+    defaultUrl: "https://commons.wikimedia.org/w/api.php",
+    transport: "streamable-http",
+    authType: "none",
+    authHint: "Public MediaWiki API (no auth required)",
+  },
   {
     slug: "unsplash-mcp",
     name: "Unsplash MCP",
