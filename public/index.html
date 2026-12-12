@@ -37,22 +37,22 @@
 
   <div id="promoLanding" class="min-h-screen bg-white text-zinc-900">
     <header class="sticky top-0 z-30 border-b border-zinc-200 bg-white/90 backdrop-blur-md">
-      <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+      <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div class="flex items-center gap-3">
-          <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white font-bold text-sm shadow-sm" aria-hidden="true">Y</div>
+          <img src="/yantra/logo-mark.png" onerror="this.onerror=null;this.src='/logo-mark.png'" alt="Yantra logo" class="h-9 w-9 rounded-xl object-contain" width="36" height="36" />
           <div>
             <div class="flex items-center gap-2">
               <span class="text-base font-semibold tracking-tight text-zinc-900">Yantra MCP Hub</span>
-              <span class="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">Vidhak</span>
+              <span class="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">Vidhak</span>
               <span class="hidden sm:inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">Cloudflare Edge</span>
             </div>
-            <p class="text-xs text-zinc-500">Unified MCP Gateway &amp; Agent Skills</p>
+            <p class="text-xs text-zinc-500">Unified MCP Gateway &amp; On-Demand Agent Skills</p>
           </div>
         </div>
         <nav aria-label="Landing navigation" class="flex flex-wrap items-center gap-2">
+          <a href="#agents" class="hidden sm:inline-flex rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900">Agents</a>
           <a href="#why-yantra" class="hidden sm:inline-flex rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900">Why Yantra</a>
-          <button type="button" data-action="show-landing" class="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50">Overview</button>
-        <a href="/yantra/pricing" class="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50">Pricing</a>
+          <a href="/yantra/pricing" class="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50">Pricing</a>
           <button type="button" data-action="enter-hub" class="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 transition hover:bg-zinc-50">Explore Hub</button>
           <a href="/yantra/api/oauth/google/login" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700">
             Sign in with Google &rarr;
@@ -61,17 +61,23 @@
       </div>
     </header>
 
-    <section class="relative overflow-hidden border-b border-zinc-200" style="background: radial-gradient(ellipse at top, rgba(79,70,229,0.12), transparent 60%);">
-      <div class="mx-auto max-w-6xl px-4 pb-16 pt-14 text-center sm:px-6 sm:pb-24 sm:pt-20">
-        <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50/90 px-3.5 py-1 text-xs font-medium text-indigo-700 shadow-sm">
-          One Gateway URL &middot; 1,140+ MCP Servers &middot; Built-in skills.sh
+    <section class="relative overflow-hidden border-b border-zinc-200" style="background: radial-gradient(ellipse at top, rgba(79,70,229,0.10), transparent 62%);">
+      <div class="mx-auto max-w-6xl px-4 pb-16 pt-12 text-center sm:px-6 sm:pb-20 sm:pt-16">
+        <div class="mb-5 flex justify-center">
+          <img src="/yantra/logo-with-text.png" onerror="this.onerror=null;this.src='/logo-with-text.png'" alt="YANTRA" class="h-32 w-auto select-none object-contain mix-blend-multiply sm:h-40" />
         </div>
-        <h1 class="mx-auto max-w-4xl text-4xl font-bold tracking-tight text-zinc-950 sm:text-6xl sm:leading-[1.08]">
-          Stop Juggling MCP Configs.
-          <span class="bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-600 bg-clip-text text-transparent">Connect Once, Run Everywhere.</span>
+
+        <div class="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50/90 px-3.5 py-1 text-xs font-medium text-indigo-700 shadow-sm">
+          Zero-Install skills.sh &middot; Self-Growing MCP Hub &middot; Works With Every Agent
+        </div>
+
+        <h1 class="mx-auto max-w-4xl text-4xl font-bold tracking-tight text-zinc-950 sm:text-5xl sm:leading-[1.1]">
+          Connect Yantra Once.
+          <span class="bg-gradient-to-r from-indigo-600 via-violet-600 to-amber-600 bg-clip-text text-transparent">Power Every AI Agent Effortlessly.</span>
         </h1>
-        <p class="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-zinc-600 sm:text-lg">
-          Yantra unifies all your remote MCP servers, 1-click OAuth integrations, and reusable AI skills behind a single Streamable HTTP endpoint&mdash;so Claude, Cursor, VS Code, and Zed stay fast, synced, and free of context bloat.
+
+        <p class="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-zinc-600 sm:text-lg">
+          Stream skills from <strong class="font-semibold text-zinc-900">skills.sh</strong> temporarily without saving a single file locally&mdash;and let your agents automatically add new MCP servers and skills to Yantra across Zed, Claude Code, Codex, VS Code, and Cursor.
         </p>
 
         <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -87,7 +93,7 @@
         <div class="mx-auto mt-6 inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white/95 px-3 py-2 shadow-sm">
           <span class="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500">
             <span class="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
-            Gateway:
+            Unified Endpoint:
           </span>
           <code id="promoGatewayUrl" class="truncate font-mono text-xs font-medium text-indigo-700">/yantra/mcp</code>
           <button type="button" data-action="promo-copy-url" class="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100">Copy</button>
@@ -99,95 +105,179 @@
               <span class="h-2.5 w-2.5 rounded-full bg-rose-400" aria-hidden="true"></span>
               <span class="h-2.5 w-2.5 rounded-full bg-amber-400" aria-hidden="true"></span>
               <span class="h-2.5 w-2.5 rounded-full bg-emerald-400" aria-hidden="true"></span>
-              <span class="ml-2 text-xs font-semibold text-zinc-700">Yantra Live Gateway Preview</span>
+              <span class="ml-2 text-xs font-semibold text-zinc-700">How Yantra Supercharges Your Agents</span>
             </div>
-            <div role="tablist" aria-label="Product preview tabs" class="flex gap-1">
+            <div role="tablist" aria-label="Product preview tabs" class="flex flex-wrap gap-1">
               <button type="button" role="tab" aria-selected="true" data-promo-tab="config" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition">1-Line mcp.json</button>
-              <button type="button" role="tab" aria-selected="false" data-promo-tab="integrations" class="rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-200/70 hover:text-zinc-900">Built-in OAuth</button>
-              <button type="button" role="tab" aria-selected="false" data-promo-tab="skills" class="rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-200/70 hover:text-zinc-900">Agent Skills</button>
+              <button type="button" role="tab" aria-selected="false" data-promo-tab="temp-skills" class="rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-200/70 hover:text-zinc-900">Zero-Install skills.sh</button>
+              <button type="button" role="tab" aria-selected="false" data-promo-tab="auto-add" class="rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-200/70 hover:text-zinc-900">Agent Auto-Add</button>
             </div>
           </div>
           <div class="p-5 sm:p-6">
             <div data-promo-panel="config" class="grid gap-5 md:grid-cols-5 md:items-center">
               <div class="md:col-span-3">
                 <div class="mb-2 flex items-center justify-between">
-                  <span class="text-xs font-medium text-zinc-500">Paste once in Claude, Cursor, VS Code, or Zed</span>
+                  <span class="text-xs font-medium text-zinc-500">Paste once in Zed, Claude Code, Codex, VS Code, or Cursor</span>
                   <button type="button" data-action="promo-copy-snippet" class="text-xs font-medium text-indigo-600 hover:underline">Copy JSON</button>
                 </div>
                 <pre id="promoSnippetCode" class="overflow-x-auto rounded-xl bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-indigo-200"></pre>
               </div>
               <div class="space-y-3 md:col-span-2">
-                <p class="text-sm font-semibold text-zinc-900">Zero local servers to maintain</p>
+                <p class="text-sm font-semibold text-zinc-900">One endpoint, every AI agent</p>
                 <ul class="space-y-2 text-xs text-zinc-600">
                   <li>&#10003; No npx crashes or local Node dependencies</li>
-                  <li>&#10003; Add or revoke servers from one browser tab</li>
+                  <li>&#10003; 1-click OAuth for GitHub, Blogger, Forms &amp; more</li>
                   <li>&#10003; Synced across laptop, desktop &amp; cloud agents</li>
                 </ul>
               </div>
             </div>
-            <div data-promo-panel="integrations" class="hidden grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <div class="rounded-xl border border-zinc-200 bg-zinc-50/50 p-3.5"><div class="flex items-center justify-between gap-2"><span class="text-xs font-semibold text-zinc-900">GitHub MCP</span><span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">1-Click OAuth</span></div><p class="mt-1.5 text-xs text-zinc-500">Repos, PRs &amp; Actions</p></div>
-              <div class="rounded-xl border border-zinc-200 bg-zinc-50/50 p-3.5"><div class="flex items-center justify-between gap-2"><span class="text-xs font-semibold text-zinc-900">Google Blogger</span><span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">1-Click OAuth</span></div><p class="mt-1.5 text-xs text-zinc-500">Drafts &amp; Publishing</p></div>
-              <div class="rounded-xl border border-zinc-200 bg-zinc-50/50 p-3.5"><div class="flex items-center justify-between gap-2"><span class="text-xs font-semibold text-zinc-900">Google Forms</span><span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">1-Click OAuth</span></div><p class="mt-1.5 text-xs text-zinc-500">Forms &amp; Responses</p></div>
-              <div class="rounded-xl border border-zinc-200 bg-zinc-50/50 p-3.5"><div class="flex items-center justify-between gap-2"><span class="text-xs font-semibold text-zinc-900">Composio MCP</span><span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">250+ Apps</span></div><p class="mt-1.5 text-xs text-zinc-500">Gmail, Slack, Drive</p></div>
-              <div class="rounded-xl border border-zinc-200 bg-zinc-50/50 p-3.5"><div class="flex items-center justify-between gap-2"><span class="text-xs font-semibold text-zinc-900">Tavily &amp; Exa</span><span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">Search</span></div><p class="mt-1.5 text-xs text-zinc-500">Live Web Research</p></div>
-              <div class="rounded-xl border border-zinc-200 bg-zinc-50/50 p-3.5"><div class="flex items-center justify-between gap-2"><span class="text-xs font-semibold text-zinc-900">Custom / SSE</span><span class="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700">Any URL</span></div><p class="mt-1.5 text-xs text-zinc-500">Vercel &amp; CF Workers</p></div>
+            <div data-promo-panel="temp-skills" class="hidden grid gap-5 md:grid-cols-5 md:items-center">
+              <div class="md:col-span-3">
+                <pre class="overflow-x-auto rounded-xl bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-emerald-200"><code>// Agent fetches a skill temporarily on demand:
+hub_load_skill_sh({
+  source: "vercel-labs/agent-skills",
+  skillId: "react-best-practices",
+  saveToWorkspace: false // Zero files saved locally!
+})</code></pre>
+              </div>
+              <div class="space-y-2.5 md:col-span-2">
+                <span class="inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">0 Local Disk Clutter</span>
+                <p class="text-sm font-semibold text-zinc-900">Stream skills.sh directly into your agent</p>
+                <p class="text-xs leading-relaxed text-zinc-600">Yantra temporarily fetches any <code class="font-mono">SKILL.md</code> from skills.sh so your agent applies it right now&mdash;without ever downloading or polluting your local computer.</p>
+              </div>
             </div>
-            <div data-promo-panel="skills" class="hidden grid gap-4 md:grid-cols-2">
-              <div class="rounded-xl border border-indigo-200 bg-indigo-50/40 p-4"><div class="flex items-center justify-between gap-2"><span class="text-xs font-semibold text-zinc-900">react-best-practices</span><span class="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">skills.sh &middot; high</span></div><p class="mt-2 text-xs leading-relaxed text-zinc-600">Automatically loaded whenever your agent calls GitHub PR or code tools&mdash;zero copy-pasting guidelines into prompts.</p></div>
-              <div class="rounded-xl border border-zinc-200 bg-zinc-50/60 p-4"><div class="flex items-center justify-between gap-2"><span class="text-xs font-semibold text-zinc-900">seo-blog-publisher</span><span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">Attached &rarr; Blogger MCP</span></div><p class="mt-2 text-xs leading-relaxed text-zinc-600">Custom plain-English playbook that drafts HTML, checks headings, and publishes directly to Google Blogger in one command.</p></div>
+            <div data-promo-panel="auto-add" class="hidden grid gap-5 md:grid-cols-5 md:items-center">
+              <div class="md:col-span-3">
+                <pre class="overflow-x-auto rounded-xl bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-amber-200"><code>// Your agent expands Yantra automatically:
+1. hub_connect_service({ slug: "supabase-mcp" })
+2. hub_add_skill({
+     name: "safe-sql-migrations",
+     instructions: "Always wrap DDL in transactions..."
+   })
+// -&gt; Immediately live in Zed, Claude Code, Codex &amp; Cursor!</code></pre>
+              </div>
+              <div class="space-y-2.5 md:col-span-2">
+                <span class="inline-flex rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">Autonomous Setup</span>
+                <p class="text-sm font-semibold text-zinc-900">Agents register new MCPs &amp; skills themselves</p>
+                <p class="text-xs leading-relaxed text-zinc-600">Just tell your agent what you need&mdash;it connects new MCP servers and saves new reusable skills into Yantra automatically with zero manual JSON editing.</p>
+              </div>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="border-b border-zinc-200 bg-zinc-50/70">
+    <section id="agents" class="border-b border-zinc-200 bg-zinc-50/70">
+      <div class="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+        <div class="mx-auto max-w-2xl text-center">
+          <span class="inline-flex items-center rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-semibold text-zinc-700 shadow-sm">Effortless Multi-Agent Compatibility</span>
+          <h2 class="mt-3 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">Connects to any AI agent and works effortlessly</h2>
+          <p class="mt-2 text-sm text-zinc-600">One Yantra gateway seamlessly powers your favorite coding agents, editors, and desktop assistants&mdash;no per-client reconfiguration.</p>
+        </div>
+
+        <div class="mt-9 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          <div class="flex flex-col items-center rounded-2xl border border-zinc-200 bg-white p-5 text-center shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-[#084CCF] ring-1 ring-blue-200">
+              <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" aria-hidden="true">
+                <path d="M4 5.5h15.5L8.5 18.5H20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M4 10.5h7.5M12.5 13.5H20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
+            </div>
+            <span class="mt-3 text-sm font-semibold text-zinc-900">Zed</span>
+            <span class="mt-0.5 text-xs text-zinc-500">Zed Editor</span>
+          </div>
+
+          <div class="flex flex-col items-center rounded-2xl border border-zinc-200 bg-white p-5 text-center shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-orange-50 text-[#D97757] ring-1 ring-orange-200">
+              <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" aria-hidden="true">
+                <path d="M12 2.5v19M2.5 12h19M5.3 5.3l13.4 13.4M18.7 5.3L5.3 18.7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+              </svg>
+            </div>
+            <span class="mt-3 text-sm font-semibold text-zinc-900">Claude Code</span>
+            <span class="mt-0.5 text-xs text-zinc-500">CLI &amp; Desktop</span>
+          </div>
+
+          <div class="flex flex-col items-center rounded-2xl border border-zinc-200 bg-white p-5 text-center shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">
+              <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" aria-hidden="true">
+                <path d="M12 3a4.5 4.5 0 0 1 4.24 3 4.5 4.5 0 0 1 3.76 6.75A4.5 4.5 0 0 1 16.5 20a4.5 4.5 0 0 1-8.74-1A4.5 4.5 0 0 1 4 12.25 4.5 4.5 0 0 1 7.76 6 4.5 4.5 0 0 1 12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                <path d="M9.5 10.5 7.5 12l2 1.5M14.5 10.5l2 1.5-2 1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </div>
+            <span class="mt-3 text-sm font-semibold text-zinc-900">Codex</span>
+            <span class="mt-0.5 text-xs text-zinc-500">OpenAI Codex CLI</span>
+          </div>
+
+          <div class="flex flex-col items-center rounded-2xl border border-zinc-200 bg-white p-5 text-center shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-sky-50 text-[#007ACC] ring-1 ring-sky-200">
+              <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" aria-hidden="true">
+                <path d="M16.8 3.2 20.5 5v14l-3.7 1.8L4 14.5l2.2-2.5 10.6 5.2V6.8L6.2 12 4 9.5l12.8-6.3Z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </div>
+            <span class="mt-3 text-sm font-semibold text-zinc-900">VS Code</span>
+            <span class="mt-0.5 text-xs text-zinc-500">Copilot &amp; MCP</span>
+          </div>
+
+          <div class="col-span-2 sm:col-span-1 flex flex-col items-center rounded-2xl border border-zinc-200 bg-white p-5 text-center shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-900 text-white shadow-sm">
+              <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" aria-hidden="true">
+                <path d="M12 3 20 7.5v9L12 21l-8-4.5v-9L12 3Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" />
+                <path d="M12 12 20 7.5M12 12v9M12 12 4 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
+            </div>
+            <span class="mt-3 text-sm font-semibold text-zinc-900">Cursor</span>
+            <span class="mt-0.5 text-xs text-zinc-500">Cursor IDE</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="border-b border-zinc-200 bg-white">
       <div class="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-4 py-8 sm:px-6 lg:grid-cols-4 text-center">
-        <div><div class="text-2xl font-bold tracking-tight text-indigo-600 sm:text-3xl">1 URL</div><div class="mt-1 text-xs font-medium text-zinc-600">For Claude, Cursor, VS Code &amp; Zed</div></div>
+        <div><div class="text-2xl font-bold tracking-tight text-indigo-600 sm:text-3xl">1 URL</div><div class="mt-1 text-xs font-medium text-zinc-600">Zed &middot; Claude Code &middot; Codex &middot; VS Code &middot; Cursor</div></div>
+        <div><div class="text-2xl font-bold tracking-tight text-indigo-600 sm:text-3xl">0 Files</div><div class="mt-1 text-xs font-medium text-zinc-600">Saved locally when fetching skills.sh</div></div>
         <div><div class="text-2xl font-bold tracking-tight text-indigo-600 sm:text-3xl">1,140+</div><div class="mt-1 text-xs font-medium text-zinc-600">Official MCP Registry servers</div></div>
-        <div><div class="text-2xl font-bold tracking-tight text-indigo-600 sm:text-3xl">AES-GCM</div><div class="mt-1 text-xs font-medium text-zinc-600">Encrypted credential vault</div></div>
-        <div><div class="text-2xl font-bold tracking-tight text-indigo-600 sm:text-3xl">Edge</div><div class="mt-1 text-xs font-medium text-zinc-600">Cloudflare Workers global routing</div></div>
+        <div><div class="text-2xl font-bold tracking-tight text-indigo-600 sm:text-3xl">Auto</div><div class="mt-1 text-xs font-medium text-zinc-600">Agents add MCPs &amp; skills themselves</div></div>
       </div>
     </section>
 
     <section id="why-yantra" class="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
       <div class="mx-auto max-w-2xl text-center">
         <span class="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">Why Yantra?</span>
-        <h2 class="mt-3 text-3xl font-bold tracking-tight text-zinc-950 sm:text-4xl">4 reasons serious AI builders switch to Yantra</h2>
-        <p class="mt-3 text-sm leading-relaxed text-zinc-600 sm:text-base">Wiring MCP servers one by one slows you down and burns context tokens. Yantra turns scattered tools into one fast, secure control plane.</p>
+        <h2 class="mt-3 text-3xl font-bold tracking-tight text-zinc-950 sm:text-4xl">4 serious reasons to run every agent through Yantra</h2>
+        <p class="mt-3 text-sm leading-relaxed text-zinc-600 sm:text-base">Stop installing skill files locally and editing brittle JSON configs in five different IDEs. Yantra turns your entire MCP &amp; skill stack into one automated cloud gateway.</p>
       </div>
       <div class="mt-12 grid gap-6 md:grid-cols-2">
         <div class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:shadow-md">
-          <div class="flex items-center justify-between gap-2"><span class="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-600">01 &middot; End Config Chaos</span></div>
-          <h3 class="mt-3 text-lg font-semibold text-zinc-950">One URL replaces 15 fragile JSON configs</h3>
+          <div class="flex items-center justify-between gap-2"><span class="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-600">01 &middot; Zero Local Clutter</span></div>
+          <h3 class="mt-3 text-lg font-semibold text-zinc-950">Temporarily fetch skills from skills.sh &mdash; zero files saved locally</h3>
           <div class="mt-4 space-y-3">
-            <div class="rounded-lg border border-rose-100 bg-rose-50/50 p-3 text-xs leading-relaxed text-zinc-700"><span class="font-semibold text-rose-700">The problem: </span>You copy-paste tokens and server blocks separately into Claude, Cursor, VS Code, and Zed&mdash;and update all of them whenever a key rotates.</div>
-            <div class="rounded-lg border border-emerald-100 bg-emerald-50/50 p-3 text-xs leading-relaxed text-zinc-800"><span class="font-semibold text-emerald-700">With Yantra: </span>Paste one Streamable HTTP endpoint once. Connect GitHub, Blogger, Forms, or custom MCPs in Yantra and every AI client gets them instantly.</div>
+            <div class="rounded-lg border border-rose-100 bg-rose-50/50 p-3 text-xs leading-relaxed text-zinc-700"><span class="font-semibold text-rose-700">The problem: </span>Normally, using community skills means cloning repos, copying SKILL.md folders into every project, and cluttering your local machine.</div>
+            <div class="rounded-lg border border-emerald-100 bg-emerald-50/50 p-3 text-xs leading-relaxed text-zinc-800"><span class="font-semibold text-emerald-700">With Yantra: </span>Yantra fetches any playbook from skills.sh on demand into your agent's context&mdash;your agent uses it immediately without ever saving a single file to your computer.</div>
           </div>
         </div>
         <div class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:shadow-md">
-          <div class="flex items-center justify-between gap-2"><span class="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-600">02 &middot; Zero Token Waste</span></div>
-          <h3 class="mt-3 text-lg font-semibold text-zinc-950">Index 2,000+ tools without bloating context</h3>
+          <div class="flex items-center justify-between gap-2"><span class="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-600">02 &middot; Self-Growing Hub</span></div>
+          <h3 class="mt-3 text-lg font-semibold text-zinc-950">Agents add new MCPs &amp; skills to Yantra automatically</h3>
           <div class="mt-4 space-y-3">
-            <div class="rounded-lg border border-rose-100 bg-rose-50/50 p-3 text-xs leading-relaxed text-zinc-700"><span class="font-semibold text-rose-700">The problem: </span>Wiring 15+ MCP servers directly dumps hundreds of schemas into every prompt, burning tokens and confusing your model.</div>
-            <div class="rounded-lg border border-emerald-100 bg-emerald-50/50 p-3 text-xs leading-relaxed text-zinc-800"><span class="font-semibold text-emerald-700">With Yantra: </span>Tools are indexed on the edge and discovered on demand&mdash;your agent searches and loads only the exact schema needed for the current task.</div>
+            <div class="rounded-lg border border-rose-100 bg-rose-50/50 p-3 text-xs leading-relaxed text-zinc-700"><span class="font-semibold text-rose-700">The problem: </span>Every time you need a new tool or workflow, you have to stop coding, hunt for config docs, edit JSON files, and restart your IDE.</div>
+            <div class="rounded-lg border border-emerald-100 bg-emerald-50/50 p-3 text-xs leading-relaxed text-zinc-800"><span class="font-semibold text-emerald-700">With Yantra: </span>Your AI agent can discover and add new MCP servers and skills to Yantra on its own&mdash;automatically making them available across Zed, Claude Code, Codex, VS Code, and Cursor.</div>
           </div>
         </div>
         <div class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:shadow-md">
-          <div class="flex items-center justify-between gap-2"><span class="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-600">03 &middot; Self-Healing Auth</span></div>
-          <h3 class="mt-3 text-lg font-semibold text-zinc-950">Skip local stdio crashes &amp; expired OAuth tokens</h3>
+          <div class="flex items-center justify-between gap-2"><span class="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-600">03 &middot; End Config Chaos</span></div>
+          <h3 class="mt-3 text-lg font-semibold text-zinc-950">One URL replaces 15 fragile JSON configs across every agent</h3>
           <div class="mt-4 space-y-3">
-            <div class="rounded-lg border border-rose-100 bg-rose-50/50 p-3 text-xs leading-relaxed text-zinc-700"><span class="font-semibold text-rose-700">The problem: </span>Local npx bridges break across Node versions, and OAuth tokens silently expire mid-workflow with cryptic 401 errors.</div>
-            <div class="rounded-lg border border-emerald-100 bg-emerald-50/50 p-3 text-xs leading-relaxed text-zinc-800"><span class="font-semibold text-emerald-700">With Yantra: </span>One-click Google &amp; GitHub OAuth, AES-GCM encrypted storage, and automatic token refresh running on Cloudflare Edge.</div>
+            <div class="rounded-lg border border-rose-100 bg-rose-50/50 p-3 text-xs leading-relaxed text-zinc-700"><span class="font-semibold text-rose-700">The problem: </span>You copy-paste tokens and server blocks separately into every IDE&mdash;and update all of them whenever a key rotates or a local npx bridge breaks.</div>
+            <div class="rounded-lg border border-emerald-100 bg-emerald-50/50 p-3 text-xs leading-relaxed text-zinc-800"><span class="font-semibold text-emerald-700">With Yantra: </span>Paste one Streamable HTTP endpoint once. Connect GitHub, Blogger, Forms, Composio, or custom MCPs in Yantra with 1-click OAuth and every agent gets them instantly.</div>
           </div>
         </div>
         <div class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:shadow-md">
-          <div class="flex items-center justify-between gap-2"><span class="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-600">04 &middot; Reusable Playbooks</span></div>
-          <h3 class="mt-3 text-lg font-semibold text-zinc-950">Attach skills.sh playbooks directly to tools</h3>
+          <div class="flex items-center justify-between gap-2"><span class="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-600">04 &middot; Zero Context Bloat</span></div>
+          <h3 class="mt-3 text-lg font-semibold text-zinc-950">Index 2,000+ tools on the edge without burning tokens</h3>
           <div class="mt-4 space-y-3">
-            <div class="rounded-lg border border-rose-100 bg-rose-50/50 p-3 text-xs leading-relaxed text-zinc-700"><span class="font-semibold text-rose-700">The problem: </span>You re-explain your coding standards, formatting rules, and multi-step tool workflows at the start of every single chat.</div>
-            <div class="rounded-lg border border-emerald-100 bg-emerald-50/50 p-3 text-xs leading-relaxed text-zinc-800"><span class="font-semibold text-emerald-700">With Yantra: </span>Import community SKILL.md playbooks from skills.sh or write your own&mdash;bound directly to MCP tools so agents follow your rules automatically.</div>
+            <div class="rounded-lg border border-rose-100 bg-rose-50/50 p-3 text-xs leading-relaxed text-zinc-700"><span class="font-semibold text-rose-700">The problem: </span>Wiring 15+ MCP servers directly dumps hundreds of tool schemas into every prompt, burning tokens and slowing down your model.</div>
+            <div class="rounded-lg border border-emerald-100 bg-emerald-50/50 p-3 text-xs leading-relaxed text-zinc-800"><span class="font-semibold text-emerald-700">With Yantra: </span>Yantra indexes tools on Cloudflare Edge and loads only the exact schema needed for the current task&mdash;plus AES-GCM encrypted secrets and auto-refreshing OAuth.</div>
           </div>
         </div>
       </div>
@@ -195,8 +285,8 @@
 
     <section class="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
       <div class="overflow-hidden rounded-3xl bg-zinc-950 px-6 py-12 text-center text-white shadow-xl sm:px-12">
-        <h2 class="mx-auto max-w-2xl text-2xl font-bold tracking-tight sm:text-3xl">Ready to give your AI agents one clean gateway?</h2>
-        <p class="mx-auto mt-3 max-w-xl text-sm text-zinc-300">Start free with Google Sign-In. Connect GitHub, Blogger, Forms, Composio, and your favorite skills.sh playbooks in minutes.</p>
+        <h2 class="mx-auto max-w-2xl text-2xl font-bold tracking-tight sm:text-3xl">Ready to connect Zed, Claude Code, Codex, VS Code &amp; Cursor to one gateway?</h2>
+        <p class="mx-auto mt-3 max-w-xl text-sm text-zinc-300">Start free with Google Sign-In. Stream skills.sh on demand and let your agents automatically add new MCPs and skills in seconds.</p>
         <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
           <a href="/yantra/api/oauth/google/login" class="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-indigo-400">Sign in with Google &mdash; Free</a>
           <button type="button" data-action="enter-hub" class="inline-flex items-center gap-2 rounded-xl border border-zinc-700 bg-transparent px-6 py-3 text-sm font-medium text-white transition hover:bg-zinc-900">Explore Dashboard</button>
@@ -206,8 +296,12 @@
 
     <footer class="border-t border-zinc-200 bg-white py-6">
       <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 text-xs text-zinc-500 sm:px-6">
-        <span>Yantra MCP Hub &middot; Powered by Vidhak</span>
+        <div class="flex items-center gap-2">
+          <img src="/yantra/logo-mark.png" onerror="this.onerror=null;this.src='/logo-mark.png'" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
+          <span>Yantra MCP Hub &middot; Powered by Vidhak</span>
+        </div>
         <div class="flex items-center gap-4">
+          <a href="#agents" class="hover:text-zinc-900">Agents</a>
           <a href="#why-yantra" class="hover:text-zinc-900">Why Yantra</a>
           <a href="/yantra/pricing" class="hover:text-zinc-900">Pricing</a>
           <button type="button" data-action="enter-hub" class="hover:text-zinc-900">Open Hub</button>
