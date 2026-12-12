@@ -154,7 +154,7 @@ export default function SettingsModal(props: SettingsModalProps) {
             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800"
           >
             <span>{settingsError}</span>
-            {authState && !authState.authenticated && (
+            {authState && !authState.authenticated && authState.googleConfigured && (
               <a
                 href={`${apiBase}/oauth/google/login?return_to=${encodeURIComponent(returnToPath)}`}
                 className="rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white hover:bg-indigo-500"

@@ -17,6 +17,8 @@ export interface ServerFormState {
 export interface AuthState {
   authenticated: boolean;
   dbConfigured: boolean;
+  googleConfigured?: boolean;
+  workerGateway?: boolean;
   user?: { sub?: string; name?: string; email?: string; picture?: string } | null;
 }
 

@@ -209,6 +209,11 @@ export default function McpHubPage() {
         }
         const sData = await setRes.json().catch(() => null);
         setObservabilityEnabled(Boolean(sData?.settings?.observabilityEnabled));
+        if (sData?.workerGateway === false) {
+          setSettingsError(
+            "Running in standalone Next.js local mode. Cloud observability & B2B orgs require the Cloudflare Worker gateway.",
+          );
+        }
         if (obsRes.ok) {
           const oData = await obsRes.json().catch(() => null);
           setAuditLogs(Array.isArray(oData?.logs) ? oData.logs : []);
