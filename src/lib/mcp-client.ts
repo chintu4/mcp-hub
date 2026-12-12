@@ -32,6 +32,63 @@ export interface McpRequestOptions {
 const PROTOCOL_VERSION = "2025-03-26";
 const MAX_REDIRECTS = 3;
 const TRANSIENT_STATUSES = new Set([429, 502, 503, 504]);
+const LEGACY_COMPOSIO_PLACEHOLDER_RE = /^https:\/\/mcp\.composio\.dev\/your-server-id\/?$/i;
+
+function normalizeMcpUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  return LEGACY_COMPOSIO_PLACEHOLDER_RE.test(trimmed) ? "https://connect.composio.dev/mcp" : trimmed;
+}
+
+function buildComposioRetiredError(rawUrl: string, redirectedTo: string): Error {
+  return new Error(
+    `Composio retired the legacy mcp.composio.dev endpoint (${rawUrl} redirected to ${redirectedTo}). Use https://connect.composio.dev/mcp with a Consumer API key (ck_...) or OAuth Bearer token from https://dashboard.composio.dev/, or use a Tool Router URL (https://backend.composio.dev/tool_router/<session_id>/mcp).`,
+  );
+}
+
+function formatRemoteHttpError(res: Response, rawText: string, prefix = ""): string {
+  const statusLine = `${prefix}HTTP ${res.status} ${res.statusText}`.trim();
+  const trimmed = rawText.trim();
+  if (!trimmed) return statusLine;
+  const ct = (res.headers.get("content-type") ?? "").toLowerCase();
+  const isHtml =
+    ct.includes("text/html") ||
+    /^<!doctype\s+html\b/i.test(trimmed) ||
+    /^<html\b/i.test(trimmed);
+  if (isHtml) {
+    const titleMatch = trimmed.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const title = titleMatch?.[1]?.replace(/\s+/g, " ").trim();
+    return `${statusLine}: ${title ? `${title} — ` : ""}endpoint returned HTML instead of MCP JSON-RPC (verify the MCP URL)`;
+  }
+  return `${statusLine}: ${trimmed.slice(0, 300)}`;
+}
+
+function applyBearerAuthHeader(
+  headers: Record<string, string>,
+  rawUrl: string,
+  rawToken: string,
+): void {
+  const trimmed = rawToken.trim();
+  const tokenValue = trimmed.replace(/^Bearer\s+/i, "").trim();
+  if (!tokenValue) return;
+
+  let host = "";
+  try {
+    host = new URL(rawUrl).hostname.toLowerCase();
+  } catch {
+    // fall back to standard Bearer auth
+  }
+
+  if (host === "connect.composio.dev" && /^ck_/i.test(tokenValue)) {
+    // Composio Connect validates Consumer API keys (`ck_...`) via `x-consumer-api-key`
+    // and reserves `Authorization: Bearer` for AuthKit OAuth JWTs.
+    headers["x-consumer-api-key"] = tokenValue;
+    return;
+  }
+  if (host === "backend.composio.dev" || host === "backend-eu.composio.dev") {
+    headers["x-api-key"] = tokenValue;
+  }
+  headers.Authorization = trimmed.startsWith("Bearer ") ? trimmed : `Bearer ${trimmed}`;
+}
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -57,8 +114,7 @@ function buildHeaders(
   }
 
   if (opts.authType === "bearer" && opts.bearerToken?.trim()) {
-    const token = opts.bearerToken.trim();
-    headers.Authorization = token.startsWith("Bearer ") ? token : `Bearer ${token}`;
+    applyBearerAuthHeader(headers, opts.url, opts.bearerToken);
   } else if (opts.authType === "custom-headers" && opts.customHeaders) {
     for (const [k, v] of Object.entries(opts.customHeaders)) {
       if (k.trim() && v !== undefined) {
@@ -100,14 +156,22 @@ async function safeFetch(
       throw new Error(`HTTP ${res.status} redirect missing Location header`);
     }
     const nextUrl = new URL(location, safeUrl);
+    if (
+      (nextUrl.hostname === "composio.dev" || nextUrl.hostname.endsWith(".composio.dev")) &&
+      nextUrl.pathname.startsWith("/toolkits")
+    ) {
+      await res.body?.cancel().catch(() => {});
+      throw buildComposioRetiredError(rawUrl, nextUrl.toString());
+    }
     const nextHeaders = new Headers(init.headers);
     if (nextUrl.origin !== safeUrl.origin) {
       nextHeaders.delete("authorization");
       nextHeaders.delete("x-api-key");
+      nextHeaders.delete("x-consumer-api-key");
     }
     const nextInit: RequestInit = {
       ...init,
-      headers: nextHeaders,
+      headers: Object.fromEntries(nextHeaders.entries()),
     };
     if (res.status === 303 && init.method !== "GET" && init.method !== "HEAD") {
       nextInit.method = "GET";
@@ -201,11 +265,7 @@ async function sendJsonRpc<T = unknown>(
 
     if (!response.ok) {
       const errorText = await response.text().catch(() => "");
-      throw new Error(
-        `HTTP ${response.status} ${response.statusText}${
-          errorText ? `: ${errorText.slice(0, 300)}` : ""
-        }`,
-      );
+      throw new Error(formatRemoteHttpError(response, errorText));
     }
 
     if (isNotification || response.status === 202 || response.status === 204) {
@@ -280,11 +340,7 @@ async function withLegacySseSession<T>(
   if (!response.ok || !response.body) {
     clearTimeout(handshakeTimer);
     const errorText = await response.text().catch(() => "");
-    throw new Error(
-      `SSE handshake failed: HTTP ${response.status} ${response.statusText}${
-        errorText ? `: ${errorText.slice(0, 300)}` : ""
-      }`,
-    );
+    throw new Error(formatRemoteHttpError(response, errorText, "SSE handshake failed: "));
   }
 
   const reader = response.body.getReader();
@@ -427,11 +483,7 @@ async function withLegacySseSession<T>(
           }
         }
         const errText = await postRes.text().catch(() => "");
-        throw new Error(
-          `HTTP ${postRes.status} ${postRes.statusText}${
-            errText ? `: ${errText.slice(0, 300)}` : ""
-          }`,
-        );
+        throw new Error(formatRemoteHttpError(postRes, errText));
       }
 
       if (isNotification || !waitPromise) {
@@ -528,7 +580,7 @@ export async function connectMcpServer(opts: McpRequestOptions): Promise<{
   resources: McpResource[];
   prompts: McpPrompt[];
 }> {
-  const normalizedUrl = opts.url.trim();
+  const normalizedUrl = normalizeMcpUrl(opts.url);
   const preferredTransport: McpTransport =
     opts.transport === "sse" ||
     (/\/sse\/?$/i.test(normalizedUrl) && opts.transport !== "streamable-http")
@@ -643,14 +695,15 @@ export async function connectMcpServer(opts: McpRequestOptions): Promise<{
 export async function disconnectMcpServer(
   opts: McpRequestOptions,
 ): Promise<{ terminated: boolean }> {
-  if (!opts.sessionId || opts.transport === "sse") {
+  const normalizedOpts = { ...opts, url: normalizeMcpUrl(opts.url) };
+  if (!normalizedOpts.sessionId || normalizedOpts.transport === "sse") {
     return { terminated: true };
   }
 
   try {
-    const res = await safeFetch(opts.url, {
+    const res = await safeFetch(normalizedOpts.url, {
       method: "DELETE",
-      headers: buildHeaders(opts),
+      headers: buildHeaders(normalizedOpts),
     });
     return { terminated: res.ok || res.status === 404 || res.status === 405 };
   } catch {
@@ -663,8 +716,9 @@ export async function callMcpToolWithSession(
   toolName: string,
   args: Record<string, unknown>,
 ): Promise<{ data: unknown; sessionId?: string }> {
-  if (opts.transport === "sse") {
-    const data = await withLegacySseSession(opts, async ({ request }) => {
+  const normalizedOpts = { ...opts, url: normalizeMcpUrl(opts.url) };
+  if (normalizedOpts.transport === "sse") {
+    const data = await withLegacySseSession(normalizedOpts, async ({ request }) => {
       await request("initialize", {
         protocolVersion: PROTOCOL_VERSION,
         capabilities: {
@@ -685,17 +739,21 @@ export async function callMcpToolWithSession(
     return { data };
   }
 
-  let activeSessionId = opts.sessionId?.trim() || undefined;
+  let activeSessionId = normalizedOpts.sessionId?.trim() || undefined;
   if (!activeSessionId) {
-    const initialized = await initStreamableSession(opts);
+    const initialized = await initStreamableSession(normalizedOpts);
     activeSessionId = initialized.sessionId;
   }
 
   try {
-    const res = await sendJsonRpc({ ...opts, sessionId: activeSessionId }, "tools/call", {
-      name: toolName,
-      arguments: args,
-    });
+    const res = await sendJsonRpc(
+      { ...normalizedOpts, sessionId: activeSessionId },
+      "tools/call",
+      {
+        name: toolName,
+        arguments: args,
+      },
+    );
     return { data: res.data, sessionId: res.sessionId ?? activeSessionId };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err || "");
@@ -707,11 +765,15 @@ export async function callMcpToolWithSession(
       );
     if (!isSessionExpired) throw err;
 
-    const { sessionId: freshSessionId } = await initStreamableSession(opts);
-    const retryRes = await sendJsonRpc({ ...opts, sessionId: freshSessionId }, "tools/call", {
-      name: toolName,
-      arguments: args,
-    });
+    const { sessionId: freshSessionId } = await initStreamableSession(normalizedOpts);
+    const retryRes = await sendJsonRpc(
+      { ...normalizedOpts, sessionId: freshSessionId },
+      "tools/call",
+      {
+        name: toolName,
+        arguments: args,
+      },
+    );
     return { data: retryRes.data, sessionId: retryRes.sessionId ?? freshSessionId };
   }
 }

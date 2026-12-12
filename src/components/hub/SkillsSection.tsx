@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { AgentSkillItem } from "@/types/hub-ui";
 
@@ -11,8 +12,11 @@ export interface SkillsSectionProps {
   onDeleteSkill: (id: string) => void;
 }
 
+const SKILLS_PAGE_SIZE = 6;
+
 /**
- * Displays reusable user-defined AI agent skills/playbooks and actions to create, edit, or delete them.
+ * Displays reusable user-defined AI agent skills/playbooks with a 2x3 desktop / 3x2 mobile
+ * initial grid, "Show all" expansion, and IntersectionObserver lazy paginated scrolling.
  */
 export default function SkillsSection({
   skills,
@@ -20,6 +24,34 @@ export default function SkillsSection({
   onEditSkill,
   onDeleteSkill,
 }: SkillsSectionProps) {
+  const [expanded, setExpanded] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(SKILLS_PAGE_SIZE);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!expanded) {
+      setVisibleCount(SKILLS_PAGE_SIZE);
+    }
+  }, [expanded]);
+
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!expanded || !node || visibleCount >= skills.length) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleCount((c) => Math.min(c + SKILLS_PAGE_SIZE, skills.length));
+        }
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [expanded, visibleCount, skills.length]);
+
+  const visibleSkills = expanded ? skills.slice(0, visibleCount) : skills.slice(0, SKILLS_PAGE_SIZE);
+  const hasMore = visibleSkills.length < skills.length;
+
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -28,8 +60,7 @@ export default function SkillsSection({
             Agent Skills &amp; Playbooks ({skills.length})
           </h2>
           <p className="text-xs text-zinc-500">
-            Teach your AI reusable skills. Attach a skill to one or more MCPs/tools (auto-suggested
-            when used) or keep it independent on its own.
+            Reusable instructions attached to MCPs/tools or standalone.
           </p>
         </div>
         <Button
@@ -45,69 +76,114 @@ export default function SkillsSection({
 
       {skills.length === 0 ? (
         <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center text-xs text-zinc-500">
-          No custom skills yet. Create an independent playbook or attach one to any MCP tool so your
-          agent never forgets your preferences.
+          No custom skills yet. Create a playbook to guide your agent across tools.
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {skills.map((skill) => (
-            <article
-              key={skill.id}
-              className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 shadow-sm"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-zinc-900">{skill.name}</h3>
-                  <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-indigo-700">
-                    {skill.tier}
-                  </span>
-                </div>
-                {skill.description && (
-                  <p className="mt-1 text-xs text-zinc-500">{skill.description}</p>
-                )}
-                <p className="mt-2 line-clamp-3 text-xs text-zinc-700">{skill.instructions}</p>
-                <div className="mt-3 flex flex-wrap gap-1">
-                  {skill.attachedMcps.length === 0 ? (
-                    <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
-                      Independent Skill
+        <>
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
+            {visibleSkills.map((skill, index) => (
+              <article
+                key={skill.id}
+                className={`flex min-w-0 flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3 shadow-sm sm:p-4 ${index >= SKILLS_PAGE_SIZE ? "deferred-card" : ""}`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-start justify-between gap-1.5">
+                    <h3 className="truncate text-xs font-semibold text-zinc-900 sm:text-sm">
+                      {skill.name}
+                    </h3>
+                    <span className="shrink-0 rounded-full border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-indigo-700">
+                      {skill.tier}
                     </span>
-                  ) : (
-                    skill.attachedMcps.map((att, idx) => (
-                      <span
-                        key={`${skill.id}-att-${att.serverId || att.slug || att.url || idx}`}
-                        className="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-700"
-                      >
-                        {att.serverName || att.slug || att.serverId || att.url}
-                        {att.toolNames && att.toolNames.length > 0
-                          ? ` (${att.toolNames.join(", ")})`
-                          : ""}
-                      </span>
-                    ))
+                  </div>
+                  {skill.description && (
+                    <p className="mt-1 line-clamp-1 text-[11px] text-zinc-500 sm:text-xs">
+                      {skill.description}
+                    </p>
                   )}
+                  <p className="mt-1.5 line-clamp-2 text-[11px] text-zinc-700 sm:mt-2 sm:line-clamp-3 sm:text-xs">
+                    {skill.instructions}
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-1 sm:mt-3">
+                    {skill.attachedMcps.length === 0 ? (
+                      <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                        Independent
+                      </span>
+                    ) : (
+                      skill.attachedMcps.slice(0, 2).map((att, idx) => (
+                        <span
+                          key={`${skill.id}-att-${att.serverId || att.slug || att.url || idx}`}
+                          className="max-w-full truncate rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700"
+                        >
+                          {att.serverName || att.slug || att.serverId || att.url}
+                        </span>
+                      ))
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              <div className="mt-3 flex items-center justify-end gap-3 border-t border-zinc-100 pt-2.5">
-                <button
+                <div className="mt-2.5 flex items-center justify-end gap-3 border-t border-zinc-100 pt-2 sm:mt-3 sm:pt-2.5">
+                  <button
+                    type="button"
+                    onClick={() => onEditSkill(skill)}
+                    aria-label={`Edit skill ${skill.name}`}
+                    className="text-xs font-medium text-indigo-600 hover:underline"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteSkill(skill.id)}
+                    aria-label={`Delete skill ${skill.name}`}
+                    className="text-xs font-medium text-rose-600 hover:underline"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {skills.length > SKILLS_PAGE_SIZE && (
+            <div ref={sentinelRef} className="flex flex-wrap items-center justify-center gap-2 pt-2">
+              {!expanded ? (
+                <Button
                   type="button"
-                  onClick={() => onEditSkill(skill)}
-                  aria-label={`Edit skill ${skill.name}`}
-                  className="text-xs font-medium text-indigo-600 hover:underline"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setExpanded(true);
+                    setVisibleCount(Math.min(SKILLS_PAGE_SIZE * 2, skills.length));
+                  }}
                 >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDeleteSkill(skill.id)}
-                  aria-label={`Delete skill ${skill.name}`}
-                  className="text-xs font-medium text-rose-600 hover:underline"
-                >
-                  Delete
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
+                  Show all ({skills.length})
+                </Button>
+              ) : (
+                <>
+                  {hasMore && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        setVisibleCount((c) => Math.min(c + SKILLS_PAGE_SIZE, skills.length))
+                      }
+                    >
+                      Load more ({skills.length - visibleSkills.length} remaining)
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setExpanded(false)}
+                  >
+                    Show less
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
+        </>
       )}
     </section>
   );

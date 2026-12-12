@@ -42,11 +42,12 @@ const MCP_CATALOG = [
     category: "Aggregator",
     publisherType: "official",
     description:
-      "[Official Aggregator] Connect your Composio-hosted MCP endpoint (GitHub, Gmail, Google Drive, Slack, Notion, Linear, X, Reddit, and 250+ apps).",
-    defaultUrl: "https://mcp.composio.dev/your-server-id",
+      "[Official Aggregator] Connect to Composio Connect (connect.composio.dev/mcp) or your Composio Tool Router endpoint (GitHub, Gmail, Google Drive, Slack, Notion, Linear, X, Reddit, and 1,500+ apps).",
+    defaultUrl: "https://connect.composio.dev/mcp",
     transport: "streamable-http",
     authType: "bearer",
-    authHint: "Composio API key / Bearer token",
+    authHint:
+      "Composio Consumer API key (ck_...), OAuth Bearer token, or Tool Router x-api-key from dashboard.composio.dev",
   },
   {
     slug: "zapier-mcp",
@@ -636,6 +637,32 @@ const MCP_CATALOG = [
     authHint: "monday.com OAuth or API token",
   },
   {
+    slug: "zoho-mail-mcp",
+    name: "Zoho Mail MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description:
+      "[Official] Read, search, draft, and send Zoho Mail from your own Zoho MCP server endpoint (the URL embeds a per-account API key).",
+    defaultUrl: "https://mcp.zoho.com/mcp/your-server-key",
+    transport: "streamable-http",
+    authType: "none",
+    authHint:
+      "Paste the MCP Server URL from Zoho MCP (mcp.zoho.com) — the URL itself is the secret",
+  },
+  {
+    slug: "zoho-cliq-mcp",
+    name: "Zoho Cliq MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description:
+      "[Official] Send messages, create channels, and read conversations in Zoho Cliq through your own Zoho MCP server endpoint.",
+    defaultUrl: "https://mcp.zoho.com/mcp/your-server-key",
+    transport: "streamable-http",
+    authType: "none",
+    authHint:
+      "Paste the MCP Server URL from Zoho MCP (mcp.zoho.com) — the URL itself is the secret",
+  },
+  {
     slug: "slack-mcp-bridge",
     name: "Slack MCP (Bridge)",
     category: "Productivity",
@@ -658,6 +685,19 @@ const MCP_CATALOG = [
     transport: "sse",
     authType: "none",
     authHint: "Protect tunnel with Bearer token or custom header",
+  },
+  {
+    slug: "gmail-mcp",
+    name: "Gmail MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description:
+      "[Official] Search, read, draft, send, reply, forward, and label Gmail messages via the Google-hosted Gmail MCP (gmailmcp.googleapis.com) with Google OAuth in Yantra.",
+    defaultUrl: "https://gmailmcp.googleapis.com/mcp/v1",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint:
+      "Connect via Google OAuth in Yantra (/api/oauth/gmail/login) or paste a Google access token with Gmail scopes",
   },
   {
     slug: "gdrive-mcp-bridge",
@@ -2153,7 +2193,7 @@ function getAggregatorMeta(slug, url = "") {
   const s = String(slug || "").toLowerCase();
   const u = String(url || "").toLowerCase();
   if (s === "composio-mcp" || s === "composio" || u.includes("composio.dev")) {
-    return { isAggregator: true, providerSetupUrl: "https://mcp.composio.dev/" };
+    return { isAggregator: true, providerSetupUrl: "https://dashboard.composio.dev/" };
   }
   if (s === "zapier-mcp" || s === "zapier" || u.includes("zapier.com")) {
     return { isAggregator: true, providerSetupUrl: "https://mcp.zapier.com/" };
@@ -3340,12 +3380,12 @@ function formatGithubToolError(err, hasToken, env, toolName = "") {
 
 function inferServiceMeta(targetKeyOrUrl, matchedServer = null) {
   if (matchedServer) {
+    const srvUrl = String(matchedServer.url || "").toLowerCase();
     const cat = MCP_CATALOG.find(
       (c) =>
         c.slug === matchedServer.slug ||
-        (matchedServer.url &&
-          c.defaultUrl &&
-          matchedServer.url.toLowerCase().includes(new URL(c.defaultUrl).hostname)),
+        (c.slug === "composio-mcp" && srvUrl.includes("composio.dev")) ||
+        (srvUrl && c.defaultUrl && srvUrl.includes(new URL(c.defaultUrl).hostname)),
     );
     return {
       name: matchedServer.name || cat?.name || matchedServer.slug || "this MCP service",
@@ -3363,6 +3403,7 @@ function inferServiceMeta(targetKeyOrUrl, matchedServer = null) {
       c.slug.toLowerCase() === needle ||
       c.name.toLowerCase().includes(needle) ||
       needle.includes(c.slug.replace(/-mcp(-bridge)?$/, "")) ||
+      (c.slug === "composio-mcp" && needle.includes("composio.dev")) ||
       (c.defaultUrl &&
         !c.defaultUrl.includes("your-") &&
         needle.includes(c.defaultUrl.replace(/^https?:\/\//, "").split("/")[0])),
@@ -3377,7 +3418,7 @@ function inferServiceMeta(targetKeyOrUrl, matchedServer = null) {
 }
 
 function isAuthFailureText(msg) {
-  return /HTTP (401|403)|\b(401|403)\b|unauthorized|forbidden|invalid[_ ]?token|expired[_ ]?token|missing[_ ]?(token|auth|credentials)|authentication (failed|required)|bearer|oauth/i.test(
+  return /HTTP (401|403)|\b(401|403)\b|unauthorized|forbidden|invalid[_ ]?token|expired[_ ]?token|missing[_ ]?(token|auth|credentials)|authentication (failed|required)|authorization required|invalid[_ ]?api[_ ]?key|bearer|oauth/i.test(
     String(msg || ""),
   );
 }
@@ -4889,6 +4930,58 @@ async function _isAuthorized(request, env) {
   const ctx = await getAuthContext(request, env);
   return ctx.authorized;
 }
+const LEGACY_COMPOSIO_PLACEHOLDER_RE = /^https:\/\/mcp\.composio\.dev\/your-server-id\/?$/i;
+
+function normalizeWorkerMcpUrl(rawUrl) {
+  const trimmed = String(rawUrl || "").trim();
+  return LEGACY_COMPOSIO_PLACEHOLDER_RE.test(trimmed) ? "https://connect.composio.dev/mcp" : trimmed;
+}
+
+function buildComposioRetiredError(rawUrl, redirectedTo) {
+  return new Error(
+    `Composio retired the legacy mcp.composio.dev endpoint (${rawUrl} redirected to ${redirectedTo}). Use https://connect.composio.dev/mcp with a Consumer API key (ck_...) or OAuth Bearer token from https://dashboard.composio.dev/, or use a Tool Router URL (https://backend.composio.dev/tool_router/<session_id>/mcp).`,
+  );
+}
+
+function formatRemoteHttpErrorWorker(res, rawText) {
+  const statusLine = `HTTP ${res.status} ${res.statusText}`.trim();
+  const trimmed = String(rawText || "").trim();
+  if (!trimmed) return statusLine;
+  const ct = (res.headers.get("content-type") || "").toLowerCase();
+  const isHtml =
+    ct.includes("text/html") ||
+    /^<!doctype\s+html\b/i.test(trimmed) ||
+    /^<html\b/i.test(trimmed);
+  if (isHtml) {
+    const titleMatch = trimmed.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const title = titleMatch?.[1]?.replace(/\s+/g, " ").trim();
+    return `${statusLine}: ${title ? `${title} — ` : ""}endpoint returned HTML instead of MCP JSON-RPC (verify the MCP URL)`;
+  }
+  return `${statusLine}: ${trimmed.slice(0, 300)}`;
+}
+
+function applyWorkerBearerAuthHeader(headers, rawUrl, rawToken) {
+  const trimmed = String(rawToken || "").trim();
+  const tokenValue = trimmed.replace(/^Bearer\s+/i, "").trim();
+  if (!tokenValue) return;
+
+  let host = "";
+  try {
+    host = new URL(rawUrl).hostname.toLowerCase();
+  } catch {
+    // fall back to standard Bearer auth
+  }
+
+  if (host === "connect.composio.dev" && /^ck_/i.test(tokenValue)) {
+    headers["x-consumer-api-key"] = tokenValue;
+    return;
+  }
+  if (host === "backend.composio.dev" || host === "backend-eu.composio.dev") {
+    headers["x-api-key"] = tokenValue;
+  }
+  headers.Authorization = trimmed.startsWith("Bearer ") ? trimmed : `Bearer ${trimmed}`;
+}
+
 function buildRemoteHeaders(opts, extraHeaders = {}) {
   const headers = {
     "Content-Type": "application/json",
@@ -4900,8 +4993,7 @@ function buildRemoteHeaders(opts, extraHeaders = {}) {
     headers["Mcp-Session-Id"] = opts.sessionId;
   }
   if (opts.authType === "bearer" && opts.bearerToken && opts.bearerToken.trim()) {
-    const t = opts.bearerToken.trim();
-    headers.Authorization = t.startsWith("Bearer ") ? t : `Bearer ${t}`;
+    applyWorkerBearerAuthHeader(headers, opts.url, opts.bearerToken);
   } else if (opts.authType === "custom-headers" && opts.customHeaders) {
     for (const [k, v] of Object.entries(opts.customHeaders)) {
       if (k.trim() && v !== undefined) headers[k.trim()] = String(v);
@@ -5043,6 +5135,47 @@ function isSessionExpiredError(err) {
   );
 }
 
+async function safeRemoteFetch(rawUrl, init, redirectCount = 0, allowTransientRetry = true) {
+  const safeUrl = assertSafeRemoteUrl(rawUrl);
+  let res = await fetch(safeUrl, { ...init, redirect: "manual" });
+  if (allowTransientRetry && (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504)) {
+    await res.body?.cancel().catch(() => {});
+    await new Promise((r) => setTimeout(r, 350));
+    res = await fetch(safeUrl, { ...init, redirect: "manual" });
+  }
+  if ([301, 302, 303, 307, 308].includes(res.status)) {
+    if (redirectCount >= 3) {
+      throw new Error("Too many redirects from MCP endpoint");
+    }
+    const location = res.headers.get("location");
+    if (!location) {
+      throw new Error(`HTTP ${res.status} redirect missing Location header`);
+    }
+    const baseParsed = new URL(safeUrl);
+    const nextUrl = new URL(location, baseParsed);
+    if (
+      (nextUrl.hostname === "composio.dev" || nextUrl.hostname.endsWith(".composio.dev")) &&
+      nextUrl.pathname.startsWith("/toolkits")
+    ) {
+      await res.body?.cancel().catch(() => {});
+      throw buildComposioRetiredError(rawUrl, nextUrl.toString());
+    }
+    const nextHeaders = new Headers(init.headers);
+    if (nextUrl.origin !== baseParsed.origin) {
+      nextHeaders.delete("authorization");
+      nextHeaders.delete("x-api-key");
+      nextHeaders.delete("x-consumer-api-key");
+    }
+    const nextInit = { ...init, headers: Object.fromEntries(nextHeaders.entries()) };
+    if (res.status === 303 && init.method !== "GET" && init.method !== "HEAD") {
+      nextInit.method = "GET";
+      nextInit.body = undefined;
+    }
+    return safeRemoteFetch(nextUrl.toString(), nextInit, redirectCount + 1, allowTransientRetry);
+  }
+  return res;
+}
+
 async function sendRemoteJsonRpc(opts, method, params, isNotification = false) {
   const body = { jsonrpc: "2.0", method };
   if (!isNotification) {
@@ -5053,18 +5186,18 @@ async function sendRemoteJsonRpc(opts, method, params, isNotification = false) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 25000);
   try {
+    const normalizedInputUrl = normalizeWorkerMcpUrl(opts.url);
     const targetUrl = assertSafeRemoteUrl(
-      /^https:\/\/api\.github\.com\/?$/i.test(String(opts.url || "").trim())
+      /^https:\/\/api\.github\.com\/?$/i.test(normalizedInputUrl)
         ? "https://api.githubcopilot.com/mcp/"
-        : opts.url,
+        : normalizedInputUrl,
     );
     const reqInit = {
       method: "POST",
-      headers: buildRemoteHeaders(opts),
+      headers: buildRemoteHeaders({ ...opts, url: targetUrl }),
       body: JSON.stringify(body),
       signal: controller.signal,
     };
-    let res = await fetch(targetUrl, reqInit);
     const retryablePost =
       isNotification ||
       method === "initialize" ||
@@ -5072,22 +5205,13 @@ async function sendRemoteJsonRpc(opts, method, params, isNotification = false) {
       method === "tools/list" ||
       method === "resources/list" ||
       method === "prompts/list";
-    if (
-      retryablePost &&
-      (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504)
-    ) {
-      await res.body?.cancel().catch(() => {});
-      await new Promise((r) => setTimeout(r, 350));
-      res = await fetch(targetUrl, reqInit);
-    }
+    const res = await safeRemoteFetch(targetUrl, reqInit, 0, retryablePost);
     const newSessionId =
       res.headers.get("mcp-session-id") || res.headers.get("Mcp-Session-Id") || opts.sessionId;
 
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
-      throw new Error(
-        `HTTP ${res.status} ${res.statusText}${errText ? `: ${errText.slice(0, 300)}` : ""}`,
-      );
+      throw new Error(formatRemoteHttpErrorWorker(res, errText));
     }
     if (isNotification || res.status === 202 || res.status === 204) {
       return { data: null, sessionId: newSessionId };
@@ -5255,6 +5379,17 @@ async function executeBuiltinToolByName(toolName, args, env, userSub, fallbackTo
 }
 
 async function connectSavedOrRemoteMcp(opts, serverMeta, env) {
+  // Google's hosted Gmail MCP answers initialize/tools-list without auth, so guard the
+  // connection explicitly instead of surfacing a "connected" server whose calls all 401.
+  if (
+    String(serverMeta?.slug || "").trim() === "gmail-mcp" &&
+    !String(opts.bearerToken || "").trim()
+  ) {
+    const gmailConnect = getGoogleServiceConnectInfo(env, "gmail");
+    throw new Error(
+      `Gmail MCP requires Google OAuth. Open ${gmailConnect.connectUrl} to connect Gmail, then retry.`,
+    );
+  }
   const builtin = getBuiltinConnectorInfo(serverMeta || opts);
   if (builtin && !builtin.isRemoteMcpCapable) {
     const hasCreds = Boolean(
@@ -5339,8 +5474,10 @@ async function connectRemoteMcp(opts) {
     sendRemoteJsonRpc(sessionOpts, "prompts/list", {}).catch(() => ({ data: { prompts: [] } })),
   ]);
 
+  const resolvedUrl = normalizeWorkerMcpUrl(opts.url);
   return {
     sessionId: initRes.sessionId,
+    resolvedUrl,
     serverInfo: {
       name: initRes.data?.serverInfo?.name,
       version: initRes.data?.serverInfo?.version,
@@ -5413,10 +5550,10 @@ async function callRemoteMcpToolWithSession(opts, toolName, args, onSessionUpdat
 }
 
 async function probeRemoteMcp(url, opts) {
-  const safeUrl = assertSafeRemoteUrl(url);
+  const safeUrl = assertSafeRemoteUrl(normalizeWorkerMcpUrl(url));
   try {
     const info = await connectRemoteMcp({ ...opts, url: safeUrl });
-    return { url: safeUrl, info };
+    return { url: info.resolvedUrl || safeUrl, info };
   } catch (firstErr) {
     const msg = firstErr instanceof Error ? firstErr.message : String(firstErr);
     const parsed = new URL(safeUrl);
@@ -7267,6 +7404,17 @@ const GOOGLE_SERVICE_OAUTH_CFGS = {
     fallbackPrefix: "gslides",
     scope: "openid email profile https://www.googleapis.com/auth/presentations",
   },
+  gmail: {
+    expectedStateType: "gmail_oauth_state",
+    errorParam: "gmail_error",
+    connectedParam: "gmail_connected",
+    slug: "gmail-mcp",
+    displayPrefix: "Gmail",
+    apiUrl: "https://gmailmcp.googleapis.com/mcp/v1",
+    fallbackPrefix: "gmail",
+    scope:
+      "openid email profile https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.send",
+  },
 };
 
 async function handleApiMcp(request, env) {
@@ -7307,7 +7455,7 @@ async function handleApiMcp(request, env) {
       }
     }
 
-    const targetUrl = String(body?.url || savedMatch?.url || "").trim();
+    const targetUrl = normalizeWorkerMcpUrl(body?.url || savedMatch?.url || "");
     if (!targetUrl) {
       return jsonResponse({ ok: false, error: "MCP server URL is required" }, 400);
     }
@@ -7831,7 +7979,7 @@ export default {
             .toLowerCase()
             .replace(/[^a-z0-9]+/g, "-")
             .replace(/^-|-$/g, "") || "mcp-server";
-        const targetUrl = String(data.url || "").trim();
+        const targetUrl = normalizeWorkerMcpUrl(data.url);
         const transport = String(data.transport || "streamable-http").trim();
         const bearerToken = String(data.bearerToken || "").trim();
         const authType = bearerToken ? "bearer" : String(data.authType || "none").trim();
@@ -8152,7 +8300,7 @@ export default {
     }
 
     const extraOAuthMatch = subPath.match(
-      /^\/api\/oauth\/(gdocs|gappsscript|gsheets|gslides)\/(login|callback)$/,
+      /^\/api\/oauth\/(gdocs|gappsscript|gsheets|gslides|gmail)\/(login|callback)$/,
     );
     if (extraOAuthMatch) {
       const [, svcKey, action] = extraOAuthMatch;

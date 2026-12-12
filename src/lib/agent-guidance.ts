@@ -88,7 +88,10 @@ export function buildAgentGuidance(opts: {
   hasConnectedUrl?: boolean;
 }): AgentGuidance {
   const text = `${opts.intent ?? ""} ${opts.toolName ?? ""} ${opts.errorText ?? ""}`.toLowerCase();
-  const isAuthError = /401|403|unauthorized|forbidden|bearer|oauth|token|credentials/.test(text);
+  const isAuthError =
+    /401|403|unauthorized|forbidden|bearer|oauth|token|credentials|authorization required|invalid[_ ]?api[_ ]?key/i.test(
+      text,
+    );
   const isFailure = Boolean(opts.errorText);
   const isComplex =
     /debug|migrate|deploy|refactor|multi|orchestrat|workflow|delete|drop|refund|payment|publish|write|create|update/.test(

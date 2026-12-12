@@ -78,4 +78,9 @@
       animation: none;
     }
   }
+
+  .deferred-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 150px;
+  }
 }

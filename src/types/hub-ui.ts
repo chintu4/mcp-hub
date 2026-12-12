@@ -10,6 +10,7 @@ export interface ServerFormState {
   url: string;
   transport: McpTransport;
   authType: McpAuthType;
+  authHint?: string;
   bearerToken: string;
   customHeadersJson: string;
 }

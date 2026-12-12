@@ -146,16 +146,19 @@ export default function ServerModal({
               htmlFor="server-form-bearer"
               className="mb-1 block text-xs font-medium text-zinc-700"
             >
-              Bearer Token
+              Bearer Token / API Key
             </label>
             <input
               id="server-form-bearer"
               type="password"
               value={form.bearerToken}
               onChange={(e) => setForm((f) => ({ ...f, bearerToken: e.target.value }))}
-              placeholder="sk-... or OAuth token"
+              placeholder="sk-..., ck_..., or OAuth token"
               className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
             />
+            {form.authHint && (
+              <p className="mt-1 text-[11px] text-zinc-500">{form.authHint}</p>
+            )}
           </div>
         )}
 

@@ -56,7 +56,7 @@ const ImportExportModal = dynamic(() => import("@/components/hub/ImportExportMod
 const STORAGE_KEY = "mcp_hub_servers_v1";
 const SKILLS_STORAGE_KEY = "mcp_hub_skills_v1";
 const TOOLS_PAGE_SIZE = 30;
-const CATALOG_PAGE_SIZE = 12;
+const CATALOG_PAGE_SIZE = 6;
 
 const EMPTY_FORM: ServerFormState = {
   name: "",
@@ -80,6 +80,14 @@ function sameOrigin(a: string, b: string): boolean {
   } catch {
     return a.toLowerCase() === b.toLowerCase();
   }
+}
+
+function migrateLegacyServerUrls(list: McpServerConfig[]): McpServerConfig[] {
+  return list.map((srv) =>
+    /^https:\/\/mcp\.composio\.dev\/your-server-id\/?$/i.test(srv.url?.trim() || "")
+      ? { ...srv, url: "https://connect.composio.dev/mcp" }
+      : srv,
+  );
 }
 
 export default function McpHubPage() {
@@ -113,6 +121,7 @@ export default function McpHubPage() {
   const [useAdvancedJsonArgs, setUseAdvancedJsonArgs] = useState(false);
   const [toolArgDrafts, setToolArgDrafts] = useState<Record<string, string>>({});
   const [visibleToolCount, setVisibleToolCount] = useState(TOOLS_PAGE_SIZE);
+  const [catalogExpanded, setCatalogExpanded] = useState(false);
   const [visibleCatalogCount, setVisibleCatalogCount] = useState(CATALOG_PAGE_SIZE);
   const toolsSentinelRef = useRef<HTMLDivElement | null>(null);
   const catalogSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -271,8 +280,9 @@ export default function McpHubPage() {
       if (raw) {
         const parsed = JSON.parse(raw) as McpServerConfig[];
         if (Array.isArray(parsed)) {
-          setServers(parsed);
-          if (parsed.length > 0) setSelectedServerId(parsed[0].id);
+          const migrated = migrateLegacyServerUrls(parsed);
+          setServers(migrated);
+          if (migrated.length > 0) setSelectedServerId(migrated[0].id);
         }
       }
       const rawSkills = localStorage.getItem(SKILLS_STORAGE_KEY);
@@ -418,6 +428,7 @@ export default function McpHubPage() {
   useEffect(() => {
     void catalogSearch;
     void catalogCategory;
+    setCatalogExpanded(false);
     setVisibleCatalogCount(CATALOG_PAGE_SIZE);
   }, [catalogSearch, catalogCategory]);
 
@@ -438,7 +449,7 @@ export default function McpHubPage() {
 
   useEffect(() => {
     const node = catalogSentinelRef.current;
-    if (!node || visibleCatalogCount >= filteredCatalog.length) return;
+    if (!catalogExpanded || !node || visibleCatalogCount >= filteredCatalog.length) return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
@@ -449,7 +460,7 @@ export default function McpHubPage() {
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [visibleCatalogCount, filteredCatalog.length]);
+  }, [catalogExpanded, visibleCatalogCount, filteredCatalog.length]);
 
   async function handleSwitchWorkspace(nextOrgId: string) {
     setActiveOrgId(nextOrgId);
@@ -459,8 +470,9 @@ export default function McpHubPage() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         const parsed = raw ? (JSON.parse(raw) as McpServerConfig[]) : [];
-        setServers(Array.isArray(parsed) ? parsed : []);
-        setSelectedServerId(parsed?.[0]?.id ?? null);
+        const migrated = Array.isArray(parsed) ? migrateLegacyServerUrls(parsed) : [];
+        setServers(migrated);
+        setSelectedServerId(migrated[0]?.id ?? null);
       } catch {
         setServers([]);
       }
@@ -475,7 +487,9 @@ export default function McpHubPage() {
         throw new Error(errData.error || "Failed to load organization MCP servers");
       }
       const data = await res.json();
-      const orgServers = Array.isArray(data.servers) ? (data.servers as McpServerConfig[]) : [];
+      const orgServers = Array.isArray(data.servers)
+        ? migrateLegacyServerUrls(data.servers as McpServerConfig[])
+        : [];
       setWorkspaceError(null);
       setServers(orgServers);
       setSelectedServerId(orgServers[0]?.id ?? null);
@@ -497,6 +511,7 @@ export default function McpHubPage() {
         url: template.defaultUrl,
         transport: template.transport,
         authType: template.authType,
+        authHint: template.authHint,
         bearerToken: "",
         customHeadersJson: '{\n  "x-api-key": ""\n}',
       });
@@ -508,6 +523,13 @@ export default function McpHubPage() {
 
   function openEditModal(server: McpServerConfig) {
     setFormError(null);
+    const matchedTemplate = MCP_CATALOG.find((c) => {
+      try {
+        return new URL(c.defaultUrl).hostname === new URL(server.url).hostname;
+      } catch {
+        return false;
+      }
+    });
     setForm({
       id: server.id,
       name: server.name,
@@ -516,6 +538,7 @@ export default function McpHubPage() {
       url: server.url,
       transport: server.transport,
       authType: server.authType,
+      authHint: matchedTemplate?.authHint,
       bearerToken: server.bearerToken ?? "",
       customHeadersJson: server.customHeaders
         ? JSON.stringify(server.customHeaders, null, 2)
@@ -1426,19 +1449,14 @@ export default function McpHubPage() {
           </div>
         )}
 
-        <section className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50/70 via-white to-emerald-50/50 p-5 shadow-sm">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
-                <Sparkles className="h-3 w-3" />
-                No Technical Setup Needed
-              </div>
-              <h2 className="text-base font-semibold text-zinc-900">
+        <section className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-900">
                 What do you want your AI to do today?
               </h2>
-              <p className="text-xs text-zinc-600">
-                Search an app below, connect in one click, or create a plain-English skill that your
-                AI follows automatically.
+              <p className="text-xs text-zinc-500">
+                Search an app below, connect in one click, or teach your AI a new skill.
               </p>
             </div>
             <form onSubmit={handleQuickGoalSubmit} className="flex w-full max-w-md gap-2">
@@ -1447,8 +1465,8 @@ export default function McpHubPage() {
                 aria-label="Search an app or workflow goal"
                 value={quickGoal}
                 onChange={(e) => setQuickGoal(e.target.value)}
-                placeholder="e.g. Gmail, GitHub, Slack, Search web..."
-                className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none"
+                placeholder="Search app (e.g. GitHub, Gmail, Slack)..."
+                className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none"
               />
               <Button
                 type="submit"
@@ -1460,74 +1478,59 @@ export default function McpHubPage() {
             </form>
           </div>
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => handleOneClickTemplateConnect("exa-mcp")}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
-            >
-              <Plug className="h-3.5 w-3.5" />
-              1-Click Public Web Search (No Login)
-            </button>
-            <button
-              type="button"
-              onClick={() => handleOneClickTemplateConnect("deepwiki-mcp")}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
-            >
-              <Plug className="h-3.5 w-3.5" />
-              1-Click GitHub Docs Reader (No Login)
-            </button>
-            <button
-              type="button"
-              onClick={() => handleOneClickTemplateConnect("composio-mcp")}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
-            >
-              <Layers className="h-3.5 w-3.5 text-indigo-600" />
-              Connect 250+ Apps (Composio)
-            </button>
-            <button
-              type="button"
-              onClick={() => openNewSkillModal()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              Teach AI a New Skill
-            </button>
-          </div>
-        </section>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => handleOneClickTemplateConnect("exa-mcp")}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+              >
+                <Plug className="h-3 w-3" aria-hidden="true" />
+                + Web Search
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOneClickTemplateConnect("deepwiki-mcp")}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+              >
+                <Plug className="h-3 w-3" aria-hidden="true" />
+                + GitHub Docs
+              </button>
+              <button
+                type="button"
+                onClick={() => openNewSkillModal()}
+                className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+              >
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                + New Skill
+              </button>
+            </div>
 
-        <section className="grid gap-4 sm:grid-cols-4">
-          <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-medium text-zinc-500">Configured MCPs</p>
-            <p className="mt-1 text-2xl font-semibold text-zinc-900">{stats.total}</p>
-          </div>
-          <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-medium text-zinc-500">Connected</p>
-            <p className="mt-1 text-2xl font-semibold text-emerald-600">{stats.connected}</p>
-          </div>
-          <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-medium text-zinc-500">Active Tools</p>
-            <p className="mt-1 text-2xl font-semibold text-indigo-600">{stats.totalTools}</p>
-          </div>
-          <div className="flex flex-col justify-center gap-2 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
-            <button
-              type="button"
-              onClick={handleConnectAll}
-              disabled={servers.length === 0}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-40"
-            >
-              <Plug className="h-3.5 w-3.5" />
-              Connect All
-            </button>
-            <button
-              type="button"
-              onClick={handleDisconnectAll}
-              disabled={stats.connected === 0}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-40"
-            >
-              <Unplug className="h-3.5 w-3.5" />
-              Disconnect All
-            </button>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
+              <span className="tabular-nums">
+                <strong className="text-zinc-900">{stats.total}</strong> MCPs &middot;{" "}
+                <strong className="text-emerald-700">{stats.connected}</strong> connected &middot;{" "}
+                <strong className="text-indigo-700">{stats.totalTools}</strong> tools
+              </span>
+              <button
+                type="button"
+                onClick={handleConnectAll}
+                disabled={servers.length === 0}
+                className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-40"
+              >
+                <Plug className="h-3 w-3" aria-hidden="true" />
+                Connect All
+              </button>
+              <button
+                type="button"
+                onClick={handleDisconnectAll}
+                disabled={stats.connected === 0}
+                className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-40"
+              >
+                <Unplug className="h-3 w-3" aria-hidden="true" />
+                Disconnect
+              </button>
+            </div>
           </div>
         </section>
 
@@ -2141,6 +2144,15 @@ export default function McpHubPage() {
           catalogCategories={catalogCategories}
           visibleCatalog={visibleCatalog}
           totalFilteredCount={filteredCatalog.length}
+          expanded={catalogExpanded}
+          onExpandAll={() => {
+            setCatalogExpanded(true);
+            setVisibleCatalogCount(Math.min(CATALOG_PAGE_SIZE * 2, filteredCatalog.length));
+          }}
+          onCollapse={() => {
+            setCatalogExpanded(false);
+            setVisibleCatalogCount(CATALOG_PAGE_SIZE);
+          }}
           onShowMore={() =>
             setVisibleCatalogCount((c) => Math.min(c + CATALOG_PAGE_SIZE, filteredCatalog.length))
           }

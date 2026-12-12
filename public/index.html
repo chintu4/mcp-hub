@@ -34,6 +34,10 @@
     @media (prefers-reduced-motion: reduce) {
       .animate-spin { animation: none; }
     }
+    .deferred-card {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 150px;
+    }
   </style>
 </head>
 <body class="min-h-screen bg-white text-zinc-900 antialiased">
@@ -48,7 +52,6 @@
             <div class="flex items-center gap-2">
               <span class="text-base font-semibold tracking-tight text-zinc-900">Yantra MCP Hub</span>
               <span class="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">Vidhak</span>
-              <span class="hidden sm:inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">Cloudflare Edge</span>
             </div>
             <p class="text-xs text-zinc-500">Unified MCP Gateway &amp; On-Demand Agent Skills</p>
           </div>
@@ -321,12 +324,11 @@ hub_load_skill_sh({
   <header class="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur-md">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
       <div class="flex items-center gap-3">
-        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200 font-bold text-sm" aria-hidden="true">Y</div>
+        <img src="/yantra/logo-mark.png" onerror="this.onerror=null;this.src='/logo-mark.png'" alt="Yantra logo" class="h-9 w-9 rounded-xl object-contain" width="36" height="36" />
         <div>
           <div class="flex items-center gap-2">
             <h1 class="text-base font-semibold tracking-tight text-zinc-900">Yantra MCP Hub</h1>
             <span class="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">Vidhak</span>
-            <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">Cloudflare Edge</span>
           </div>
           <p class="text-xs text-zinc-500">Powered by <a href="https://vidhak.com">Vidhak</a> &middot; Unified MCP Gateway &amp; Agent Skills</p>
         </div>
@@ -356,48 +358,46 @@ hub_load_skill_sh({
       <button type="button" data-action="dismiss-banner" aria-label="Dismiss notification" class="inline-flex h-6 w-6 items-center justify-center rounded text-emerald-700 hover:bg-emerald-100">✕</button>
     </div>
 
-    <section class="rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50/70 via-white to-emerald-50/50 p-5 shadow-sm">
-      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div class="space-y-1">
-          <div class="inline-flex items-center gap-1.5 rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
-            No Technical Setup Needed
-          </div>
-          <h2 class="text-base font-semibold text-zinc-900">What do you want your AI to do today?</h2>
-          <p class="text-xs text-zinc-600">Search an app below, connect in one click, or create a plain-English skill that your AI follows automatically.</p>
+    <section class="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <h2 class="text-sm font-semibold text-zinc-900">What do you want your AI to do today?</h2>
+          <p class="text-xs text-zinc-500">Search an app below, connect in one click, or teach your AI a new skill.</p>
         </div>
         <form id="quickGoalForm" class="flex w-full max-w-md gap-2">
-          <input id="quickGoalInput" type="text" aria-label="Search an app or workflow goal" placeholder="e.g. Gmail, GitHub, Slack, Search web..." class="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none" />
-          <button type="submit" class="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500">Find App</button>
+          <input id="quickGoalInput" type="text" aria-label="Search an app or workflow goal" placeholder="Search app (e.g. GitHub, Gmail, Slack)..." class="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none" />
+          <button type="submit" class="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500">Find App</button>
         </form>
       </div>
-      <div class="mt-4 flex flex-wrap gap-2">
-        <button type="button" data-quick-template="exa-mcp" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50">
-          1-Click Public Web Search (No Login)
-        </button>
-        <button type="button" data-quick-template="deepwiki-mcp" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50">
-          1-Click GitHub Docs Reader (No Login)
-        </button>
-        <button type="button" data-quick-template="composio-mcp" class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
-          Connect 250+ Apps (Composio)
-        </button>
-        <button type="button" data-action="open-skill-modal" class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100">
-          + Teach AI a New Skill
-        </button>
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-quick-template="exa-mcp" class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50">
+            + Web Search
+          </button>
+          <button type="button" data-quick-template="deepwiki-mcp" class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50">
+            + GitHub Docs
+          </button>
+          <button type="button" data-action="open-skill-modal" class="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100">
+            + New Skill
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
+          <span class="tabular-nums"><strong id="statTotal" class="text-zinc-900">0</strong> MCPs &middot; <strong id="statConnected" class="text-emerald-700">0</strong> connected &middot; <strong id="statTools" class="text-indigo-700">0</strong> tools</span>
+          <button type="button" data-action="connect-all" class="inline-flex items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100">Connect All</button>
+          <button type="button" data-action="disconnect-all" class="inline-flex items-center justify-center rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50">Disconnect</button>
+        </div>
       </div>
     </section>
 
-    <section class="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5">
-      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true"></span>
-            <h2 class="text-sm font-semibold text-zinc-900">Unified Streamable HTTP MCP Endpoint</h2>
-          </div>
-          <p class="mt-1 text-xs text-zinc-600">Use this endpoint in Zed, Claude Desktop, Cursor, or any MCP client to discover and invoke connected tools.</p>
+    <section class="rounded-xl border border-zinc-200 bg-white px-4 py-3">
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-center gap-2">
+          <span class="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true"></span>
+          <h2 class="text-xs font-semibold text-zinc-900 sm:text-sm">Unified MCP Endpoint</h2>
         </div>
         <div class="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
-          <code id="gatewayUrl" class="select-all rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-xs text-indigo-600 sm:text-sm">/yantra/mcp</code>
-          <button type="button" data-action="copy-gateway-url" class="whitespace-nowrap rounded-lg bg-zinc-100 px-3.5 py-2 text-xs font-medium text-zinc-900 transition hover:bg-zinc-200">
+          <code id="gatewayUrl" class="select-all truncate rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 font-mono text-xs text-indigo-600">/yantra/mcp</code>
+          <button type="button" data-action="copy-gateway-url" class="whitespace-nowrap rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-900 transition hover:bg-zinc-200">
             Copy URL
           </button>
         </div>
@@ -434,24 +434,7 @@ hub_load_skill_sh({
       </div>
     </section>
 
-    <section class="grid gap-4 sm:grid-cols-4">
-      <div class="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
-        <p class="text-xs font-medium text-zinc-500">Configured MCPs</p>
-        <p id="statTotal" class="mt-1 text-2xl font-semibold text-zinc-900">0</p>
-      </div>
-      <div class="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
-        <p class="text-xs font-medium text-zinc-500">Connected</p>
-        <p id="statConnected" class="mt-1 text-2xl font-semibold text-emerald-600">0</p>
-      </div>
-      <div class="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
-        <p class="text-xs font-medium text-zinc-500">Active Tools</p>
-        <p id="statTools" class="mt-1 text-2xl font-semibold text-indigo-600">0</p>
-      </div>
-      <div class="flex flex-col justify-center gap-2 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
-        <button type="button" data-action="connect-all" class="inline-flex items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100">Connect All</button>
-        <button type="button" data-action="disconnect-all" class="inline-flex items-center justify-center rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50">Disconnect All</button>
-      </div>
-    </section>
+
 
     <section class="grid grid-cols-1 gap-6 lg:grid-cols-12">
       <div class="space-y-4 lg:col-span-5">
@@ -526,42 +509,42 @@ hub_load_skill_sh({
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-sm font-semibold text-zinc-900">Agent Skills &amp; Playbooks (<span id="skillsCount">0</span>)</h2>
-          <p class="text-xs text-zinc-500">Teach your AI reusable skills. Attach a skill to one or more MCPs/tools (auto-suggested when used) or keep it independent on its own.</p>
+          <p class="text-xs text-zinc-500">Reusable instructions attached to MCPs/tools or standalone.</p>
         </div>
         <button type="button" data-action="open-skill-modal" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500">+ New Skill</button>
       </div>
-      <div id="skillsGrid" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+      <div id="skillsGrid" class="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3"></div>
+      <div id="skillsPagination" class="flex flex-wrap items-center justify-center gap-2 pt-1"></div>
     </section>
 
     <section id="skills-directory-section" class="space-y-4 border-t border-zinc-200 pt-8">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div class="flex items-center gap-2">
-            <h2 class="text-sm font-semibold text-zinc-900">Discover Skills from skills.sh</h2>
-            <span class="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">Search &amp; Load Bridge</span>
-          </div>
-          <p class="mt-0.5 text-xs text-zinc-500">Search the open skills.sh directory, preview raw <code>SKILL.md</code> instructions, or add any skill to Yantra in one click.</p>
+          <h2 class="text-sm font-semibold text-zinc-900">Discover Skills from skills.sh</h2>
+          <p class="mt-0.5 text-xs text-zinc-500">Preview <code>SKILL.md</code> playbooks or add any skill in one click.</p>
         </div>
         <form id="skillsShForm" class="flex w-full gap-2 sm:w-auto">
-          <input id="skillsShSearchInput" type="text" value="react" aria-label="Search skills.sh directory" placeholder="Search skills.sh (e.g. react, supabase)..." class="flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none sm:w-64" />
-          <button type="submit" id="skillsShSearchBtn" class="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500">Search</button>
+          <input id="skillsShSearchInput" type="text" value="react" aria-label="Search skills.sh directory" placeholder="Search skills.sh..." class="flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none sm:w-64" />
+          <button type="submit" id="skillsShSearchBtn" class="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500">Search</button>
         </form>
       </div>
       <fieldset id="skillsShTopics" class="m-0 flex flex-wrap gap-1.5 border-0 p-0" aria-label="Popular skills.sh topics"></fieldset>
       <div id="skillsShError" role="alert" class="hidden rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"></div>
-      <div id="skillsShGrid" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+      <div id="skillsShGrid" class="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3"></div>
+      <div id="skillsShPagination" class="flex flex-wrap items-center justify-center gap-2 pt-1"></div>
     </section>
 
     <section id="catalog-section" class="space-y-4 border-t border-zinc-200 pt-8">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-sm font-semibold text-zinc-900">Vidhak Yantra MCP Catalog (<span id="catalogCount">0</span>)</h2>
-          <p class="mt-0.5 text-xs text-zinc-500">Quick-add templates across Aggregators, Social, Cloud, Developer, Databases, Productivity, Payments, AI, and Bridges.</p>
+          <h2 class="text-sm font-semibold text-zinc-900">MCP Catalog (<span id="catalogCount">0</span>)</h2>
+          <p class="mt-0.5 text-xs text-zinc-500">Prebuilt connectors ready to configure in one click.</p>
         </div>
-        <input id="catalogSearchInput" type="text" aria-label="Search MCP integration catalog" placeholder="Search MCPs (e.g. supabase, vercel, github, exa)..." class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none sm:w-72" />
+        <input id="catalogSearchInput" type="text" aria-label="Search MCP integration catalog" placeholder="Search catalog..." class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none sm:w-72" />
       </div>
       <fieldset id="catalogCategories" class="m-0 flex flex-wrap gap-1.5 border-0 p-0" aria-label="Catalog categories"></fieldset>
-      <div id="catalogGrid" class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"></div>
+      <div id="catalogGrid" class="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3"></div>
+      <div id="catalogPagination" class="flex flex-wrap items-center justify-center gap-2 pt-1"></div>
     </section>
   </main>
 
@@ -695,7 +678,7 @@ hub_load_skill_sh({
     document.getElementById('gatewayUrl').textContent = `${window.location.origin}/yantra/mcp`;
 
     let CATALOG = [
-      { slug: 'composio-mcp', name: 'Composio MCP', category: 'Aggregator', description: '[Official Aggregator] Connect your Composio-hosted MCP endpoint (GitHub, Gmail, Google Drive, Slack, Notion, Linear, X, Reddit, and 250+ apps).', defaultUrl: 'https://mcp.composio.dev/your-server-id', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'composio-mcp', name: 'Composio MCP', category: 'Aggregator', description: '[Official Aggregator] Connect to Composio Connect (connect.composio.dev/mcp) or your Composio Tool Router endpoint (GitHub, Gmail, Google Drive, Slack, Notion, Linear, X, Reddit, and 1,500+ apps).', defaultUrl: 'https://connect.composio.dev/mcp', transport: 'streamable-http', authType: 'bearer', authHint: 'Composio Consumer API key (ck_...), OAuth Bearer token, or Tool Router x-api-key from dashboard.composio.dev' },
       { slug: 'zapier-mcp', name: 'Zapier MCP', category: 'Aggregator', description: '[Official Aggregator] Access 7,000+ app actions (Gmail, Slack, Notion, Google Drive, X, LinkedIn, CRM) from a single Zapier MCP endpoint.', defaultUrl: 'https://mcp.zapier.com/api/mcp/s/your-server-key/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'pipedream-mcp', name: 'Pipedream MCP', category: 'Aggregator', description: '[Official Aggregator] Access 2,500+ APIs and 10,000+ prebuilt tools with dedicated remote MCP endpoints.', defaultUrl: 'https://mcp.pipedream.com', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'bluesky-mcp', name: 'Bluesky MCP', category: 'Social', description: '[Community] Search Bluesky posts, read feeds, and inspect profiles via AT Protocol / Bluesky MCP.', defaultUrl: 'https://bluesky.bot/api/mcp', transport: 'streamable-http', authType: 'none' },
@@ -746,8 +729,11 @@ hub_load_skill_sh({
       { slug: 'asana-mcp', name: 'Asana MCP', category: 'Productivity', description: '[Official] Manage Asana tasks, projects, goals, and team portfolios.', defaultUrl: 'https://mcp.asana.com/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'clickup-mcp', name: 'ClickUp MCP', category: 'Productivity', description: '[Official] Manage ClickUp tasks, docs, lists, and spaces.', defaultUrl: 'https://mcp.clickup.com/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'monday-mcp', name: 'monday.com MCP', category: 'Productivity', description: '[Official] Manage monday.com boards, items, columns, and updates.', defaultUrl: 'https://mcp.monday.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'zoho-mail-mcp', name: 'Zoho Mail MCP', category: 'Productivity', description: '[Official] Read, search, draft, and send Zoho Mail from your own Zoho MCP server endpoint (the URL embeds a per-account API key).', defaultUrl: 'https://mcp.zoho.com/mcp/your-server-key', transport: 'streamable-http', authType: 'none' },
+      { slug: 'zoho-cliq-mcp', name: 'Zoho Cliq MCP', category: 'Productivity', description: '[Official] Send messages, create channels, and read conversations in Zoho Cliq through your own Zoho MCP server endpoint.', defaultUrl: 'https://mcp.zoho.com/mcp/your-server-key', transport: 'streamable-http', authType: 'none' },
       { slug: 'slack-mcp-bridge', name: 'Slack MCP (Bridge)', category: 'Productivity', description: '[Community / Bridge] Read channels, post messages, and search threads (or use Composio MCP).', defaultUrl: 'https://your-slack-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
       { slug: 'gmail-mcp-bridge', name: 'Gmail MCP (Bridge)', category: 'Productivity', description: '[Community / Bridge] Search threads, read messages, and create drafts (or use Composio MCP).', defaultUrl: 'https://your-gmail-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'gmail-mcp', name: 'Gmail MCP', category: 'Productivity', description: '[Official] Search, read, draft, send, reply, forward, and label Gmail messages via the Google-hosted Gmail MCP (gmailmcp.googleapis.com) with Google OAuth in Yantra.', defaultUrl: 'https://gmailmcp.googleapis.com/mcp/v1', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'gdrive-mcp-bridge', name: 'Google Drive MCP (Bridge)', category: 'Productivity', description: '[Community / Bridge] Search and read Google Drive files and Docs (or use Composio MCP).', defaultUrl: 'https://your-gdrive-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
       { slug: 'blogger-mcp', name: 'Google Blogger MCP', category: 'Productivity', description: '[Official / Built-in] Manage Google Blogger blogs and posts (list, create, update, publish) via one-click Google OAuth in Yantra.', defaultUrl: 'https://blogger.googleapis.com/v3', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'google-forms-mcp', name: 'Google Forms MCP', category: 'Productivity', description: '[Official / Built-in] Create Google Forms, add questions, manage quiz/publish settings, and read responses via forms.googleapis.com/v1 and one-click Google OAuth in Yantra.', defaultUrl: 'https://forms.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
@@ -776,8 +762,68 @@ hub_load_skill_sh({
     let selectedTool = null;
     let activeInspectorTab = 'tools';
     let toolSearchQuery = '';
+    const GRID_PAGE_SIZE = 6;
+    const SKILLS_SH_MAX_LIMIT = 36;
     let catalogSearchQuery = '';
     let selectedCatalogCategory = 'All';
+    let catalogExpanded = false;
+    let catalogVisibleCount = GRID_PAGE_SIZE;
+    let skillsExpanded = false;
+    let skillsVisibleCount = GRID_PAGE_SIZE;
+    const gridObservers = new Map();
+
+    function attachLazyPaginationObserver(sentinelEl, shouldObserve, onIntersect) {
+      const prev = gridObservers.get(sentinelEl);
+      if (prev) {
+        prev.disconnect();
+        gridObservers.delete(sentinelEl);
+      }
+      if (!sentinelEl || !shouldObserve || typeof IntersectionObserver === 'undefined') return;
+      const observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          onIntersect();
+        }
+      }, { rootMargin: '200px' });
+      observer.observe(sentinelEl);
+      gridObservers.set(sentinelEl, observer);
+    }
+
+    function renderGridPagination(containerId, { total, visible, expanded, hasMoreRemote = false, loadingMore = false, showAllLabel, loadMoreLabel, onExpand, onLoadMore, onCollapse }) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      el.replaceChildren();
+      const hasMore = visible < total || hasMoreRemote;
+      if (total <= GRID_PAGE_SIZE && !hasMoreRemote) {
+        attachLazyPaginationObserver(el, false, () => {});
+        return;
+      }
+      if (!expanded) {
+        const showBtn = document.createElement('button');
+        showBtn.type = 'button';
+        showBtn.className = 'rounded-lg border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50';
+        showBtn.textContent = showAllLabel;
+        showBtn.onclick = onExpand;
+        el.appendChild(showBtn);
+        attachLazyPaginationObserver(el, false, () => {});
+        return;
+      }
+      if (hasMore) {
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.disabled = loadingMore;
+        moreBtn.className = 'rounded-lg border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50';
+        moreBtn.textContent = loadingMore ? 'Loading more...' : loadMoreLabel;
+        moreBtn.onclick = onLoadMore;
+        el.appendChild(moreBtn);
+      }
+      const lessBtn = document.createElement('button');
+      lessBtn.type = 'button';
+      lessBtn.className = 'rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800';
+      lessBtn.textContent = 'Show less';
+      lessBtn.onclick = onCollapse;
+      el.appendChild(lessBtn);
+      attachLazyPaginationObserver(el, hasMore && !loadingMore, onLoadMore);
+    }
     let currentUser = null;
     let dbConfigured = false;
     let editingServerId = null;
@@ -804,10 +850,18 @@ hub_load_skill_sh({
       el.classList.remove('hidden');
     }
 
+    function migrateLegacyServers(list) {
+      return (Array.isArray(list) ? list : []).map((srv) =>
+        /^https:\/\/mcp\.composio\.dev\/your-server-id\/?$/i.test(String(srv?.url || '').trim())
+          ? { ...srv, url: 'https://connect.composio.dev/mcp' }
+          : srv
+      );
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(getStorageKey());
-        servers = raw ? JSON.parse(raw) : [];
+        servers = raw ? migrateLegacyServers(JSON.parse(raw)) : [];
       } catch {
         servers = [];
       }
@@ -1067,32 +1121,57 @@ hub_load_skill_sh({
       const grid = document.getElementById('skillsGrid');
       grid.replaceChildren();
       if (!skills.length) {
-        grid.innerHTML = '<div class="col-span-full rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center text-xs text-zinc-500">No custom skills yet. Create an independent playbook or attach one to any MCP tool so your agent never forgets your preferences.</div>';
+        grid.innerHTML = '<div class="col-span-full rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center text-xs text-zinc-500">No custom skills yet. Create a playbook to guide your agent across tools.</div>';
+        renderGridPagination('skillsPagination', { total: 0, visible: 0, expanded: false, showAllLabel: '', loadMoreLabel: '', onExpand: () => {}, onLoadMore: () => {}, onCollapse: () => {} });
         return;
       }
-      for (const sk of skills) {
+      const limit = skillsExpanded ? Math.min(skillsVisibleCount, skills.length) : Math.min(GRID_PAGE_SIZE, skills.length);
+      const slice = skills.slice(0, limit);
+      for (let i = 0; i < slice.length; i++) {
+        const sk = slice[i];
         const card = document.createElement('article');
-        card.className = 'flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 shadow-sm';
+        card.className = `flex min-w-0 flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3 shadow-sm sm:p-4${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
         const tagsHtml = (!sk.attachedMcps?.length)
-          ? '<span class="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">Independent Skill</span>'
-          : sk.attachedMcps.map((att) => `<span class="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-700">${escapeHtml(att.serverName || att.slug || att.serverId || att.url)}${att.toolNames?.length ? ` (${escapeHtml(att.toolNames.join(', '))})` : ''}</span>`).join(' ');
+          ? '<span class="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">Independent</span>'
+          : sk.attachedMcps.slice(0, 2).map((att) => `<span class="max-w-full truncate rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">${escapeHtml(att.serverName || att.slug || att.serverId || att.url)}</span>`).join(' ');
         card.innerHTML = `
-          <div>
-            <div class="flex items-start justify-between gap-2">
-              <h3 class="text-sm font-semibold text-zinc-900">${escapeHtml(sk.name)}</h3>
-              <span class="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-indigo-700">${escapeHtml(sk.tier || 'low')}</span>
+          <div class="min-w-0">
+            <div class="flex items-start justify-between gap-1.5">
+              <h3 class="truncate text-xs font-semibold text-zinc-900 sm:text-sm">${escapeHtml(sk.name)}</h3>
+              <span class="shrink-0 rounded-full border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-indigo-700">${escapeHtml(sk.tier || 'low')}</span>
             </div>
-            ${sk.description ? `<p class="mt-1 text-xs text-zinc-500">${escapeHtml(sk.description)}</p>` : ''}
-            <p class="mt-2 line-clamp-3 text-xs text-zinc-700">${escapeHtml(sk.instructions)}</p>
-            <div class="mt-3 flex flex-wrap gap-1">${tagsHtml}</div>
+            ${sk.description ? `<p class="mt-1 line-clamp-1 text-[11px] text-zinc-500 sm:text-xs">${escapeHtml(sk.description)}</p>` : ''}
+            <p class="mt-1.5 line-clamp-2 text-[11px] text-zinc-700 sm:mt-2 sm:line-clamp-3 sm:text-xs">${escapeHtml(sk.instructions)}</p>
+            <div class="mt-2.5 flex flex-wrap gap-1 sm:mt-3">${tagsHtml}</div>
           </div>
-          <div class="mt-3 flex items-center justify-end gap-3 border-t border-zinc-100 pt-2.5">
+          <div class="mt-2.5 flex items-center justify-end gap-3 border-t border-zinc-100 pt-2 sm:mt-3 sm:pt-2.5">
             <button type="button" data-edit-skill="${escapeHtml(sk.id)}" aria-label="Edit skill ${escapeHtml(sk.name)}" class="text-xs font-medium text-indigo-600 hover:underline">Edit</button>
             <button type="button" data-delete-skill="${escapeHtml(sk.id)}" aria-label="Delete skill ${escapeHtml(sk.name)}" class="text-xs font-medium text-rose-600 hover:underline">Delete</button>
           </div>
         `;
         grid.appendChild(card);
       }
+      renderGridPagination('skillsPagination', {
+        total: skills.length,
+        visible: slice.length,
+        expanded: skillsExpanded,
+        showAllLabel: `Show all (${skills.length})`,
+        loadMoreLabel: `Load more (${skills.length - slice.length} remaining)`,
+        onExpand: () => {
+          skillsExpanded = true;
+          skillsVisibleCount = Math.min(GRID_PAGE_SIZE * 2, skills.length);
+          renderSkills();
+        },
+        onLoadMore: () => {
+          skillsVisibleCount = Math.min(skillsVisibleCount + GRID_PAGE_SIZE, skills.length);
+          renderSkills();
+        },
+        onCollapse: () => {
+          skillsExpanded = false;
+          skillsVisibleCount = GRID_PAGE_SIZE;
+          renderSkills();
+        }
+      });
     }
 
     function selectServer(id) {
@@ -1182,6 +1261,7 @@ hub_load_skill_sh({
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error || 'Connection failed');
         s.status = 'connected';
+        if (data.resolvedUrl) s.url = data.resolvedUrl;
         s.sessionId = data.sessionId;
         s.serverInfo = data.serverInfo;
         s.tools = data.tools || [];
@@ -1229,11 +1309,15 @@ hub_load_skill_sh({
 
     function setCatalogSearch(val) {
       catalogSearchQuery = String(val || '').trim().toLowerCase();
+      catalogExpanded = false;
+      catalogVisibleCount = GRID_PAGE_SIZE;
       renderCatalog();
     }
 
     function setCatalogCategory(cat) {
       selectedCatalogCategory = cat || 'All';
+      catalogExpanded = false;
+      catalogVisibleCount = GRID_PAGE_SIZE;
       renderCatalog();
     }
 
@@ -1267,26 +1351,51 @@ hub_load_skill_sh({
       grid.replaceChildren();
       if (!filtered.length) {
         grid.innerHTML = '<div class="col-span-full rounded-xl border border-zinc-200 bg-zinc-50 p-6 text-center text-xs text-zinc-600">No matching MCP templates found.</div>';
+        renderGridPagination('catalogPagination', { total: 0, visible: 0, expanded: false, showAllLabel: '', loadMoreLabel: '', onExpand: () => {}, onLoadMore: () => {}, onCollapse: () => {} });
         return;
       }
-      for (const item of filtered) {
+      const limit = catalogExpanded ? Math.min(catalogVisibleCount, filtered.length) : Math.min(GRID_PAGE_SIZE, filtered.length);
+      const slice = filtered.slice(0, limit);
+      for (let i = 0; i < slice.length; i++) {
+        const item = slice[i];
         const card = document.createElement('article');
-        card.className = 'flex flex-col justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm';
+        card.className = `flex min-w-0 flex-col justify-between gap-2.5 rounded-xl border border-zinc-200 bg-white p-3 shadow-sm transition hover:border-zinc-300 sm:gap-3 sm:p-4${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
         card.innerHTML = `
-          <div>
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-sm font-semibold text-zinc-900">${escapeHtml(item.name)}</h3>
-              <span class="shrink-0 rounded bg-zinc-100 px-2 py-0.5 text-[11px] text-zinc-600">${escapeHtml(item.category)}</span>
+          <div class="min-w-0">
+            <div class="flex items-start justify-between gap-1.5">
+              <h3 class="truncate text-xs font-semibold text-zinc-900 sm:text-sm">${escapeHtml(item.name)}</h3>
+              <span class="hidden shrink-0 rounded bg-zinc-100 px-2 py-0.5 text-[10px] text-zinc-600 sm:inline-block">${escapeHtml(item.category)}</span>
             </div>
-            <p class="mt-1.5 text-xs leading-relaxed text-zinc-600">${escapeHtml(item.description)}</p>
+            <p class="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-zinc-600 sm:text-xs">${escapeHtml(item.description)}</p>
           </div>
-          <div class="flex items-center justify-between border-t border-zinc-100 pt-2">
-            <code class="max-w-[190px] truncate text-[11px] text-zinc-500">${escapeHtml(item.defaultUrl)}</code>
-            <button type="button" data-use-template="${escapeHtml(item.slug)}" class="text-xs font-medium text-indigo-600 hover:underline">Configure →</button>
+          <div class="flex items-center justify-between gap-2 border-t border-zinc-100 pt-2">
+            <code class="hidden max-w-[160px] truncate text-[11px] text-zinc-500 sm:block">${escapeHtml(item.defaultUrl)}</code>
+            <button type="button" data-use-template="${escapeHtml(item.slug)}" class="ml-auto rounded-lg bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-800 transition hover:bg-indigo-600 hover:text-white">Configure</button>
           </div>
         `;
         grid.appendChild(card);
       }
+      renderGridPagination('catalogPagination', {
+        total: filtered.length,
+        visible: slice.length,
+        expanded: catalogExpanded,
+        showAllLabel: `Show all (${filtered.length})`,
+        loadMoreLabel: `Load more connectors (${filtered.length - slice.length} remaining)`,
+        onExpand: () => {
+          catalogExpanded = true;
+          catalogVisibleCount = Math.min(GRID_PAGE_SIZE * 2, filtered.length);
+          renderCatalog();
+        },
+        onLoadMore: () => {
+          catalogVisibleCount = Math.min(catalogVisibleCount + GRID_PAGE_SIZE, filtered.length);
+          renderCatalog();
+        },
+        onCollapse: () => {
+          catalogExpanded = false;
+          catalogVisibleCount = GRID_PAGE_SIZE;
+          renderCatalog();
+        }
+      });
     }
 
     function openModal(server) {
@@ -1607,7 +1716,7 @@ hub_load_skill_sh({
         const res = await fetch(`${API_PREFIX}/servers`, { credentials: 'same-origin' });
         const data = await res.json();
         if (res.ok && data.ok && Array.isArray(data.servers) && data.servers.length > 0) {
-          servers = data.servers.map((srv) => {
+          servers = migrateLegacyServers(data.servers).map((srv) => {
             const localMatch = localById.get(srv.id);
             if (srv.status !== 'connected' && (!srv.tools || srv.tools.length === 0) && localMatch?.status === 'connected') {
               return {
@@ -1646,9 +1755,6 @@ hub_load_skill_sh({
         const authArea = document.getElementById('authArea');
         if (data.authenticated && data.user) {
           currentUser = data.user;
-          const syncBadge = dbConfigured
-            ? '<span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-700">TiDB Sync</span>'
-            : '';
           const avatarHtml = data.user.picture
             ? `<img src="${escapeHtml(data.user.picture)}" alt="" class="h-6 w-6 rounded-full border border-zinc-300" referrerpolicy="no-referrer" />`
             : `<span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">${escapeHtml((data.user.name || 'G')[0].toUpperCase())}</span>`;
@@ -1656,7 +1762,6 @@ hub_load_skill_sh({
             <div class="inline-flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-1 text-xs text-zinc-800">
               ${avatarHtml}
               <span class="max-w-[150px] truncate" title="${escapeHtml(data.user.email)}">${escapeHtml(data.user.email || data.user.name)}</span>
-              ${syncBadge}
               <button type="button" data-action="logout-google" class="ml-1 text-zinc-600 underline hover:text-zinc-900">Sign out</button>
             </div>
           `;
@@ -1679,9 +1784,13 @@ hub_load_skill_sh({
     wireDialogLightDismiss(document.getElementById('skillModal'));
     wireDialogLightDismiss(document.getElementById('skillPreviewModal'));
 
-    const SKILLS_SH_TOPICS = ['react', 'nextjs', 'typescript', 'tailwind', 'supabase', 'playwright', 'security', 'mcp'];
+    const SKILLS_SH_TOPICS = ['react', 'nextjs', 'typescript', 'tailwind', 'supabase', 'mcp'];
     let skillsShResults = [];
     let skillsShQuery = 'react';
+    let skillsShExpanded = false;
+    let skillsShVisibleCount = GRID_PAGE_SIZE;
+    let skillsShHasMoreRemote = true;
+    let skillsShLoadingMore = false;
     let previewedSkillsSh = null;
 
     function renderSkillsShTopics() {
@@ -1699,55 +1808,111 @@ hub_load_skill_sh({
       }
     }
 
+    function loadMoreSkillsShPage() {
+      if (skillsShLoadingMore) return;
+      if (skillsShVisibleCount < skillsShResults.length) {
+        skillsShVisibleCount = Math.min(skillsShVisibleCount + GRID_PAGE_SIZE, skillsShResults.length);
+        renderSkillsShGrid();
+        return;
+      }
+      if (skillsShHasMoreRemote) {
+        const nextLimit = Math.min(skillsShResults.length + GRID_PAGE_SIZE, SKILLS_SH_MAX_LIMIT);
+        skillsShVisibleCount = nextLimit;
+        searchSkillsShDir(skillsShQuery, nextLimit, true);
+      }
+    }
+
     function renderSkillsShGrid() {
       const grid = document.getElementById('skillsShGrid');
       grid.replaceChildren();
-      if (!skillsShResults.length) {
+      const limit = skillsShExpanded ? Math.min(skillsShVisibleCount, skillsShResults.length) : Math.min(GRID_PAGE_SIZE, skillsShResults.length);
+      const slice = skillsShResults.slice(0, limit);
+      if (!slice.length) {
         grid.innerHTML = '<div class="col-span-full rounded-xl border border-zinc-200 bg-zinc-50 p-6 text-center text-xs text-zinc-600">No matching skills found on skills.sh.</div>';
+        renderGridPagination('skillsShPagination', { total: 0, visible: 0, expanded: false, showAllLabel: '', loadMoreLabel: '', onExpand: () => {}, onLoadMore: () => {}, onCollapse: () => {} });
         return;
       }
-      for (const item of skillsShResults) {
+      for (let i = 0; i < slice.length; i++) {
+        const item = slice[i];
         const card = document.createElement('article');
-        card.className = 'flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 shadow-sm';
+        card.className = `flex min-w-0 flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3 shadow-sm sm:p-4${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
         card.innerHTML = `
-          <div>
-            <div class="flex items-start justify-between gap-2">
-              <h3 class="truncate text-sm font-semibold text-zinc-900">${escapeHtml(item.name)}</h3>
-              <span class="shrink-0 rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">${Number(item.installs || 0).toLocaleString()} installs</span>
+          <div class="min-w-0">
+            <div class="flex items-start justify-between gap-1.5">
+              <h3 class="truncate text-xs font-semibold text-zinc-900 sm:text-sm">${escapeHtml(item.name)}</h3>
+              <span class="hidden shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 sm:inline-block">${Number(item.installs || 0).toLocaleString()} installs</span>
             </div>
-            <p class="mt-1 truncate font-mono text-[11px] text-zinc-500">${escapeHtml(item.source)}</p>
-            <code class="mt-2 block truncate rounded bg-zinc-50 px-2 py-1 font-mono text-[10px] text-zinc-600">${escapeHtml(item.cliCommand)}</code>
+            <p class="mt-1 truncate font-mono text-[10px] text-zinc-500 sm:text-[11px]">${escapeHtml(item.source)}</p>
+            <code class="mt-2 hidden truncate rounded bg-zinc-50 px-2 py-1 font-mono text-[10px] text-zinc-600 sm:block">${escapeHtml(item.cliCommand)}</code>
           </div>
-          <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
-            <div class="flex items-center gap-1.5">
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-1.5 border-t border-zinc-100 pt-2.5 sm:mt-4 sm:pt-3">
+            <div class="flex items-center gap-1">
               <button type="button" data-skillssh-preview="${escapeHtml(item.id)}" class="rounded-md border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50">Preview</button>
-              <button type="button" data-skillssh-cli="${escapeHtml(item.id)}" class="rounded-md border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50">CLI</button>
+              <button type="button" data-skillssh-cli="${escapeHtml(item.id)}" class="hidden rounded-md border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 sm:inline-block">CLI</button>
             </div>
-            <button type="button" data-skillssh-add="${escapeHtml(item.id)}" class="rounded-md bg-indigo-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-indigo-500">Add to Yantra</button>
+            <button type="button" data-skillssh-add="${escapeHtml(item.id)}" class="rounded-md bg-indigo-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-indigo-500 sm:px-2.5">Add</button>
           </div>
         `;
         grid.appendChild(card);
       }
+      renderGridPagination('skillsShPagination', {
+        total: skillsShResults.length,
+        visible: slice.length,
+        expanded: skillsShExpanded,
+        hasMoreRemote: skillsShHasMoreRemote,
+        loadingMore: skillsShLoadingMore,
+        showAllLabel: 'Show all skills',
+        loadMoreLabel: 'Load more skills',
+        onExpand: () => {
+          skillsShExpanded = true;
+          const nextLimit = Math.min(GRID_PAGE_SIZE * 2, SKILLS_SH_MAX_LIMIT);
+          skillsShVisibleCount = nextLimit;
+          if (skillsShResults.length < nextLimit && skillsShHasMoreRemote) {
+            searchSkillsShDir(skillsShQuery, nextLimit, true);
+          } else {
+            renderSkillsShGrid();
+          }
+        },
+        onLoadMore: loadMoreSkillsShPage,
+        onCollapse: () => {
+          skillsShExpanded = false;
+          skillsShVisibleCount = GRID_PAGE_SIZE;
+          renderSkillsShGrid();
+        }
+      });
     }
 
-    async function searchSkillsShDir(nextQuery) {
+    async function searchSkillsShDir(nextQuery, nextLimit = GRID_PAGE_SIZE, append = false) {
       skillsShQuery = String(nextQuery || 'react').trim() || 'react';
+      if (!append) {
+        skillsShExpanded = false;
+        skillsShVisibleCount = GRID_PAGE_SIZE;
+      }
       document.getElementById('skillsShSearchInput').value = skillsShQuery;
       renderSkillsShTopics();
       const errEl = document.getElementById('skillsShError');
       errEl.classList.add('hidden');
       const btn = document.getElementById('skillsShSearchBtn');
-      btn.textContent = 'Searching...';
-      btn.disabled = true;
+      if (append) {
+        skillsShLoadingMore = true;
+        renderSkillsShGrid();
+      } else {
+        btn.textContent = 'Searching...';
+        btn.disabled = true;
+      }
       try {
-        const res = await fetch(`${API_PREFIX}/skills/directory?q=${encodeURIComponent(skillsShQuery)}&limit=9`, { cache: 'no-store' });
+        const res = await fetch(`${API_PREFIX}/skills/directory?q=${encodeURIComponent(skillsShQuery)}&limit=${nextLimit}`, { cache: 'no-store' });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) throw new Error(data.error || 'Search failed');
         skillsShResults = Array.isArray(data.skills) ? data.skills : [];
+        skillsShHasMoreRemote = skillsShResults.length >= nextLimit && nextLimit < SKILLS_SH_MAX_LIMIT;
+        skillsShLoadingMore = false;
         renderSkillsShGrid();
       } catch (err) {
+        skillsShLoadingMore = false;
         errEl.textContent = err.message || String(err);
         errEl.classList.remove('hidden');
+        renderSkillsShGrid();
       } finally {
         btn.textContent = 'Search';
         btn.disabled = false;
@@ -2048,6 +2213,7 @@ hub_load_skill_sh({
       const gas = params.get('gappsscript_connected');
       const gs = params.get('gsheets_connected');
       const gsl = params.get('gslides_connected');
+      const gm = params.get('gmail_connected');
       const oauthErr = params.get('auth_error');
       if (gh) showBanner(`GitHub (@${gh}) connected to Vidhak Yantra.`);
       else if (gf) showBanner(`Google Forms (${gf}) connected to Vidhak Yantra.`);
@@ -2055,6 +2221,7 @@ hub_load_skill_sh({
       else if (gas) showBanner(`Google Apps Script (${gas}) connected to Vidhak Yantra.`);
       else if (gs) showBanner(`Google Sheets (${gs}) connected to Vidhak Yantra.`);
       else if (gsl) showBanner(`Google Slides (${gsl}) connected to Vidhak Yantra.`);
+      else if (gm) showBanner(`Gmail (${gm}) connected to Vidhak Yantra.`);
       else if (oauthErr) showBanner(`Google authorization failed: ${oauthErr}`);
       loadLocalSkills();
       const promoGw = `${window.location.origin}/yantra/mcp`;
@@ -2065,7 +2232,7 @@ hub_load_skill_sh({
         promoSnippetEl.textContent = JSON.stringify({ mcpServers: { yantra: { url: promoGw } } }, null, 2);
       }
       await initGoogleAuth();
-      const hasOAuthReturn = Boolean(gh || gf || gd || gas || gs || gsl || params.get('blogger_connected') || oauthErr);
+      const hasOAuthReturn = Boolean(gh || gf || gd || gas || gs || gsl || gm || params.get('blogger_connected') || oauthErr);
       let enteredHub = false;
       try { enteredHub = sessionStorage.getItem('yantra_entered_hub') === '1'; } catch {}
       if (currentUser || hasOAuthReturn || enteredHub) {
@@ -2088,7 +2255,9 @@ hub_load_skill_sh({
                   ? 'google-sheets-mcp'
                   : gsl
                     ? 'google-slides-mcp'
-                    : '';
+                    : gm
+                      ? 'gmail-mcp'
+                      : '';
       if (oauthTargetSlug) {
         const oauthServer = servers.find((s) =>
           s.slug === oauthTargetSlug ||

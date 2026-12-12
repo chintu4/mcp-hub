@@ -1311,9 +1311,10 @@ async function runTests() {
               headers: { "Content-Type": "application/json" },
             });
           }
-          if (u === "https://mcp.composio.dev/srv-123") {
-            const auth = init.headers?.Authorization || init.headers?.authorization || "";
-            if (auth !== "Bearer fresh-composio-key") {
+          if (u === "https://connect.composio.dev/mcp") {
+            const consumerKey =
+              init.headers?.["x-consumer-api-key"] || init.headers?.["X-Consumer-Api-Key"] || "";
+            if (consumerKey !== "ck_fresh_composio_key") {
               return new Response("Unauthorized", { status: 401 });
             }
             const rpc = JSON.parse(init.body || "{}");
@@ -1324,7 +1325,7 @@ async function runTests() {
                   id: rpc.id,
                   result: {
                     protocolVersion: "2025-03-26",
-                    serverInfo: { name: "Composio", version: "1.0" },
+                    serverInfo: { name: "Composio Connect", version: "1.0" },
                     capabilities: {},
                   },
                 }),
@@ -1363,6 +1364,65 @@ async function runTests() {
               }),
               { status: 200, headers: { "Content-Type": "application/json" } },
             );
+          }
+          if (u === "https://backend.composio.dev/tool_router/trs_123/mcp") {
+            const apiKey = init.headers?.["x-api-key"] || init.headers?.["X-Api-Key"] || "";
+            if (apiKey !== "ak_tool_router_key") {
+              return new Response("Unauthorized", { status: 401 });
+            }
+            const rpc = JSON.parse(init.body || "{}");
+            if (rpc.method === "initialize") {
+              return new Response(
+                JSON.stringify({
+                  jsonrpc: "2.0",
+                  id: rpc.id,
+                  result: {
+                    protocolVersion: "2025-03-26",
+                    serverInfo: { name: "Composio Tool Router", version: "1.0" },
+                    capabilities: {},
+                  },
+                }),
+                {
+                  status: 200,
+                  headers: { "Content-Type": "application/json", "Mcp-Session-Id": "tr-sess-1" },
+                },
+              );
+            }
+            if (rpc.method === "notifications/initialized") {
+              return new Response(null, { status: 202 });
+            }
+            if (rpc.method === "tools/list") {
+              return new Response(
+                JSON.stringify({
+                  jsonrpc: "2.0",
+                  id: rpc.id,
+                  result: {
+                    tools: [
+                      {
+                        name: "COMPOSIO_MULTI_EXECUTE_TOOL",
+                        description: "Execute Tool Router tools",
+                        inputSchema: { type: "object" },
+                      },
+                    ],
+                  },
+                }),
+                { status: 200, headers: { "Content-Type": "application/json" } },
+              );
+            }
+            return new Response(
+              JSON.stringify({
+                jsonrpc: "2.0",
+                id: rpc.id,
+                result: { resources: [], prompts: [] },
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } },
+            );
+          }
+          if (u === "https://mcp.composio.dev/legacy-srv") {
+            return new Response(null, {
+              status: 301,
+              headers: { Location: "https://composio.dev/toolkits/legacy-srv" },
+            });
           }
           throw new Error(`Unexpected fetch URL: ${u}`);
         },
@@ -1432,10 +1492,11 @@ async function runTests() {
     );
     const connData = JSON.parse((await connRes.json()).result.content[0].text);
     assert.equal(connData.isAggregator, true);
-    assert.equal(connData.providerSetupUrl, "https://mcp.composio.dev/");
+    assert.equal(connData.providerSetupUrl, "https://dashboard.composio.dev/");
     assert.ok(connData.connectUrl.includes("/api/connect?slug=composio-mcp"));
+    assert.ok(connData.connectUrl.includes("connect.composio.dev"));
 
-    // 16c. Connect composio-mcp with valid URL & token, then reauthorize via hub_reauthorize_service
+    // 16c. Connect composio-mcp via default connect.composio.dev/mcp with ck_ key (x-consumer-api-key), then reauthorize
     const connOk = await workerExport.fetch(
       new Request("https://example.invalid/yantra/mcp", {
         method: "POST",
@@ -1448,8 +1509,7 @@ async function runTests() {
             name: "hub_connect_service",
             arguments: {
               slug: "composio-mcp",
-              url: "https://mcp.composio.dev/srv-123",
-              bearerToken: "fresh-composio-key",
+              bearerToken: "ck_fresh_composio_key",
             },
           },
         }),
@@ -1458,6 +1518,7 @@ async function runTests() {
     );
     const connOkData = JSON.parse((await connOk.json()).result.content[0].text);
     assert.equal(connOkData.connected, true);
+    assert.equal(connOkData.url, "https://connect.composio.dev/mcp");
     assert.equal(connOkData.indexedTools, 1);
 
     // 16d. hub_reauthorize_service without new token returns pre-filled reauthorizeUrl
@@ -1478,7 +1539,7 @@ async function runTests() {
     assert.equal(reauthLinkData.reauthorize, true);
     assert.equal(reauthLinkData.isAggregator, true);
     assert.ok(reauthLinkData.reauthorizeUrl.includes("reauthorize=1"));
-    assert.ok(reauthLinkData.reauthorizeUrl.includes("srv-123"));
+    assert.ok(reauthLinkData.reauthorizeUrl.includes("connect.composio.dev"));
 
     // 16e. hub_reauthorize_service for GitHub returns GitHub OAuth reauthorizeUrl
     const ghHubReauthRes = await workerExport.fetch(
@@ -1509,8 +1570,52 @@ async function runTests() {
     assert.equal(reauthPageRes.status, 200);
     const reauthHtml = await reauthPageRes.text();
     assert.ok(reauthHtml.includes("Reauthorize Composio MCP"));
-    assert.ok(reauthHtml.includes("https://mcp.composio.dev/srv-123"));
-    assert.ok(reauthHtml.includes("https://mcp.composio.dev/"));
+    assert.ok(reauthHtml.includes("https://connect.composio.dev/mcp"));
+    assert.ok(reauthHtml.includes("https://dashboard.composio.dev/"));
+
+    // 16g. Tool Router URL on backend.composio.dev sends x-api-key and legacy mcp.composio.dev redirect yields actionable error
+    const trRes = await workerExport.fetch(
+      new Request("https://example.invalid/yantra/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: "tr1",
+          method: "tools/call",
+          params: {
+            name: "hub_connect_and_list_tools",
+            arguments: {
+              url: "https://backend.composio.dev/tool_router/trs_123/mcp",
+              bearerToken: "ak_tool_router_key",
+            },
+          },
+        }),
+      }),
+      env,
+    );
+    const trData = JSON.parse((await trRes.json()).result.content[0].text);
+    assert.equal(trData.tools?.[0]?.name, "COMPOSIO_MULTI_EXECUTE_TOOL");
+
+    const retiredRes = await workerExport.fetch(
+      new Request("https://example.invalid/yantra/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: "ret1",
+          method: "tools/call",
+          params: {
+            name: "hub_connect_and_list_tools",
+            arguments: { url: "https://mcp.composio.dev/legacy-srv" },
+          },
+        }),
+      }),
+      env,
+    );
+    const retiredBody = await retiredRes.json();
+    assert.equal(retiredBody.result?.isError, true);
+    assert.match(retiredBody.result?.content?.[0]?.text || "", /connect\.composio\.dev\/mcp/);
+    assert.doesNotMatch(retiredBody.result?.content?.[0]?.text || "", /__next_error__/);
   }
 
   // 17. GET /yantra/pricing renders ₹1/month Individual plan and Custom Business plan with connect@vidhak.com

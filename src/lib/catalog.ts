@@ -7,11 +7,12 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     name: "Composio MCP",
     category: "Aggregator",
     description:
-      "[Official Aggregator] Connect your Composio-hosted MCP endpoint (GitHub, Gmail, Google Drive, Slack, Notion, Linear, X, Reddit, and 250+ apps).",
-    defaultUrl: "https://mcp.composio.dev/your-server-id",
+      "[Official Aggregator] Connect to Composio Connect (connect.composio.dev/mcp) or your Composio Tool Router endpoint (GitHub, Gmail, Google Drive, Slack, Notion, Linear, X, Reddit, and 1,500+ apps).",
+    defaultUrl: "https://connect.composio.dev/mcp",
     transport: "streamable-http",
     authType: "bearer",
-    authHint: "Composio API key / Bearer token",
+    authHint:
+      "Composio Consumer API key (ck_...), OAuth Bearer token, or Tool Router x-api-key from dashboard.composio.dev",
   },
   {
     slug: "zapier-mcp",
@@ -561,6 +562,30 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     authHint: "monday.com OAuth or API token",
   },
   {
+    slug: "zoho-mail-mcp",
+    name: "Zoho Mail MCP",
+    category: "Productivity",
+    description:
+      "[Official] Read, search, draft, and send Zoho Mail from your own Zoho MCP server endpoint (the URL embeds a per-account API key).",
+    defaultUrl: "https://mcp.zoho.com/mcp/your-server-key",
+    transport: "streamable-http",
+    authType: "none",
+    authHint:
+      "Paste the MCP Server URL from Zoho MCP (mcp.zoho.com) — the URL itself is the secret",
+  },
+  {
+    slug: "zoho-cliq-mcp",
+    name: "Zoho Cliq MCP",
+    category: "Productivity",
+    description:
+      "[Official] Send messages, create channels, and read conversations in Zoho Cliq through your own Zoho MCP server endpoint.",
+    defaultUrl: "https://mcp.zoho.com/mcp/your-server-key",
+    transport: "streamable-http",
+    authType: "none",
+    authHint:
+      "Paste the MCP Server URL from Zoho MCP (mcp.zoho.com) — the URL itself is the secret",
+  },
+  {
     slug: "slack-mcp-bridge",
     name: "Slack MCP (Bridge)",
     category: "Productivity",
@@ -581,6 +606,18 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     transport: "sse",
     authType: "none",
     authHint: "Protect tunnel with Bearer token or custom header",
+  },
+  {
+    slug: "gmail-mcp",
+    name: "Gmail MCP",
+    category: "Productivity",
+    description:
+      "[Official] Search, read, draft, send, reply, forward, and label Gmail messages via the Google-hosted Gmail MCP (gmailmcp.googleapis.com) with Google OAuth in Yantra.",
+    defaultUrl: "https://gmailmcp.googleapis.com/mcp/v1",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint:
+      "Connect via Google OAuth in Yantra (/api/oauth/gmail/login) or paste a Google access token with Gmail scopes",
   },
   {
     slug: "gdrive-mcp-bridge",
