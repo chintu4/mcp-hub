@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { signPayload, timingSafeEqualStr, validateRedirectUri, verifyPayload } from "@/lib/oauth";
+import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 
 const TX_COOKIE_NAME = "mcp_oauth_tx";
 
@@ -20,10 +21,14 @@ function escapeHtml(str: string): string {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 export async function GET(req: NextRequest) {
+  const limit = rateLimit(clientKey(req, "oauth-authorize"), 30, 60 * 1000);
+  if (!limit.ok) return tooManyRequests(limit.retryAfter);
+
   const sp = req.nextUrl.searchParams;
   const clientId = sp.get("client_id") || "unknown_client";
   const redirectUri = sp.get("redirect_uri") || "";
@@ -62,6 +67,21 @@ export async function GET(req: NextRequest) {
   }
 
   const csrf = crypto.randomBytes(24).toString("base64url");
+  const accessKey = process.env.MCP_HUB_ACCESS_KEY?.trim() || "";
+  if (process.env.NODE_ENV === "production" && !accessKey) {
+    return NextResponse.json(
+      {
+        error: "server_error",
+        error_description:
+          "OAuth consent is disabled: set MCP_HUB_ACCESS_KEY to protect the authorization endpoint.",
+      },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+  const keyField = accessKey
+    ? `<label for="hub_key" style="display:block;font-size:13px;color:#a1a1aa;margin-bottom:6px;">Hub access key</label>
+      <input id="hub_key" name="hub_key" type="password" required autocomplete="current-password" style="width:100%;box-sizing:border-box;background:#09090b;border:1px solid #27272a;border-radius:10px;padding:10px;color:#f4f4f5;margin-bottom:16px;" />`
+    : "";
   const txToken = signPayload<AuthorizeTxPayload>({
     type: "authorize_tx",
     csrf,
@@ -100,6 +120,7 @@ export async function GET(req: NextRequest) {
     <form method="POST" action="/api/oauth/authorize">
       <input type="hidden" name="csrf" value="${escapeHtml(csrf)}" />
       <input type="hidden" name="state" value="${escapeHtml(state)}" />
+      ${keyField}
       <button type="submit">Approve &amp; Connect</button>
     </form>
   </div>
@@ -124,9 +145,25 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const limit = rateLimit(clientKey(req, "oauth-authorize-post"), 20, 60 * 1000);
+  if (!limit.ok) return tooManyRequests(limit.retryAfter);
+
+  const accessKey = process.env.MCP_HUB_ACCESS_KEY?.trim() || "";
+  if (process.env.NODE_ENV === "production" && !accessKey) {
+    return NextResponse.json(
+      {
+        error: "server_error",
+        error_description:
+          "OAuth consent is disabled: set MCP_HUB_ACCESS_KEY to protect the authorization endpoint.",
+      },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const formData = await req.formData();
   const csrf = String(formData.get("csrf") || "");
   const state = String(formData.get("state") || "");
+  const hubKey = String(formData.get("hub_key") || "").trim();
   const txCookie = req.cookies.get(TX_COOKIE_NAME)?.value || "";
 
   const tx = txCookie ? verifyPayload<AuthorizeTxPayload>(txCookie) : null;
@@ -134,6 +171,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: "invalid_request", error_description: "Invalid or expired authorization session" },
       { status: 400 },
+    );
+  }
+
+  if (accessKey && (!hubKey || !timingSafeEqualStr(hubKey, accessKey))) {
+    return NextResponse.json(
+      { error: "access_denied", error_description: "Invalid hub access key" },
+      { status: 401 },
     );
   }
 

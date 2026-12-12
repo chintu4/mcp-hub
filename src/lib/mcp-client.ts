@@ -174,12 +174,25 @@ async function sendJsonRpc<T = unknown>(
   }
 
   try {
-    const response = await safeFetch(opts.url, {
-      method: "POST",
-      headers: buildHeaders(opts),
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(25000),
-    });
+    const retryablePost =
+      isNotification ||
+      method === "initialize" ||
+      method === "ping" ||
+      method === "tools/list" ||
+      method === "resources/list" ||
+      method === "resources/templates/list" ||
+      method === "prompts/list";
+    const response = await safeFetch(
+      opts.url,
+      {
+        method: "POST",
+        headers: buildHeaders(opts),
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(25000),
+      },
+      0,
+      retryablePost,
+    );
 
     const newSessionId =
       response.headers.get("mcp-session-id") ??
@@ -427,17 +440,28 @@ async function withLegacySseSession<T>(
 
       const ct = postRes.headers.get("content-type") || "";
       const directText = await postRes.text().catch(() => "");
-      if (postRes.status === 200 && directText.trim() && ct.includes("application/json")) {
-        const directRpc = JSON.parse(directText) as JsonRpcResponse<R>;
-        const waiter = pending.get(id as string);
-        if (waiter) {
-          pending.delete(id as string);
-          clearTimeout(waiter.timer);
+      if (postRes.status === 200 && directText.trim()) {
+        let directRpc: JsonRpcResponse<R> | null = null;
+        if (ct.includes("text/event-stream") || directText.includes("data:")) {
+          directRpc = parseSsePayloads<R>(directText);
+        } else {
+          try {
+            directRpc = JSON.parse(directText) as JsonRpcResponse<R>;
+          } catch {
+            directRpc = null;
+          }
         }
-        if (directRpc.error) {
-          throw new Error(`MCP Error ${directRpc.error.code}: ${directRpc.error.message}`);
+        if (directRpc) {
+          const waiter = pending.get(id as string);
+          if (waiter) {
+            pending.delete(id as string);
+            clearTimeout(waiter.timer);
+          }
+          if (directRpc.error) {
+            throw new Error(`MCP Error ${directRpc.error.code}: ${directRpc.error.message}`);
+          }
+          return (directRpc.result ?? null) as R | null;
         }
-        return (directRpc.result ?? null) as R | null;
       }
 
       const rpc = (await waitPromise) as JsonRpcResponse<R>;
@@ -675,8 +699,10 @@ export async function callMcpToolWithSession(
     return { data: res.data, sessionId: res.sessionId ?? activeSessionId };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err || "");
+    // Only retry when the upstream explicitly reports a dead/invalid session. Retrying on generic
+    // 4xx responses can duplicate side-effecting tools/call executions.
     const isSessionExpired =
-      /HTTP (400|404|410)\b|session.{0,24}(expired|invalid|not found|unknown|missing|required)|invalid.{0,20}session|mcp-session-id/i.test(
+      /session.{0,24}(expired|invalid|not found|unknown|missing|required)|invalid.{0,20}session/i.test(
         msg,
       );
     if (!isSessionExpired) throw err;

@@ -11,3 +11,8 @@ services:
       NODE_ENV: production
       PORT: 3000
       HOSTNAME: 0.0.0.0
+    volumes:
+      - mcp-hub-data:/app/.data
+
+volumes:
+  mcp-hub-data:

@@ -70,6 +70,14 @@ function getApiBase() {
   return window.location.pathname.startsWith("/yantra") ? "/yantra/api" : "/api";
 }
 
+function sameOrigin(a: string, b: string): boolean {
+  try {
+    return new URL(a).origin === new URL(b).origin;
+  } catch {
+    return a.toLowerCase() === b.toLowerCase();
+  }
+}
+
 export default function McpHubPage() {
   const [servers, setServers] = useState<McpServerConfig[]>([]);
   const [hydrated, setHydrated] = useState(false);
@@ -311,8 +319,7 @@ export default function McpHubPage() {
       return skill.attachedMcps.some((att) => {
         const srvMatch =
           (att.serverId && att.serverId.toLowerCase() === srvId) ||
-          (att.url &&
-            (srvUrl.includes(att.url.toLowerCase()) || att.url.toLowerCase().includes(srvUrl)));
+          (att.url && sameOrigin(att.url, srvUrl));
         const tools = (att.toolNames ?? []).map((t) => t.toLowerCase());
         const toolMatch = tools.length === 0 || (toolName ? tools.includes(toolName) : true);
         return Boolean(srvMatch && toolMatch);

@@ -5,7 +5,7 @@ import {
   normalizeToolArguments,
   routeCatalogTemplates,
 } from "@/lib/agent-guidance";
-import { callMcpToolWithSession, connectMcpServer } from "@/lib/mcp-client";
+import { callMcpToolWithSession, connectMcpServer, disconnectMcpServer } from "@/lib/mcp-client";
 import { getOrigin, timingSafeEqualStr, verifyPayload } from "@/lib/oauth";
 import {
   deleteSkill,
@@ -461,6 +461,18 @@ async function handleSingleRpc(
           authType: bearerToken ? "bearer" : "none",
           bearerToken,
         });
+        // Discovery sessions are not reused by this tool; close them so remote servers do not accumulate sessions.
+        if (info.sessionId) {
+          await disconnectMcpServer({
+            url: safeUrl.toString(),
+            transport,
+            authType: bearerToken ? "bearer" : "none",
+            bearerToken,
+            sessionId: info.sessionId,
+          }).catch(() => ({ terminated: false }));
+        }
+        const publicInfo = { ...info };
+        delete publicInfo.sessionId;
         const allSkills = await listSkills();
         const skillMatches = matchSkillsForContext(allSkills, { url: safeUrl.toString() });
         const guidance = buildAgentGuidance({
@@ -476,7 +488,7 @@ async function handleSingleRpc(
                 type: "text",
                 text: JSON.stringify(
                   {
-                    ...info,
+                    ...publicInfo,
                     ...(skillMatches.attached.length > 0
                       ? { _attachedSkills: skillMatches.attached }
                       : {}),
@@ -685,6 +697,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(req: NextRequest) {
+  if (!isAuthorized(req)) return unauthorizedResponse(req);
   return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
 }

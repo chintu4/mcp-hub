@@ -22,9 +22,33 @@ export interface AgentSkill {
   updatedAt: number;
 }
 
-const DATA_FILE = path.join(process.cwd(), ".data", "skills.json");
+const DATA_FILE = process.env.MCP_HUB_DATA_DIR
+  ? path.join(process.env.MCP_HUB_DATA_DIR, "skills.json")
+  : path.join(process.cwd(), ".data", "skills.json");
 let memorySkills: AgentSkill[] = [];
 let loadedFromDisk = false;
+let warnedPersistFailure = false;
+let opQueue: Promise<unknown> = Promise.resolve();
+
+function withLock<T>(fn: () => Promise<T>): Promise<T> {
+  const result = opQueue.then(fn, fn);
+  opQueue = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+}
+
+export function urlsMatch(a?: string, b?: string): boolean {
+  const left = (a || "").trim();
+  const right = (b || "").trim();
+  if (!left || !right) return false;
+  try {
+    return new URL(left).origin === new URL(right).origin;
+  } catch {
+    return left === right;
+  }
+}
 
 function normalizeAttachments(raw: unknown): SkillMcpAttachment[] {
   if (!Array.isArray(raw)) return [];
@@ -74,11 +98,20 @@ async function readSkills(): Promise<AgentSkill[]> {
 async function persistSkills(next: AgentSkill[]): Promise<void> {
   memorySkills = next;
   loadedFromDisk = true;
+  const tmpFile = `${DATA_FILE}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
   try {
     await fs.mkdir(path.dirname(DATA_FILE), { recursive: true });
-    await fs.writeFile(DATA_FILE, JSON.stringify(next, null, 2), "utf8");
-  } catch {
-    // fallback to in-memory store on read-only serverless environments
+    await fs.writeFile(tmpFile, JSON.stringify(next, null, 2), "utf8");
+    await fs.rename(tmpFile, DATA_FILE);
+  } catch (err) {
+    if (!warnedPersistFailure) {
+      warnedPersistFailure = true;
+      console.warn(
+        "[skills-store] Could not persist skills to disk; using in-memory store only:",
+        err instanceof Error ? err.message : err,
+      );
+    }
+    await fs.rm(tmpFile, { force: true }).catch(() => {});
   }
 }
 
@@ -86,7 +119,7 @@ export async function listSkills(): Promise<AgentSkill[]> {
   return readSkills();
 }
 
-export async function upsertSkill(input: {
+export function upsertSkill(input: {
   id?: string;
   name: string;
   description?: string;
@@ -94,38 +127,43 @@ export async function upsertSkill(input: {
   tier?: SkillTier;
   attachedMcps?: SkillMcpAttachment[];
 }): Promise<AgentSkill> {
-  const existing = await readSkills();
-  const now = Date.now();
-  const cleanName = input.name.trim();
-  const idx = existing.findIndex(
-    (s) => (input.id && s.id === input.id) || s.name.toLowerCase() === cleanName.toLowerCase(),
-  );
+  return withLock(async () => {
+    const existing = await readSkills();
+    const now = Date.now();
+    const cleanName = input.name.trim();
+    const idx = existing.findIndex(
+      (s) => (input.id && s.id === input.id) || s.name.toLowerCase() === cleanName.toLowerCase(),
+    );
 
-  const skill: AgentSkill = {
-    id: idx >= 0 ? existing[idx].id : input.id || `skill-${crypto.randomBytes(6).toString("hex")}`,
-    name: cleanName,
-    description: (input.description || "").trim(),
-    instructions: input.instructions.trim(),
-    tier: normalizeSkillTier(input.tier),
-    attachedMcps: normalizeAttachments(input.attachedMcps),
-    createdAt: idx >= 0 ? existing[idx].createdAt : now,
-    updatedAt: now,
-  };
+    const skill: AgentSkill = {
+      id:
+        idx >= 0 ? existing[idx].id : input.id || `skill-${crypto.randomBytes(6).toString("hex")}`,
+      name: cleanName,
+      description: (input.description || "").trim(),
+      instructions: input.instructions.trim(),
+      tier: normalizeSkillTier(input.tier),
+      attachedMcps: normalizeAttachments(input.attachedMcps),
+      createdAt: idx >= 0 ? existing[idx].createdAt : now,
+      updatedAt: now,
+    };
 
-  const next = idx >= 0 ? existing.map((s, i) => (i === idx ? skill : s)) : [skill, ...existing];
-  await persistSkills(next);
-  return skill;
+    const next = idx >= 0 ? existing.map((s, i) => (i === idx ? skill : s)) : [skill, ...existing];
+    await persistSkills(next);
+    return skill;
+  });
 }
 
-export async function deleteSkill(idOrName: string): Promise<boolean> {
-  const needle = idOrName.trim().toLowerCase();
-  const existing = await readSkills();
-  const next = existing.filter(
-    (s) => s.id.toLowerCase() !== needle && s.name.toLowerCase() !== needle,
-  );
-  if (next.length === existing.length) return false;
-  await persistSkills(next);
-  return true;
+export function deleteSkill(idOrName: string): Promise<boolean> {
+  return withLock(async () => {
+    const needle = idOrName.trim().toLowerCase();
+    const existing = await readSkills();
+    const next = existing.filter(
+      (s) => s.id.toLowerCase() !== needle && s.name.toLowerCase() !== needle,
+    );
+    if (next.length === existing.length) return false;
+    await persistSkills(next);
+    return true;
+  });
 }
 
 export function matchSkillsForContext(
@@ -167,9 +205,7 @@ export function matchSkillsForContext(
       const attServerMatch =
         (targetServerId && att.serverId?.toLowerCase() === targetServerId) ||
         (targetSlug && att.slug?.toLowerCase() === targetSlug) ||
-        (targetUrl &&
-          att.url &&
-          (targetUrl.includes(att.url.toLowerCase()) || att.url.toLowerCase().includes(targetUrl)));
+        (targetUrl && att.url && urlsMatch(targetUrl, att.url));
 
       const attTools = (att.toolNames || []).map((t) => t.toLowerCase());
       const toolMatch =

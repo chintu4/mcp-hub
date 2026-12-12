@@ -23,7 +23,11 @@ export function getOrigin(req: NextRequest): string {
   const configuredOrigin =
     process.env.NEXT_PUBLIC_APP_URL?.trim() || process.env.APP_ORIGIN?.trim();
   if (configuredOrigin) {
-    return new URL(configuredOrigin).origin;
+    try {
+      return new URL(configuredOrigin).origin;
+    } catch {
+      // Fall through to request-derived origin when the env value is malformed.
+    }
   }
 
   const trustProxy = process.env.VERCEL === "1" || process.env.TRUST_PROXY === "1";

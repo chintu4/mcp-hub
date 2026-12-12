@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { signPayload, verifyPayload, verifyPkceS256 } from "@/lib/oauth";
+import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 
 interface AuthCodePayload {
   type: "auth_code";
@@ -61,6 +62,9 @@ async function parseTokenBody(req: NextRequest): Promise<Record<string, string>>
 }
 
 export async function POST(req: NextRequest) {
+  const limit = rateLimit(clientKey(req, "oauth-token"), 60, 60 * 1000);
+  if (!limit.ok) return tooManyRequests(limit.retryAfter);
+
   const body = await parseTokenBody(req);
   const grantType = body.grant_type;
   const basicClientId = extractClientIdFromBasicAuth(req);

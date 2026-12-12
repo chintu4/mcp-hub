@@ -2993,7 +2993,10 @@ async function getAuthContext(request, env) {
   const auth = request.headers.get("Authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
 
-  if (!staticKey && !googleConfigured && !token) return { authorized: true, userSub: "" };
+  // Fail closed: without a static key or Google OAuth, require MCP_HUB_PUBLIC=true to expose the hub.
+  if (!staticKey && !googleConfigured && !token && !allowPublic) {
+    return { authorized: false, userSub: "" };
+  }
   if (allowPublic && !token) return { authorized: true, userSub: "" };
   if (staticKey && token === staticKey) return { authorized: true, userSub: "" };
 
@@ -3187,7 +3190,17 @@ async function sendRemoteJsonRpc(opts, method, params, isNotification = false) {
       signal: controller.signal,
     };
     let res = await fetch(targetUrl, reqInit);
-    if (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) {
+    const retryablePost =
+      isNotification ||
+      method === "initialize" ||
+      method === "ping" ||
+      method === "tools/list" ||
+      method === "resources/list" ||
+      method === "prompts/list";
+    if (
+      retryablePost &&
+      (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504)
+    ) {
       await res.body?.cancel().catch(() => {});
       await new Promise((r) => setTimeout(r, 350));
       res = await fetch(targetUrl, reqInit);
@@ -4662,6 +4675,128 @@ async function handleMcpServer(request, env) {
   }
 }
 
+function resolveBaseOrigin(url, env) {
+  const configured = (env?.PUBLIC_ORIGIN || env?.APP_ORIGIN || "").trim();
+  if (configured) {
+    try {
+      const parsed = new URL(configured);
+      const pathname = parsed.pathname.replace(/\/+$/, "");
+      const basePath = pathname.endsWith("/yantra") ? pathname : `${pathname}/yantra`;
+      return `${parsed.origin}${basePath}`;
+    } catch {
+      // fall through to request origin
+    }
+  }
+  return `${url.origin}/yantra`;
+}
+
+async function completeBloggerOAuth(
+  request,
+  env,
+  url,
+  baseOrigin,
+  secret,
+  googleClientId,
+  googleClientSecret,
+) {
+  if (!(googleClientId && googleClientSecret)) {
+    return jsonResponse({ error: "google_oauth_not_configured" }, 500);
+  }
+  const oauthError = url.searchParams.get("error");
+  if (oauthError) {
+    return Response.redirect(`${baseOrigin}?blogger_error=${encodeURIComponent(oauthError)}`, 302);
+  }
+  const code = url.searchParams.get("code") || "";
+  const stateToken = url.searchParams.get("state") || "";
+  const statePayload = stateToken ? await verifyPayload(stateToken, secret) : null;
+  if (!code || !statePayload || statePayload.type !== "blogger_oauth_state") {
+    return Response.redirect(`${baseOrigin}?blogger_error=invalid_state`, 302);
+  }
+
+  // redirect_uri must exactly match the one sent to Google during /login, which is
+  // whichever callback path the browser actually hit.
+  const callbackUri = `${url.origin}${url.pathname}`;
+  const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code,
+      client_id: googleClientId,
+      client_secret: googleClientSecret,
+      redirect_uri: callbackUri,
+      grant_type: "authorization_code",
+    }),
+  });
+  if (!tokenRes.ok) {
+    return Response.redirect(`${baseOrigin}?blogger_error=token_exchange_failed`, 302);
+  }
+  const tokenData = await tokenRes.json().catch(() => ({}));
+  const accessToken = String(tokenData.access_token || "").trim();
+  let refreshToken = String(tokenData.refresh_token || "").trim();
+  if (!accessToken) {
+    return Response.redirect(`${baseOrigin}?blogger_error=missing_access_token`, 302);
+  }
+
+  let profile = {};
+  try {
+    const userRes = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (userRes.ok) profile = await userRes.json();
+  } catch {
+    // ignore optional Google userinfo fetch error
+  }
+
+  const sessionUser = await getAuthenticatedUser(request, env);
+  const effectiveUser = sessionUser?.sub
+    ? sessionUser
+    : statePayload.userSub
+      ? { sub: statePayload.userSub, email: statePayload.userEmail || profile.email || "" }
+      : { sub: profile.sub || `blogger_${Date.now()}`, email: profile.email || "" };
+
+  const bloggerLabel = profile.email || effectiveUser.email || "Google Account";
+  if (getTidbConfig(env).enabled) {
+    try {
+      if (!refreshToken) {
+        const existing = await listUserSavedMcps(env, effectiveUser.sub);
+        const prev = existing.find((s) => s.slug === "blogger-mcp");
+        if (prev?.refreshToken) refreshToken = prev.refreshToken;
+      }
+      await upsertUserSavedMcp(env, effectiveUser, {
+        id: `srv-blogger-oauth-${effectiveUser.sub}`,
+        slug: "blogger-mcp",
+        name: `Google Blogger (${bloggerLabel})`,
+        url: "https://blogger.googleapis.com/v3",
+        transport: "streamable-http",
+        authType: "bearer",
+        bearerToken: accessToken,
+        refreshToken,
+      });
+    } catch (err) {
+      console.error("Failed to persist Blogger OAuth connection to TiDB:", err);
+    }
+  }
+
+  const headers = new Headers({
+    Location: `${baseOrigin}?blogger_connected=${encodeURIComponent(bloggerLabel)}`,
+  });
+  if (!sessionUser?.sub && effectiveUser.sub) {
+    const refreshedSession = await signPayload(
+      {
+        type: "user_session",
+        sub: effectiveUser.sub,
+        email: effectiveUser.email || "",
+        name: profile.name || effectiveUser.email || "Google User",
+        picture: profile.picture || "",
+        exp: Date.now() + 7 * 86400000,
+      },
+      secret,
+    );
+    headers.append("Set-Cookie", makeSessionCookie(refreshedSession, 604800));
+  }
+  return new Response(null, { status: 302, headers });
+}
+
 async function handleApiMcp(request, env) {
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -4869,7 +5004,7 @@ export default {
       });
     }
 
-    const baseOrigin = `${url.origin}/yantra`;
+    const baseOrigin = resolveBaseOrigin(url, env);
     const secret = await getSigningSecret(env);
     const googleClientId = (env?.GOOGLE_CLIENT_ID || "").trim();
     const googleClientSecret = (env?.GOOGLE_CLIENT_SECRET || "").trim();
@@ -4948,7 +5083,21 @@ export default {
       const code = url.searchParams.get("code") || "";
       const stateToken = url.searchParams.get("state") || "";
       const statePayload = stateToken ? await verifyPayload(stateToken, secret) : null;
-      if (!code || !statePayload || statePayload.type !== "google_oauth_state") {
+      if (!code || !statePayload) {
+        return Response.redirect(`${baseOrigin}?auth_error=invalid_state`, 302);
+      }
+      if (statePayload.type === "blogger_oauth_state") {
+        return completeBloggerOAuth(
+          request,
+          env,
+          url,
+          baseOrigin,
+          secret,
+          googleClientId,
+          googleClientSecret,
+        );
+      }
+      if (statePayload.type !== "google_oauth_state") {
         return Response.redirect(`${baseOrigin}?auth_error=invalid_state`, 302);
       }
 
@@ -5298,7 +5447,7 @@ export default {
       );
       const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
       authUrl.searchParams.set("client_id", googleClientId);
-      authUrl.searchParams.set("redirect_uri", `${baseOrigin}/api/oauth/blogger/callback`);
+      authUrl.searchParams.set("redirect_uri", `${baseOrigin}/api/oauth/google/callback`);
       authUrl.searchParams.set("response_type", "code");
       authUrl.searchParams.set(
         "scope",
@@ -5311,102 +5460,16 @@ export default {
     }
 
     if (subPath === "/api/oauth/blogger/callback") {
-      if (!googleConfigured) {
-        return jsonResponse({ error: "google_oauth_not_configured" }, 500);
-      }
-      const oauthError = url.searchParams.get("error");
-      if (oauthError) {
-        return Response.redirect(
-          `${baseOrigin}?blogger_error=${encodeURIComponent(oauthError)}`,
-          302,
-        );
-      }
-      const code = url.searchParams.get("code") || "";
-      const stateToken = url.searchParams.get("state") || "";
-      const statePayload = stateToken ? await verifyPayload(stateToken, secret) : null;
-      if (!code || !statePayload || statePayload.type !== "blogger_oauth_state") {
-        return Response.redirect(`${baseOrigin}?blogger_error=invalid_state`, 302);
-      }
-
-      const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          code,
-          client_id: googleClientId,
-          client_secret: googleClientSecret,
-          redirect_uri: `${baseOrigin}/api/oauth/blogger/callback`,
-          grant_type: "authorization_code",
-        }),
-      });
-      if (!tokenRes.ok) {
-        return Response.redirect(`${baseOrigin}?blogger_error=token_exchange_failed`, 302);
-      }
-      const tokenData = await tokenRes.json().catch(() => ({}));
-      const accessToken = String(tokenData.access_token || "").trim();
-      let refreshToken = String(tokenData.refresh_token || "").trim();
-      if (!accessToken) {
-        return Response.redirect(`${baseOrigin}?blogger_error=missing_access_token`, 302);
-      }
-
-      let profile = {};
-      try {
-        const userRes = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        });
-        if (userRes.ok) profile = await userRes.json();
-      } catch {
-        // ignore optional Google userinfo fetch error
-      }
-
-      const sessionUser = await getAuthenticatedUser(request, env);
-      const effectiveUser = sessionUser?.sub
-        ? sessionUser
-        : statePayload.userSub
-          ? { sub: statePayload.userSub, email: statePayload.userEmail || profile.email || "" }
-          : { sub: profile.sub || `blogger_${Date.now()}`, email: profile.email || "" };
-
-      const bloggerLabel = profile.email || effectiveUser.email || "Google Account";
-      if (getTidbConfig(env).enabled) {
-        try {
-          if (!refreshToken) {
-            const existing = await listUserSavedMcps(env, effectiveUser.sub);
-            const prev = existing.find((s) => s.slug === "blogger-mcp");
-            if (prev?.refreshToken) refreshToken = prev.refreshToken;
-          }
-          await upsertUserSavedMcp(env, effectiveUser, {
-            id: `srv-blogger-oauth-${effectiveUser.sub}`,
-            slug: "blogger-mcp",
-            name: `Google Blogger (${bloggerLabel})`,
-            url: "https://blogger.googleapis.com/v3",
-            transport: "streamable-http",
-            authType: "bearer",
-            bearerToken: accessToken,
-            refreshToken,
-          });
-        } catch (err) {
-          console.error("Failed to persist Blogger OAuth connection to TiDB:", err);
-        }
-      }
-
-      const headers = new Headers({
-        Location: `${baseOrigin}?blogger_connected=${encodeURIComponent(bloggerLabel)}`,
-      });
-      if (!sessionUser?.sub && effectiveUser.sub) {
-        const refreshedSession = await signPayload(
-          {
-            type: "user_session",
-            sub: effectiveUser.sub,
-            email: effectiveUser.email || "",
-            name: profile.name || effectiveUser.email || "Google User",
-            picture: profile.picture || "",
-            exp: Date.now() + 7 * 86400000,
-          },
-          secret,
-        );
-        headers.append("Set-Cookie", makeSessionCookie(refreshedSession, 604800));
-      }
-      return new Response(null, { status: 302, headers });
+      // Legacy alias: also reachable via the shared Google callback below.
+      return completeBloggerOAuth(
+        request,
+        env,
+        url,
+        baseOrigin,
+        secret,
+        googleClientId,
+        googleClientSecret,
+      );
     }
 
     if (
@@ -5536,6 +5599,18 @@ export default {
           );
         }
 
+        const accessKey = (env?.MCP_HUB_ACCESS_KEY || "").trim();
+        if (!googleConfigured && !accessKey) {
+          return jsonResponse(
+            {
+              error: "server_error",
+              error_description:
+                "OAuth consent is disabled: configure Google OAuth or MCP_HUB_ACCESS_KEY.",
+            },
+            503,
+          );
+        }
+
         const clientId = sp.get("client_id") || "unknown_client";
         const state = sp.get("state") || "";
         const scope = sp.get("scope") || "mcp:tools";
@@ -5557,7 +5632,10 @@ export default {
         const userBadge = user
           ? `<div style="display:flex;align-items:center;gap:10px;background:#f4f4f5;border:1px solid #e4e4e7;border-radius:10px;padding:10px 12px;margin-bottom:16px;font-size:13px">${user.picture ? `<img src="${escapeHtml(user.picture)}" alt="" style="width:28px;height:28px;border-radius:9999px"/>` : ""}<div><div style="font-weight:600;color:#18181b">${escapeHtml(user.name)}</div><div style="color:#52525b;font-size:12px">${escapeHtml(user.email)}</div></div></div>`
           : "";
-        const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Vidhak · Yantra — Authorize MCP Hub</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#ffffff;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;max-width:420px;width:100%;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,0.06)}.brand{display:flex;align-items:center;gap:10px;margin-bottom:16px}.badge{display:inline-flex;align-items:center;gap:6px;background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:600;letter-spacing:0.01em}h2{margin:0 0 8px 0;font-size:20px;color:#09090b}p{margin:0 0 18px 0;color:#52525b;font-size:14px;line-height:1.5}button{width:100%;background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;cursor:pointer}button:hover{background:#4338ca}</style></head><body><div class="card"><div class="brand"><span class="badge">Vidhak &times; Yantra</span></div><h2>Connect to Yantra MCP Hub</h2><p>Allow this client to access your Vidhak Yantra MCP tools and catalog.</p>${userBadge}<form method="POST" action="${baseOrigin}/api/oauth/authorize"><input type="hidden" name="csrf" value="${escapeHtml(csrf)}"/><input type="hidden" name="state" value="${escapeHtml(state)}"/><button type="submit">Approve &amp; Connect</button></form></div></body></html>`;
+        const keyField = accessKey
+          ? '<input name="hub_key" type="password" required autocomplete="current-password" placeholder="Hub access key" style="width:100%;box-sizing:border-box;background:#fafafa;border:1px solid #e4e4e7;border-radius:10px;padding:10px;margin-bottom:12px;color:#18181b"/>'
+          : "";
+        const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Vidhak · Yantra — Authorize MCP Hub</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#ffffff;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;max-width:420px;width:100%;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,0.06)}.brand{display:flex;align-items:center;gap:10px;margin-bottom:16px}.badge{display:inline-flex;align-items:center;gap:6px;background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:600;letter-spacing:0.01em}h2{margin:0 0 8px 0;font-size:20px;color:#09090b}p{margin:0 0 18px 0;color:#52525b;font-size:14px;line-height:1.5}button{width:100%;background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;cursor:pointer}button:hover{background:#4338ca}</style></head><body><div class="card"><div class="brand"><span class="badge">Vidhak &times; Yantra</span></div><h2>Connect to Yantra MCP Hub</h2><p>Allow this client to access your Vidhak Yantra MCP tools and catalog.</p>${userBadge}${keyField}<form method="POST" action="${baseOrigin}/api/oauth/authorize"><input type="hidden" name="csrf" value="${escapeHtml(csrf)}"/><input type="hidden" name="state" value="${escapeHtml(state)}"/><button type="submit">Approve &amp; Connect</button></form></div></body></html>`;
         const headers = new Headers({
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "no-store",
@@ -5590,6 +5668,14 @@ export default {
               error_description: "Invalid or expired authorization session",
             },
             400,
+          );
+        }
+        const accessKey = (env?.MCP_HUB_ACCESS_KEY || "").trim();
+        const hubKey = String(fd.get("hub_key") || "").trim();
+        if (accessKey && (!hubKey || !timingSafeEqualStr(hubKey, accessKey))) {
+          return jsonResponse(
+            { error: "access_denied", error_description: "Invalid hub access key" },
+            401,
           );
         }
         let target;

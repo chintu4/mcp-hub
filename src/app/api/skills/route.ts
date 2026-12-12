@@ -11,8 +11,8 @@ import {
 function isAuthorized(req: NextRequest): boolean {
   const accessKey = process.env.MCP_HUB_ACCESS_KEY?.trim();
   const providedKey = req.headers.get("x-hub-access-key")?.trim() || "";
-  if (accessKey) {
-    return Boolean(providedKey) && timingSafeEqualStr(providedKey, accessKey);
+  if (accessKey && providedKey && timingSafeEqualStr(providedKey, accessKey)) {
+    return true;
   }
   const auth = req.headers.get("authorization") || "";
   const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";

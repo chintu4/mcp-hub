@@ -1,8 +1,12 @@
 import crypto from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { validateRedirectUri } from "@/lib/oauth";
+import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
+  const limit = rateLimit(clientKey(req, "oauth-register"), 20, 60 * 60 * 1000);
+  if (!limit.ok) return tooManyRequests(limit.retryAfter);
+
   try {
     const body = (await req.json().catch(() => ({}))) as {
       client_name?: string;
