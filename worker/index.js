@@ -431,6 +431,30 @@ const MCP_CATALOG = [
     authHint: "Connect via Google OAuth in Yantra (/api/oauth/blogger/login)",
   },
   {
+    slug: "google-forms-mcp",
+    name: "Google Forms MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description:
+      "[Official / Built-in] Create Google Forms, add/update questions, manage quiz settings, and read responses via forms.googleapis.com/v1 and Google OAuth in Yantra.",
+    defaultUrl: "https://forms.googleapis.com/v1",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Connect via Google OAuth in Yantra (/api/oauth/gforms/login)",
+  },
+  {
+    slug: "unsplash-mcp",
+    name: "Unsplash MCP",
+    category: "Media",
+    publisherType: "official",
+    description:
+      "[Official / Built-in] Search high-resolution Unsplash photos & collections, pull random images, retrieve EXIF/attribution metadata, and trigger download tracking via api.unsplash.com.",
+    defaultUrl: "https://api.unsplash.com",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Unsplash Access Key (Authorization: Client-ID <ACCESS_KEY>)",
+  },
+  {
     slug: "razorpay-mcp",
     name: "Razorpay MCP",
     category: "Payments",
@@ -985,6 +1009,202 @@ const BLOGGER_TOOLS = [
   },
 ];
 
+const GFORMS_TOOLS = [
+  {
+    name: "gforms_connect_link",
+    description:
+      "Check Google Forms connection status and return the one-click Yantra Google OAuth URL to connect or reauthorize Google Forms.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        reauthorize: {
+          type: "boolean",
+          description: "Set true to force a fresh Google OAuth consent link",
+        },
+        returnTo: {
+          type: "string",
+          description: "Optional /yantra return path after OAuth (default /yantra)",
+        },
+      },
+    },
+  },
+  {
+    name: "gforms_create_form",
+    description: "Create a new Google Form (starts unpublished/draft with a title).",
+    inputSchema: {
+      type: "object",
+      required: ["title"],
+      properties: {
+        token: { type: "string", description: "Optional Google OAuth access token" },
+        title: { type: "string", description: "Visible title of the form" },
+        documentTitle: { type: "string", description: "Optional Google Drive file title" },
+      },
+    },
+  },
+  {
+    name: "gforms_get_form",
+    description:
+      "Retrieve a Google Form's metadata, questions/items, responderUri, and publish settings.",
+    inputSchema: {
+      type: "object",
+      required: ["formId"],
+      properties: {
+        token: { type: "string", description: "Optional Google OAuth access token" },
+        formId: { type: "string", description: "Google Form ID" },
+      },
+    },
+  },
+  {
+    name: "gforms_batch_update",
+    description:
+      "Update a Google Form's title/description, add or edit questions, or update quiz settings via Google Forms API batchUpdate requests.",
+    inputSchema: {
+      type: "object",
+      required: ["formId", "requests"],
+      properties: {
+        token: { type: "string", description: "Optional Google OAuth access token" },
+        formId: { type: "string", description: "Google Form ID" },
+        requests: {
+          type: "array",
+          description:
+            "Array of Google Forms API Request objects (e.g. updateFormInfo, createItem, updateItem, updateSettings)",
+          items: { type: "object" },
+        },
+        includeFormInResponse: {
+          type: "boolean",
+          description: "Return updated form object in response (default true)",
+        },
+      },
+    },
+  },
+  {
+    name: "gforms_list_responses",
+    description: "List submitted responses for a Google Form.",
+    inputSchema: {
+      type: "object",
+      required: ["formId"],
+      properties: {
+        token: { type: "string", description: "Optional Google OAuth access token" },
+        formId: { type: "string", description: "Google Form ID" },
+        pageSize: { type: "number", description: "Max responses per page (default 25, max 5000)" },
+        pageToken: { type: "string", description: "Optional pagination token" },
+        filter: {
+          type: "string",
+          description: "Optional timestamp filter (e.g. timestamp > 2026-01-01T00:00:00Z)",
+        },
+      },
+    },
+  },
+  {
+    name: "gforms_get_response",
+    description: "Retrieve a single submitted response by responseId for a Google Form.",
+    inputSchema: {
+      type: "object",
+      required: ["formId", "responseId"],
+      properties: {
+        token: { type: "string", description: "Optional Google OAuth access token" },
+        formId: { type: "string", description: "Google Form ID" },
+        responseId: { type: "string", description: "Response ID from gforms_list_responses" },
+      },
+    },
+  },
+];
+
+const UNSPLASH_TOOLS = [
+  {
+    name: "unsplash_connect_link",
+    description:
+      "Check Unsplash API connection status and return the Yantra setup URL to save your Unsplash Access Key.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "unsplash_search_photos",
+    description:
+      "Search high-resolution photos on Unsplash with optional orientation, color, and sort filters.",
+    inputSchema: {
+      type: "object",
+      required: ["query"],
+      properties: {
+        accessKey: { type: "string", description: "Optional Unsplash Access Key" },
+        query: { type: "string", description: "Search keywords" },
+        page: { type: "number", description: "Page number (default 1)" },
+        perPage: { type: "number", description: "Items per page (1-30, default 10)" },
+        orientation: {
+          type: "string",
+          enum: ["landscape", "portrait", "squarish"],
+          description: "Optional orientation filter",
+        },
+        color: {
+          type: "string",
+          description: "Optional color filter (e.g. black_and_white, teal)",
+        },
+        orderBy: {
+          type: "string",
+          enum: ["relevant", "latest"],
+          description: "Sort order (default relevant)",
+        },
+      },
+    },
+  },
+  {
+    name: "unsplash_get_photo",
+    description:
+      "Retrieve detailed metadata, image URLs, EXIF info, and attribution link for a single Unsplash photo by ID.",
+    inputSchema: {
+      type: "object",
+      required: ["id"],
+      properties: {
+        accessKey: { type: "string", description: "Optional Unsplash Access Key" },
+        id: { type: "string", description: "Unsplash photo ID" },
+      },
+    },
+  },
+  {
+    name: "unsplash_random_photo",
+    description: "Get 1 to 10 random Unsplash photos optionally filtered by query or orientation.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        accessKey: { type: "string", description: "Optional Unsplash Access Key" },
+        query: { type: "string", description: "Optional topic/keyword filter" },
+        orientation: {
+          type: "string",
+          enum: ["landscape", "portrait", "squarish"],
+          description: "Optional orientation filter",
+        },
+        count: { type: "number", description: "Number of photos (1-10, default 1)" },
+      },
+    },
+  },
+  {
+    name: "unsplash_search_collections",
+    description: "Search curated Unsplash photo collections by keyword.",
+    inputSchema: {
+      type: "object",
+      required: ["query"],
+      properties: {
+        accessKey: { type: "string", description: "Optional Unsplash Access Key" },
+        query: { type: "string", description: "Collection search query" },
+        page: { type: "number", description: "Page number (default 1)" },
+        perPage: { type: "number", description: "Items per page (1-30, default 10)" },
+      },
+    },
+  },
+  {
+    name: "unsplash_track_download",
+    description:
+      "Trigger Unsplash's required download-tracking event for a photo ID when using/embedding a photo.",
+    inputSchema: {
+      type: "object",
+      required: ["id"],
+      properties: {
+        accessKey: { type: "string", description: "Optional Unsplash Access Key" },
+        id: { type: "string", description: "Unsplash photo ID" },
+      },
+    },
+  },
+];
+
 const HUB_TOOLS = [
   {
     name: "hub_add_skill",
@@ -1194,6 +1414,8 @@ const HUB_TOOLS = [
   ...GITHUB_TOOLS,
   ...TELEGRAM_TOOLS,
   ...BLOGGER_TOOLS,
+  ...GFORMS_TOOLS,
+  ...UNSPLASH_TOOLS,
 ];
 
 function toBase64Utf8(str) {
@@ -1245,6 +1467,19 @@ function getBloggerConnectInfo(env, returnTo = "/yantra") {
   return { oauthConfigured, connectUrl, portalUrl: origin };
 }
 
+function getGformsConnectInfo(env, returnTo = "/yantra") {
+  const origin = (env?.YANTRA_BASE_ORIGIN || "https://vidhak.com/yantra").replace(/\/+$/, "");
+  const rawReturn = String(returnTo || "/yantra").trim();
+  const safeReturn = rawReturn.startsWith("/yantra") ? rawReturn : "/yantra";
+  const oauthConfigured = Boolean(
+    (env?.GOOGLE_CLIENT_ID || "").trim() && (env?.GOOGLE_CLIENT_SECRET || "").trim(),
+  );
+  const connectUrl = oauthConfigured
+    ? `${origin}/api/oauth/gforms/login?return_to=${encodeURIComponent(safeReturn)}`
+    : origin;
+  return { oauthConfigured, connectUrl, portalUrl: origin };
+}
+
 function buildServiceConnectUrl(env, meta = {}) {
   const {
     portalUrl,
@@ -1253,6 +1488,8 @@ function buildServiceConnectUrl(env, meta = {}) {
   } = getGithubConnectInfo(env, meta.returnTo || "/yantra");
   const { connectUrl: bloggerConnectUrl, oauthConfigured: bloggerOauthConfigured } =
     getBloggerConnectInfo(env, meta.returnTo || "/yantra");
+  const { connectUrl: gformsConnectUrl, oauthConfigured: gformsOauthConfigured } =
+    getGformsConnectInfo(env, meta.returnTo || "/yantra");
   const slug = String(meta.slug || "").trim();
   if (
     (slug === "github-remote-mcp" || slug === "github-mcp" || slug === "github") &&
@@ -1268,6 +1505,15 @@ function buildServiceConnectUrl(env, meta = {}) {
       return `${bloggerConnectUrl}${bloggerConnectUrl.includes("?") ? "&" : "?"}reauthorize=1`;
     }
     return bloggerConnectUrl;
+  }
+  if (
+    (slug === "google-forms-mcp" || slug === "gforms-mcp" || slug === "google-forms") &&
+    gformsOauthConfigured
+  ) {
+    if (meta.reauthorize) {
+      return `${gformsConnectUrl}${gformsConnectUrl.includes("?") ? "&" : "?"}reauthorize=1`;
+    }
+    return gformsConnectUrl;
   }
   const qs = new URLSearchParams();
   if (slug) qs.set("slug", slug);
@@ -1542,6 +1788,326 @@ async function executeBloggerTool(toolName, args, env, userSub) {
     }
     throw err;
   }
+}
+
+async function resolveGformsAuth(explicitToken, env, userSub) {
+  const direct = String(explicitToken || "").trim();
+  if (direct) return { token: direct, refreshToken: "", savedServer: null };
+  if (userSub && getTidbConfig(env).enabled) {
+    try {
+      const saved = await listUserSavedMcps(env, userSub);
+      const gfSrv = saved.find(
+        (s) =>
+          s.slug === "google-forms-mcp" ||
+          s.slug === "gforms-mcp" ||
+          s.url?.includes("forms.googleapis.com"),
+      );
+      if (gfSrv?.bearerToken?.trim() || gfSrv?.refreshToken?.trim()) {
+        return {
+          token: (gfSrv.bearerToken || "").trim(),
+          refreshToken: (gfSrv.refreshToken || "").trim(),
+          savedServer: gfSrv,
+        };
+      }
+    } catch {
+      // ignore saved Google Forms lookup failure and fall back to env
+    }
+  }
+  return {
+    token: (env?.GOOGLE_FORMS_ACCESS_TOKEN || "").trim(),
+    refreshToken: "",
+    savedServer: null,
+  };
+}
+
+async function callGformsApi(auth, method, apiPath, jsonBody, env, userSub) {
+  const doFetch = async (accessToken) => {
+    const headers = { Accept: "application/json", Authorization: `Bearer ${accessToken}` };
+    const init = { method, headers, signal: AbortSignal.timeout(15000) };
+    if (jsonBody !== undefined && method !== "GET") {
+      headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(jsonBody);
+    }
+    return fetch(`https://forms.googleapis.com/v1${apiPath}`, init);
+  };
+
+  let token = auth.token;
+  if (!token && auth.refreshToken) {
+    token = await refreshBloggerAccessToken(auth.refreshToken, env);
+  }
+  if (!token) throw new Error("Google Forms is not connected");
+
+  let res = await doFetch(token);
+  if (res.status === 401 && auth.refreshToken) {
+    const refreshed = await refreshBloggerAccessToken(auth.refreshToken, env);
+    if (refreshed) {
+      token = refreshed;
+      if (auth.savedServer && userSub && getTidbConfig(env).enabled) {
+        await upsertUserSavedMcp(
+          env,
+          { sub: userSub, email: "" },
+          { ...auth.savedServer, bearerToken: refreshed, refreshToken: auth.refreshToken },
+        ).catch(() => {});
+      }
+      res = await doFetch(token);
+    }
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = data?.error?.message || `HTTP ${res.status}`;
+    throw new Error(`Google Forms API ${res.status}: ${msg}`);
+  }
+  return data;
+}
+
+async function executeGformsTool(toolName, args, env, userSub) {
+  const { connectUrl, oauthConfigured, portalUrl } = getGformsConnectInfo(
+    env,
+    args.returnTo || "/yantra",
+  );
+  const reauthorizeUrl = oauthConfigured
+    ? `${connectUrl}${connectUrl.includes("?") ? "&" : "?"}reauthorize=1`
+    : portalUrl;
+  const auth = await resolveGformsAuth(args.token, env, userSub);
+  const connected = Boolean(auth.token || auth.refreshToken);
+
+  if (toolName === "gforms_connect_link") {
+    const isReauth = Boolean(args.reauthorize);
+    return {
+      connected,
+      reauthorize: isReauth,
+      oauthConfigured,
+      connectUrl,
+      reauthorizeUrl,
+      portalUrl,
+      message: isReauth
+        ? `Open this link to reauthorize Google Forms: ${reauthorizeUrl}`
+        : connected
+          ? `Google Forms is already connected. To switch accounts or refresh permissions, open: ${reauthorizeUrl}`
+          : `Google Forms is not connected yet. Open this link to connect your Google Forms account: ${connectUrl}`,
+    };
+  }
+
+  if (!connected) {
+    throw new Error(
+      `Google Forms is not connected.\nNext step: Call \`gforms_connect_link\` or open ${connectUrl} to authorize Google Forms, then retry.`,
+    );
+  }
+
+  try {
+    if (toolName === "gforms_create_form") {
+      if (!args.title) throw new Error("title is required");
+      const info = { title: String(args.title) };
+      if (args.documentTitle) info.documentTitle = String(args.documentTitle);
+      return await callGformsApi(auth, "POST", "/forms", { info }, env, userSub);
+    }
+    if (toolName === "gforms_get_form") {
+      if (!args.formId) throw new Error("formId is required");
+      return await callGformsApi(
+        auth,
+        "GET",
+        `/forms/${encodeURIComponent(String(args.formId))}`,
+        undefined,
+        env,
+        userSub,
+      );
+    }
+    if (toolName === "gforms_batch_update") {
+      if (!args.formId || !Array.isArray(args.requests)) {
+        throw new Error("formId and requests array are required");
+      }
+      return await callGformsApi(
+        auth,
+        "POST",
+        `/forms/${encodeURIComponent(String(args.formId))}:batchUpdate`,
+        {
+          requests: args.requests,
+          includeFormInResponse: args.includeFormInResponse !== false,
+        },
+        env,
+        userSub,
+      );
+    }
+    if (toolName === "gforms_list_responses") {
+      if (!args.formId) throw new Error("formId is required");
+      const qs = new URLSearchParams();
+      if (args.pageSize !== undefined) {
+        qs.set("pageSize", String(Math.min(Math.max(Number(args.pageSize) || 25, 1), 5000)));
+      }
+      if (args.pageToken) qs.set("pageToken", String(args.pageToken));
+      if (args.filter) qs.set("filter", String(args.filter));
+      const query = qs.toString();
+      return await callGformsApi(
+        auth,
+        "GET",
+        `/forms/${encodeURIComponent(String(args.formId))}/responses${query ? `?${query}` : ""}`,
+        undefined,
+        env,
+        userSub,
+      );
+    }
+    if (toolName === "gforms_get_response") {
+      if (!args.formId || !args.responseId) {
+        throw new Error("formId and responseId are required");
+      }
+      return await callGformsApi(
+        auth,
+        "GET",
+        `/forms/${encodeURIComponent(String(args.formId))}/responses/${encodeURIComponent(String(args.responseId))}`,
+        undefined,
+        env,
+        userSub,
+      );
+    }
+    throw new Error(`Unknown Google Forms tool: ${toolName}`);
+  } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    if (/Google Forms API (401|403)/.test(rawMsg)) {
+      throw new Error(
+        `${rawMsg}\nNext step: Open ${reauthorizeUrl} to reauthorize Google Forms permissions, then retry.`,
+        { cause: err },
+      );
+    }
+    throw err;
+  }
+}
+
+async function resolveUnsplashKey(explicitKey, env, userSub) {
+  const direct = String(explicitKey || "").trim();
+  if (direct) return direct;
+  if (userSub && getTidbConfig(env).enabled) {
+    try {
+      const saved = await listUserSavedMcps(env, userSub);
+      const uSrv = saved.find(
+        (s) =>
+          s.slug === "unsplash-mcp" ||
+          s.slug?.includes("unsplash") ||
+          s.url?.includes("api.unsplash.com"),
+      );
+      if (uSrv?.bearerToken?.trim()) return uSrv.bearerToken.trim();
+    } catch {
+      // ignore saved Unsplash lookup failure and fall back to env
+    }
+  }
+  return (env?.UNSPLASH_ACCESS_KEY || "").trim();
+}
+
+async function callUnsplashApi(accessKey, apiPath) {
+  if (!accessKey) throw new Error("Unsplash Access Key is not configured");
+  const authHeader =
+    accessKey.startsWith("Bearer ") || accessKey.startsWith("Client-ID ")
+      ? accessKey
+      : `Client-ID ${accessKey}`;
+  const res = await fetch(`https://api.unsplash.com${apiPath}`, {
+    headers: {
+      Accept: "application/json",
+      "Accept-Version": "v1",
+      Authorization: authHeader,
+      "User-Agent": "vidhak-yantra-mcp-hub",
+    },
+    signal: AbortSignal.timeout(12000),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = Array.isArray(data?.errors)
+      ? data.errors.join("; ")
+      : data?.error || `HTTP ${res.status}`;
+    throw new Error(`Unsplash API ${res.status}: ${msg}`);
+  }
+  return data;
+}
+
+function formatUnsplashPhoto(p) {
+  if (!p || typeof p !== "object") return p;
+  return {
+    id: p.id,
+    description: p.description || p.alt_description || "",
+    width: p.width,
+    height: p.height,
+    color: p.color,
+    urls: p.urls,
+    downloadLocation: p.links?.download_location,
+    attribution: p.user
+      ? `Photo by ${p.user.name} (${p.user.links?.html || "https://unsplash.com"}) on Unsplash`
+      : "Photo on Unsplash",
+  };
+}
+
+async function executeUnsplashTool(toolName, args, env, userSub) {
+  const accessKey = await resolveUnsplashKey(args.accessKey, env, userSub);
+  const connectUrl = buildServiceConnectUrl(env, {
+    slug: "unsplash-mcp",
+    name: "Unsplash MCP",
+    url: "https://api.unsplash.com",
+    authType: "bearer",
+  });
+
+  if (toolName === "unsplash_connect_link") {
+    return {
+      connected: Boolean(accessKey),
+      connectUrl,
+      message: accessKey
+        ? "Unsplash Access Key is already connected for this account."
+        : `Unsplash is not connected yet. Open this link to save your Unsplash Access Key (from https://unsplash.com/developers): ${connectUrl}`,
+    };
+  }
+
+  if (!accessKey) {
+    throw new Error(
+      `Unsplash is not connected.\nNext step: Open ${connectUrl} to save your Unsplash Access Key, or call \`hub_connect_service\` with \`slug: "unsplash-mcp"\` and \`bearerToken\`.`,
+    );
+  }
+
+  if (toolName === "unsplash_search_photos") {
+    if (!args.query) throw new Error("query is required");
+    const qs = new URLSearchParams({
+      query: String(args.query),
+      page: String(Math.max(Number(args.page) || 1, 1)),
+      per_page: String(Math.min(Math.max(Number(args.perPage) || 10, 1), 30)),
+    });
+    if (args.orientation) qs.set("orientation", String(args.orientation));
+    if (args.color) qs.set("color", String(args.color));
+    if (args.orderBy) qs.set("order_by", String(args.orderBy));
+    const data = await callUnsplashApi(accessKey, `/search/photos?${qs.toString()}`);
+    return {
+      total: data.total,
+      totalPages: data.total_pages,
+      results: (data.results || []).map(formatUnsplashPhoto),
+    };
+  }
+
+  if (toolName === "unsplash_get_photo") {
+    if (!args.id) throw new Error("id is required");
+    const data = await callUnsplashApi(accessKey, `/photos/${encodeURIComponent(String(args.id))}`);
+    return formatUnsplashPhoto(data);
+  }
+
+  if (toolName === "unsplash_random_photo") {
+    const qs = new URLSearchParams({
+      count: String(Math.min(Math.max(Number(args.count) || 1, 1), 10)),
+    });
+    if (args.query) qs.set("query", String(args.query));
+    if (args.orientation) qs.set("orientation", String(args.orientation));
+    const data = await callUnsplashApi(accessKey, `/photos/random?${qs.toString()}`);
+    return Array.isArray(data) ? data.map(formatUnsplashPhoto) : formatUnsplashPhoto(data);
+  }
+
+  if (toolName === "unsplash_search_collections") {
+    if (!args.query) throw new Error("query is required");
+    const qs = new URLSearchParams({
+      query: String(args.query),
+      page: String(Math.max(Number(args.page) || 1, 1)),
+      per_page: String(Math.min(Math.max(Number(args.perPage) || 10, 1), 30)),
+    });
+    return callUnsplashApi(accessKey, `/search/collections?${qs.toString()}`);
+  }
+
+  if (toolName === "unsplash_track_download") {
+    if (!args.id) throw new Error("id is required");
+    return callUnsplashApi(accessKey, `/photos/${encodeURIComponent(String(args.id))}/download`);
+  }
+
+  throw new Error(`Unknown Unsplash tool: ${toolName}`);
 }
 
 function formatGithubToolError(err, hasToken, env, toolName = "") {
@@ -3972,7 +4538,13 @@ async function handleMcpServer(request, env) {
               .toLowerCase()
               .split(/[^a-z0-9_]+/)
               .filter((t) => t.length >= 2);
-            const builtinMatches = [...GITHUB_TOOLS, ...TELEGRAM_TOOLS, ...BLOGGER_TOOLS]
+            const builtinMatches = [
+              ...GITHUB_TOOLS,
+              ...TELEGRAM_TOOLS,
+              ...BLOGGER_TOOLS,
+              ...GFORMS_TOOLS,
+              ...UNSPLASH_TOOLS,
+            ]
               .filter((t) => {
                 const hay = `${t.name} ${t.description || ""}`.toLowerCase();
                 return hay.includes(query.toLowerCase()) || tokens.some((tok) => hay.includes(tok));
@@ -4926,6 +5498,36 @@ async function handleMcpServer(request, env) {
         }
       }
 
+      if (toolName.startsWith("gforms_")) {
+        try {
+          const gfResult = await executeGformsTool(toolName, args, env, authCtx.userSub);
+          return jsonRpcSuccess(id, {
+            content: [{ type: "text", text: JSON.stringify(gfResult, null, 2) }],
+          });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          return jsonRpcSuccess(id, {
+            content: [{ type: "text", text: msg }],
+            isError: true,
+          });
+        }
+      }
+
+      if (toolName.startsWith("unsplash_")) {
+        try {
+          const uResult = await executeUnsplashTool(toolName, args, env, authCtx.userSub);
+          return jsonRpcSuccess(id, {
+            content: [{ type: "text", text: JSON.stringify(uResult, null, 2) }],
+          });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          return jsonRpcSuccess(id, {
+            content: [{ type: "text", text: msg }],
+            isError: true,
+          });
+        }
+      }
+
       if (toolName.startsWith("github_")) {
         const resolvedToken = await resolveGithubToken(args.token, env, authCtx.userSub);
         try {
@@ -4972,7 +5574,7 @@ function resolveBaseOrigin(url, env) {
   return `${url.origin}/yantra`;
 }
 
-async function completeBloggerOAuth(
+async function completeGoogleServiceOAuth(
   request,
   env,
   url,
@@ -4980,23 +5582,31 @@ async function completeBloggerOAuth(
   secret,
   googleClientId,
   googleClientSecret,
+  cfg,
 ) {
+  const {
+    expectedStateType,
+    errorParam,
+    connectedParam,
+    slug,
+    displayPrefix,
+    apiUrl,
+    fallbackPrefix,
+  } = cfg;
   if (!(googleClientId && googleClientSecret)) {
     return jsonResponse({ error: "google_oauth_not_configured" }, 500);
   }
   const oauthError = url.searchParams.get("error");
   if (oauthError) {
-    return Response.redirect(`${baseOrigin}?blogger_error=${encodeURIComponent(oauthError)}`, 302);
+    return Response.redirect(`${baseOrigin}?${errorParam}=${encodeURIComponent(oauthError)}`, 302);
   }
   const code = url.searchParams.get("code") || "";
   const stateToken = url.searchParams.get("state") || "";
   const statePayload = stateToken ? await verifyPayload(stateToken, secret) : null;
-  if (!code || !statePayload || statePayload.type !== "blogger_oauth_state") {
-    return Response.redirect(`${baseOrigin}?blogger_error=invalid_state`, 302);
+  if (!code || !statePayload || statePayload.type !== expectedStateType) {
+    return Response.redirect(`${baseOrigin}?${errorParam}=invalid_state`, 302);
   }
 
-  // redirect_uri must exactly match the one sent to Google during /login, which is
-  // whichever callback path the browser actually hit.
   const callbackUri = `${url.origin}${url.pathname}`;
   const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -5010,13 +5620,13 @@ async function completeBloggerOAuth(
     }),
   });
   if (!tokenRes.ok) {
-    return Response.redirect(`${baseOrigin}?blogger_error=token_exchange_failed`, 302);
+    return Response.redirect(`${baseOrigin}?${errorParam}=token_exchange_failed`, 302);
   }
   const tokenData = await tokenRes.json().catch(() => ({}));
   const accessToken = String(tokenData.access_token || "").trim();
   let refreshToken = String(tokenData.refresh_token || "").trim();
   if (!accessToken) {
-    return Response.redirect(`${baseOrigin}?blogger_error=missing_access_token`, 302);
+    return Response.redirect(`${baseOrigin}?${errorParam}=missing_access_token`, 302);
   }
 
   let profile = {};
@@ -5034,33 +5644,33 @@ async function completeBloggerOAuth(
     ? sessionUser
     : statePayload.userSub
       ? { sub: statePayload.userSub, email: statePayload.userEmail || profile.email || "" }
-      : { sub: profile.sub || `blogger_${Date.now()}`, email: profile.email || "" };
+      : { sub: profile.sub || `${fallbackPrefix}_${Date.now()}`, email: profile.email || "" };
 
-  const bloggerLabel = profile.email || effectiveUser.email || "Google Account";
+  const label = profile.email || effectiveUser.email || "Google Account";
   if (getTidbConfig(env).enabled) {
     try {
       if (!refreshToken) {
         const existing = await listUserSavedMcps(env, effectiveUser.sub);
-        const prev = existing.find((s) => s.slug === "blogger-mcp");
+        const prev = existing.find((s) => s.slug === slug);
         if (prev?.refreshToken) refreshToken = prev.refreshToken;
       }
       await upsertUserSavedMcp(env, effectiveUser, {
-        id: `srv-blogger-oauth-${effectiveUser.sub}`,
-        slug: "blogger-mcp",
-        name: `Google Blogger (${bloggerLabel})`,
-        url: "https://blogger.googleapis.com/v3",
+        id: `srv-${slug}-oauth-${effectiveUser.sub}`,
+        slug,
+        name: `${displayPrefix} (${label})`,
+        url: apiUrl,
         transport: "streamable-http",
         authType: "bearer",
         bearerToken: accessToken,
         refreshToken,
       });
     } catch (err) {
-      console.error("Failed to persist Blogger OAuth connection to TiDB:", err);
+      console.error(`Failed to persist ${displayPrefix} OAuth connection to TiDB:`, err);
     }
   }
 
   const headers = new Headers({
-    Location: `${baseOrigin}?blogger_connected=${encodeURIComponent(bloggerLabel)}`,
+    Location: `${baseOrigin}?${connectedParam}=${encodeURIComponent(label)}`,
   });
   if (!sessionUser?.sub && effectiveUser.sub) {
     const refreshedSession = await signPayload(
@@ -5078,6 +5688,26 @@ async function completeBloggerOAuth(
   }
   return new Response(null, { status: 302, headers });
 }
+
+const BLOGGER_OAUTH_CFG = {
+  expectedStateType: "blogger_oauth_state",
+  errorParam: "blogger_error",
+  connectedParam: "blogger_connected",
+  slug: "blogger-mcp",
+  displayPrefix: "Google Blogger",
+  apiUrl: "https://blogger.googleapis.com/v3",
+  fallbackPrefix: "blogger",
+};
+
+const GFORMS_OAUTH_CFG = {
+  expectedStateType: "gforms_oauth_state",
+  errorParam: "gforms_error",
+  connectedParam: "gforms_connected",
+  slug: "google-forms-mcp",
+  displayPrefix: "Google Forms",
+  apiUrl: "https://forms.googleapis.com/v1",
+  fallbackPrefix: "gforms",
+};
 
 async function handleApiMcp(request, env) {
   if (request.method === "OPTIONS") {
@@ -5402,7 +6032,7 @@ export default {
         return Response.redirect(`${baseOrigin}?auth_error=invalid_state`, 302);
       }
       if (statePayload.type === "blogger_oauth_state") {
-        return completeBloggerOAuth(
+        return completeGoogleServiceOAuth(
           request,
           env,
           url,
@@ -5410,6 +6040,19 @@ export default {
           secret,
           googleClientId,
           googleClientSecret,
+          BLOGGER_OAUTH_CFG,
+        );
+      }
+      if (statePayload.type === "gforms_oauth_state") {
+        return completeGoogleServiceOAuth(
+          request,
+          env,
+          url,
+          baseOrigin,
+          secret,
+          googleClientId,
+          googleClientSecret,
+          GFORMS_OAUTH_CFG,
         );
       }
       if (statePayload.type !== "google_oauth_state") {
@@ -5553,6 +6196,9 @@ export default {
         if (slug === "telegram-bot" || targetUrl.includes("api.telegram.org")) {
           const bot = await callTelegramApi(bearerToken, "getMe");
           detail = `Verified Telegram Bot @${bot.username || bot.first_name}.`;
+        } else if (slug === "unsplash-mcp" || targetUrl.includes("api.unsplash.com")) {
+          await callUnsplashApi(bearerToken, "/photos?per_page=1");
+          detail = "Verified Unsplash API Access Key.";
         }
         const srvId = await upsertUserSavedMcp(env, user, {
           id: `srv-${slug}-${user.sub}`.slice(0, 120),
@@ -5775,8 +6421,7 @@ export default {
     }
 
     if (subPath === "/api/oauth/blogger/callback") {
-      // Legacy alias: also reachable via the shared Google callback below.
-      return completeBloggerOAuth(
+      return completeGoogleServiceOAuth(
         request,
         env,
         url,
@@ -5784,6 +6429,59 @@ export default {
         secret,
         googleClientId,
         googleClientSecret,
+        BLOGGER_OAUTH_CFG,
+      );
+    }
+
+    if (subPath === "/api/oauth/gforms/login") {
+      if (!googleConfigured) {
+        return jsonResponse(
+          {
+            error: "google_oauth_not_configured",
+            error_description:
+              "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on vidhak-yantra-proxy.",
+          },
+          500,
+        );
+      }
+      const sessionUser = await getAuthenticatedUser(request, env);
+      const rawReturnTo = url.searchParams.get("return_to") || "/yantra";
+      const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra";
+      const state = await signPayload(
+        {
+          type: "gforms_oauth_state",
+          returnTo,
+          userSub: sessionUser?.sub || "",
+          userEmail: sessionUser?.email || "",
+          nonce: crypto.randomUUID(),
+          exp: Date.now() + 10 * 60 * 1000,
+        },
+        secret,
+      );
+      const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+      authUrl.searchParams.set("client_id", googleClientId);
+      authUrl.searchParams.set("redirect_uri", `${baseOrigin}/api/oauth/google/callback`);
+      authUrl.searchParams.set("response_type", "code");
+      authUrl.searchParams.set(
+        "scope",
+        "openid email profile https://www.googleapis.com/auth/forms.body https://www.googleapis.com/auth/forms.responses.readonly",
+      );
+      authUrl.searchParams.set("access_type", "offline");
+      authUrl.searchParams.set("prompt", "consent select_account");
+      authUrl.searchParams.set("state", state);
+      return Response.redirect(authUrl.toString(), 302);
+    }
+
+    if (subPath === "/api/oauth/gforms/callback") {
+      return completeGoogleServiceOAuth(
+        request,
+        env,
+        url,
+        baseOrigin,
+        secret,
+        googleClientId,
+        googleClientSecret,
+        GFORMS_OAUTH_CFG,
       );
     }
 

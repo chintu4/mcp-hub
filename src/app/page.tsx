@@ -1592,12 +1592,12 @@ export default function McpHubPage() {
                               <span className="truncate text-sm font-semibold text-zinc-900">
                                 {server.name}
                               </span>
-                              <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
+                              <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs font-medium text-zinc-600">
                                 {server.category || "Custom"}
                               </span>
                               <span
                                 title={getAuthDisplay(server.authType).description}
-                                className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${getAuthDisplay(server.authType).badgeClass}`}
+                                className={`rounded border px-1.5 py-0.5 text-xs font-medium ${getAuthDisplay(server.authType).badgeClass}`}
                               >
                                 {getAuthDisplay(server.authType).shortLabel}
                               </span>
@@ -1707,11 +1707,11 @@ export default function McpHubPage() {
                         </h3>
                         <span
                           title={getAuthDisplay(selectedServer.authType).description}
-                          className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${getAuthDisplay(selectedServer.authType).badgeClass}`}
+                          className={`rounded border px-1.5 py-0.5 text-xs font-medium ${getAuthDisplay(selectedServer.authType).badgeClass}`}
                         >
                           {getAuthDisplay(selectedServer.authType).shortLabel}
                         </span>
-                        <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
+                        <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs font-medium text-zinc-600">
                           {selectedServer.transport}
                         </span>
                       </div>
@@ -1726,7 +1726,7 @@ export default function McpHubPage() {
                         <button
                           type="button"
                           onClick={() => handleDisconnect(selectedServer)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 sm:min-h-0 sm:py-1.5"
                         >
                           <Unplug className="h-3.5 w-3.5" aria-hidden="true" />
                           Disconnect
@@ -1735,7 +1735,7 @@ export default function McpHubPage() {
                         <button
                           type="button"
                           onClick={() => handleConnect(selectedServer)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-500 sm:min-h-0 sm:py-1.5"
                         >
                           <Plug className="h-3.5 w-3.5" aria-hidden="true" />
                           Connect

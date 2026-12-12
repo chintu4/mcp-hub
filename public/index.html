@@ -462,6 +462,8 @@
       { slug: 'gmail-mcp-bridge', name: 'Gmail MCP (Bridge)', category: 'Productivity', description: '[Community / Bridge] Search threads, read messages, and create drafts (or use Composio MCP).', defaultUrl: 'https://your-gmail-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
       { slug: 'gdrive-mcp-bridge', name: 'Google Drive MCP (Bridge)', category: 'Productivity', description: '[Community / Bridge] Search and read Google Drive files and Docs (or use Composio MCP).', defaultUrl: 'https://your-gdrive-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
       { slug: 'blogger-mcp', name: 'Google Blogger MCP', category: 'Productivity', description: '[Official / Built-in] Manage Google Blogger blogs and posts (list, create, update, publish) via one-click Google OAuth in Yantra.', defaultUrl: 'https://blogger.googleapis.com/v3', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'google-forms-mcp', name: 'Google Forms MCP', category: 'Productivity', description: '[Official / Built-in] Create Google Forms, add/update questions, and read responses via forms.googleapis.com/v1 and Google OAuth in Yantra.', defaultUrl: 'https://forms.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'unsplash-mcp', name: 'Unsplash MCP', category: 'Media', description: '[Official / Built-in] Search high-res Unsplash photos & collections, pull random photos, and retrieve attribution via api.unsplash.com.', defaultUrl: 'https://api.unsplash.com', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'razorpay-mcp', name: 'Razorpay MCP', category: 'Payments', description: '[Official] Create and track Razorpay payments, Payment Links, orders, refunds, settlements, payouts, and QR codes.', defaultUrl: 'https://mcp.razorpay.com/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'tavily-mcp', name: 'Tavily MCP', category: 'AI', description: '[Official] Real-time AI web search, content extraction, site crawl, map, and research via Tavily remote MCP.', defaultUrl: 'https://mcp.tavily.com/mcp/', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'serpapi-mcp', name: 'SerpApi MCP', category: 'AI', description: '[Official] Multi-engine live search (Google, Bing, Yahoo, DuckDuckGo, YouTube, eBay) via SerpApi MCP.', defaultUrl: 'https://mcp.serpapi.com/mcp', transport: 'streamable-http', authType: 'bearer' },
@@ -1660,7 +1662,9 @@
     (async () => {
       const params = new URLSearchParams(window.location.search);
       const gh = params.get('gh_connected');
+      const gf = params.get('gforms_connected');
       if (gh) showBanner(`GitHub (@${gh}) connected to Vidhak Yantra.`);
+      else if (gf) showBanner(`Google Forms (${gf}) connected to Vidhak Yantra.`);
       loadLocalSkills();
       await initGoogleAuth();
       const loadedFromCloud = await syncCloudData();

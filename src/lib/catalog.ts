@@ -561,6 +561,32 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     authType: "bearer",
     authHint: "Connect via Google OAuth in Yantra (/api/oauth/blogger/login)",
   },
+  {
+    slug: "google-forms-mcp",
+    name: "Google Forms MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description:
+      "[Official / Built-in] Create Google Forms, add questions, manage quiz/publish settings, and read responses via forms.googleapis.com/v1 and one-click Google OAuth in Yantra.",
+    defaultUrl: "https://forms.googleapis.com/v1",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Connect via Google OAuth in Yantra (/api/oauth/gforms/login)",
+  },
+
+  // Media
+  {
+    slug: "unsplash-mcp",
+    name: "Unsplash MCP",
+    category: "Media",
+    publisherType: "official",
+    description:
+      "[Official / Built-in] Search high-resolution photos & collections, pull random images, retrieve EXIF/attribution metadata, and trigger download tracking via api.unsplash.com.",
+    defaultUrl: "https://api.unsplash.com",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Unsplash Access Key (Authorization: Client-ID <ACCESS_KEY>)",
+  },
 
   // AI & Search
   {

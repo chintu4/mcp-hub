@@ -101,10 +101,10 @@ export default function CatalogSection({
 
               <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-100 pt-3">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-zinc-500">{item.transport}</span>
+                  <span className="text-xs text-zinc-500">{item.transport}</span>
                   <span
                     title={getAuthDisplay(item.authType).description}
-                    className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${getAuthDisplay(item.authType).badgeClass}`}
+                    className={`rounded border px-1.5 py-0.5 text-xs font-medium ${getAuthDisplay(item.authType).badgeClass}`}
                   >
                     {getAuthDisplay(item.authType).shortLabel}
                   </span>
@@ -112,7 +112,7 @@ export default function CatalogSection({
                 <button
                   type="button"
                   onClick={() => onConfigureTemplate(item)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-800 transition hover:bg-indigo-600 hover:text-white"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-zinc-100 px-3 py-2 text-xs font-medium text-zinc-800 transition hover:bg-indigo-600 hover:text-white sm:min-h-0 sm:px-2.5 sm:py-1"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   Configure
