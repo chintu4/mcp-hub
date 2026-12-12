@@ -1,5 +1,6 @@
 import { Check, Layers, Mail } from "lucide-react";
 import Link from "next/link";
+import { UpgradeButton } from "@/components/pricing/UpgradeButton";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -23,13 +24,19 @@ export default function PricingPage() {
       </a>
       <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <Link href="/" className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-primary ring-1 ring-indigo-200">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-primary ring-1 ring-indigo-200"
+              aria-label="Yantra MCP Hub Home"
+            >
               <Layers className="h-5 w-5" aria-hidden="true" />
-            </div>
+            </Link>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-base font-semibold tracking-tight">Yantra MCP Hub</span>
+                <Link href="/" className="text-base font-semibold tracking-tight hover:underline">
+                  Yantra MCP Hub
+                </Link>
                 <Badge
                   variant="secondary"
                   className="border-indigo-200 bg-indigo-50 text-[10px] uppercase tracking-wide text-indigo-700"
@@ -38,10 +45,14 @@ export default function PricingPage() {
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                Powered by Vidhak &middot; B2C &amp; B2B MCP Gateway
+                Powered by{" "}
+                <a href="https://vidhak.com" className="hover:underline">
+                  Vidhak
+                </a>{" "}
+                &middot; B2C &amp; B2B MCP Gateway
               </p>
             </div>
-          </Link>
+          </div>
 
           <Link href="/" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
             Back to Dashboard
@@ -159,12 +170,7 @@ export default function PricingPage() {
               </CardContent>
             </div>
             <CardFooter>
-              <Link
-                href="/"
-                className={cn(buttonVariants({ variant: "default", size: "lg" }), "w-full")}
-              >
-                Get Started for ₹1/month
-              </Link>
+              <UpgradeButton />
             </CardFooter>
           </Card>
 

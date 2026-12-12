@@ -85,6 +85,18 @@ const MCP_CATALOG = [
     authHint: "Public read-only Bluesky MCP (no auth required)",
   },
   {
+    slug: "postlake-social-mcp",
+    name: "PostLake Social MCP (X, LinkedIn, YouTube)",
+    category: "Social",
+    publisherType: "community",
+    description:
+      "[Hosted] Publish, schedule, and read analytics across X, LinkedIn, Instagram, TikTok, Threads, Bluesky, and YouTube from one MCP endpoint.",
+    defaultUrl: "https://api.postlake.dev/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "PostLake OAuth or Bearer token (verify permissions before connecting)",
+  },
+  {
     slug: "weir-x-reddit-mcp",
     name: "X (Twitter) & Reddit MCP (Weir)",
     category: "Social",
@@ -181,6 +193,156 @@ const MCP_CATALOG = [
     authHint: "Public endpoint (no auth required)",
   },
   {
+    slug: "cloudflare-browser-mcp",
+    name: "Cloudflare Browser Run MCP",
+    category: "Cloud",
+    publisherType: "official",
+    description:
+      "[Official] Fetch live web pages, convert HTML to Markdown, and capture screenshots via Cloudflare Browser Rendering.",
+    defaultUrl: "https://browser.mcp.cloudflare.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Cloudflare OAuth or API token with Browser Rendering permission",
+  },
+  {
+    slug: "cloudflare-observability-mcp",
+    name: "Cloudflare Observability MCP",
+    category: "Cloud",
+    publisherType: "official",
+    description: "[Official] Query Cloudflare Workers logs, invocations, and analytics telemetry.",
+    defaultUrl: "https://observability.mcp.cloudflare.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Cloudflare OAuth or API token with Workers Observability permission",
+  },
+  {
+    slug: "cloudflare-builds-mcp",
+    name: "Cloudflare Workers Builds MCP",
+    category: "Cloud",
+    publisherType: "official",
+    description: "[Official] Inspect and manage Cloudflare Workers CI builds and build logs.",
+    defaultUrl: "https://builds.mcp.cloudflare.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Cloudflare OAuth or API token with Workers Builds permission",
+  },
+  {
+    slug: "cloudflare-radar-mcp",
+    name: "Cloudflare Radar MCP",
+    category: "Cloud",
+    publisherType: "official",
+    description:
+      "[Official] Explore global internet traffic, routing, ASN, and security trends from Cloudflare Radar.",
+    defaultUrl: "https://radar.mcp.cloudflare.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Cloudflare OAuth or Radar API token",
+  },
+  {
+    slug: "cloudflare-containers-mcp",
+    name: "Cloudflare Containers MCP",
+    category: "Cloud",
+    publisherType: "official",
+    description:
+      "[Official] Spin up sandbox development environments and run commands via Cloudflare Containers.",
+    defaultUrl: "https://containers.mcp.cloudflare.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Cloudflare OAuth or API token with Containers permission",
+  },
+  {
+    slug: "cloudflare-dex-mcp",
+    name: "Cloudflare DEX MCP",
+    category: "Cloud",
+    publisherType: "official",
+    description:
+      "[Official] Get quick insight into critical applications and digital experience for your organization.",
+    defaultUrl: "https://dex.mcp.cloudflare.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Cloudflare OAuth or API token with Digital Experience Monitoring permission",
+  },
+  {
+    slug: "cloudflare-casb-mcp",
+    name: "Cloudflare One CASB MCP",
+    category: "Cloud",
+    publisherType: "official",
+    description:
+      "[Official] Identify SaaS security misconfigurations and safeguard users and data with Cloudflare One CASB.",
+    defaultUrl: "https://casb.mcp.cloudflare.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Cloudflare OAuth or API token with Cloudflare One CASB permission",
+  },
+  {
+    slug: "cloudflare-agents-sdk-mcp",
+    name: "Cloudflare Agents SDK Docs MCP",
+    category: "Cloud",
+    publisherType: "official",
+    description: "[Official] Token-efficient search of the Cloudflare Agents SDK documentation.",
+    defaultUrl: "https://agents.cloudflare.com/mcp",
+    transport: "streamable-http",
+    authType: "none",
+    authHint: "Public endpoint (no auth required)",
+  },
+  {
+    slug: "vercel-platform-mcp",
+    name: "Vercel Official MCP",
+    category: "Cloud",
+    publisherType: "official",
+    description: "[Official] Manage Vercel projects, deployments, domains, and build logs.",
+    defaultUrl: "https://mcp.vercel.com",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Vercel OAuth or Access Token",
+  },
+  {
+    slug: "netlify-mcp",
+    name: "Netlify MCP",
+    category: "Cloud",
+    publisherType: "official",
+    description:
+      "[Official] Create, deploy, and manage Netlify sites, builds, and environment variables.",
+    defaultUrl: "https://netlify-mcp.netlify.app/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Netlify OAuth or Personal Access Token",
+  },
+  {
+    slug: "render-mcp",
+    name: "Render MCP",
+    category: "Cloud",
+    publisherType: "official",
+    description: "[Official] Deploy and inspect Render web services, databases, and logs.",
+    defaultUrl: "https://mcp.render.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Render OAuth or API key",
+  },
+  {
+    slug: "heroku-mcp",
+    name: "Heroku MCP",
+    category: "Cloud",
+    publisherType: "official",
+    description: "[Official] Manage Heroku apps, dynos, add-ons, and release logs.",
+    defaultUrl: "https://mcp.heroku.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Heroku OAuth or API key",
+  },
+  {
+    slug: "microsoft-entra-mcp",
+    name: "Microsoft Enterprise MCP",
+    category: "Cloud",
+    publisherType: "official",
+    description:
+      "[Official] Query Microsoft Entra security posture, access governance, and audit telemetry via Graph API.",
+    defaultUrl: "https://mcp.svc.cloud.microsoft/enterprise",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Microsoft Entra OAuth 2.1 Bearer token",
+  },
+  {
     slug: "aws-mcp-bridge",
     name: "AWS MCP (Bridge)",
     category: "Cloud",
@@ -252,6 +414,29 @@ const MCP_CATALOG = [
     authHint: "Sentry OAuth or auth token",
   },
   {
+    slug: "rootly-mcp",
+    name: "Rootly MCP",
+    category: "Developer",
+    publisherType: "official",
+    description: "[Official] Manage Rootly incidents, alerts, postmortems, and on-call schedules.",
+    defaultUrl: "https://mcp.rootly.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Rootly OAuth or API token",
+  },
+  {
+    slug: "figma-mcp",
+    name: "Figma MCP",
+    category: "Developer",
+    publisherType: "official",
+    description:
+      "[Official] Read Figma design files, inspect frames/tokens, and convert components into code.",
+    defaultUrl: "https://mcp.figma.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Figma OAuth or Personal Access Token",
+  },
+  {
     slug: "deepwiki-mcp",
     name: "DeepWiki MCP",
     category: "Developer",
@@ -312,6 +497,41 @@ const MCP_CATALOG = [
     authHint: "Supabase OAuth or Personal Access Token",
   },
   {
+    slug: "neon-mcp",
+    name: "Neon Postgres MCP",
+    category: "Databases",
+    publisherType: "official",
+    description:
+      "[Official] Provision and query Neon serverless Postgres projects, branches, and databases.",
+    defaultUrl: "https://mcp.neon.tech/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Neon OAuth or API key",
+  },
+  {
+    slug: "prisma-mcp",
+    name: "Prisma MCP",
+    category: "Databases",
+    publisherType: "official",
+    description: "[Official] Manage Prisma Postgres databases, schemas, and migrations.",
+    defaultUrl: "https://mcp.prisma.io/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Prisma OAuth or Console token",
+  },
+  {
+    slug: "mongodb-atlas-mcp",
+    name: "MongoDB Atlas MCP",
+    category: "Databases",
+    publisherType: "official",
+    description:
+      "[Official] Query MongoDB Atlas clusters and manage collections and indexes remotely.",
+    defaultUrl: "https://mcp.mongodb.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "MongoDB Atlas OAuth or API key",
+  },
+  {
     slug: "postgres-mcp-bridge",
     name: "PostgreSQL MCP (Bridge)",
     category: "Databases",
@@ -329,7 +549,7 @@ const MCP_CATALOG = [
     category: "Databases",
     publisherType: "official",
     description:
-      "[Official / Bridge] Query MongoDB / Atlas collections, infer schemas, and run aggregation pipelines.",
+      "[Official / Bridge] Query local/self-hosted MongoDB collections, infer schemas, and run aggregation pipelines.",
     defaultUrl: "https://your-mongodb-tunnel.trycloudflare.com/sse",
     transport: "sse",
     authType: "none",
@@ -381,6 +601,39 @@ const MCP_CATALOG = [
     transport: "streamable-http",
     authType: "bearer",
     authHint: "Atlassian OAuth 2.1 or API token",
+  },
+  {
+    slug: "asana-mcp",
+    name: "Asana MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description: "[Official] Manage Asana tasks, projects, goals, and team portfolios.",
+    defaultUrl: "https://mcp.asana.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Asana OAuth or Personal Access Token",
+  },
+  {
+    slug: "clickup-mcp",
+    name: "ClickUp MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description: "[Official] Manage ClickUp tasks, docs, lists, and spaces.",
+    defaultUrl: "https://mcp.clickup.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "ClickUp OAuth or API token",
+  },
+  {
+    slug: "monday-mcp",
+    name: "monday.com MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description: "[Official] Manage monday.com boards, items, columns, and updates.",
+    defaultUrl: "https://mcp.monday.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "monday.com OAuth or API token",
   },
   {
     slug: "slack-mcp-bridge",
@@ -436,7 +689,7 @@ const MCP_CATALOG = [
     category: "Productivity",
     publisherType: "official",
     description:
-      "[Official / Built-in] Create Google Forms, add/update questions, manage quiz settings, and read responses via forms.googleapis.com/v1 and Google OAuth in Yantra.",
+      "[Official / Built-in] Create Google Forms, add questions, manage quiz/publish settings, and read responses via forms.googleapis.com/v1 and one-click Google OAuth in Yantra.",
     defaultUrl: "https://forms.googleapis.com/v1",
     transport: "streamable-http",
     authType: "bearer",
@@ -448,7 +701,7 @@ const MCP_CATALOG = [
     category: "Productivity",
     publisherType: "official",
     description:
-      "[Official / Built-in] Create, read, and edit Google Docs documents via docs.googleapis.com/v1 and Google OAuth in Yantra.",
+      "[Official / Built-in] Create, read, and edit Google Docs documents via docs.googleapis.com/v1 and one-click Google OAuth in Yantra.",
     defaultUrl: "https://docs.googleapis.com/v1",
     transport: "streamable-http",
     authType: "bearer",
@@ -460,7 +713,7 @@ const MCP_CATALOG = [
     category: "Productivity",
     publisherType: "official",
     description:
-      "[Official / Built-in] Create, read, update, and run Google Apps Script projects and deployments via script.googleapis.com/v1 and Google OAuth in Yantra.",
+      "[Official / Built-in] Create, read, update, and run Google Apps Script projects and deployments via script.googleapis.com/v1 and one-click Google OAuth in Yantra.",
     defaultUrl: "https://script.googleapis.com/v1",
     transport: "streamable-http",
     authType: "bearer",
@@ -472,7 +725,7 @@ const MCP_CATALOG = [
     category: "Productivity",
     publisherType: "official",
     description:
-      "[Official / Built-in] Create spreadsheets, read/write cell ranges, and batch-update sheets via sheets.googleapis.com/v4 and Google OAuth in Yantra.",
+      "[Official / Built-in] Create spreadsheets, read/write cell ranges, and batch-update sheets via sheets.googleapis.com/v4 and one-click Google OAuth in Yantra.",
     defaultUrl: "https://sheets.googleapis.com/v4",
     transport: "streamable-http",
     authType: "bearer",
@@ -484,7 +737,7 @@ const MCP_CATALOG = [
     category: "Productivity",
     publisherType: "official",
     description:
-      "[Official / Built-in] Create presentations, read slides, and batch-update decks via slides.googleapis.com/v1 and Google OAuth in Yantra.",
+      "[Official / Built-in] Create presentations, read slides, and batch-update decks via slides.googleapis.com/v1 and one-click Google OAuth in Yantra.",
     defaultUrl: "https://slides.googleapis.com/v1",
     transport: "streamable-http",
     authType: "bearer",
@@ -508,7 +761,7 @@ const MCP_CATALOG = [
     category: "Media",
     publisherType: "official",
     description:
-      "[Official / Built-in] Search high-resolution Unsplash photos & collections, pull random images, retrieve EXIF/attribution metadata, and trigger download tracking via api.unsplash.com.",
+      "[Official / Built-in] Search high-resolution photos & collections, pull random images, retrieve EXIF/attribution metadata, and trigger download tracking via api.unsplash.com.",
     defaultUrl: "https://api.unsplash.com",
     transport: "streamable-http",
     authType: "bearer",
@@ -563,6 +816,29 @@ const MCP_CATALOG = [
     authHint: "Hugging Face User Access Token",
   },
   {
+    slug: "exa-mcp",
+    name: "Exa Search MCP",
+    category: "AI",
+    publisherType: "official",
+    description: "[Official] Neural web search and research returning clean, full-page contents.",
+    defaultUrl: "https://mcp.exa.ai/mcp",
+    transport: "streamable-http",
+    authType: "none",
+    authHint: "Public endpoint or Exa API key if required",
+  },
+  {
+    slug: "brightdata-mcp",
+    name: "Bright Data MCP",
+    category: "AI",
+    publisherType: "official",
+    description:
+      "[Official] Web scraping, structured extraction, and SERP data through a managed proxy network.",
+    defaultUrl: "https://mcp.brightdata.com/mcp",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Bright Data OAuth or API token",
+  },
+  {
     slug: "openai-mcp-bridge",
     name: "OpenAI MCP (Bridge)",
     category: "AI",
@@ -602,7 +878,8 @@ const MCP_CATALOG = [
     name: "Vercel Hosted MCP",
     category: "Custom / Edge",
     publisherType: "custom",
-    description: "Any Next.js / TypeScript MCP server deployed on Vercel (/mcp or /api/mcp).",
+    description:
+      "Any custom Next.js / TypeScript MCP server deployed on Vercel (/mcp or /api/mcp).",
     defaultUrl: "https://your-app.vercel.app/mcp",
     transport: "streamable-http",
     authType: "none",
@@ -1979,7 +2256,7 @@ async function callGoogleServiceApi(auth, baseUrl, method, apiPath, jsonBody, en
     }
   }
   const text = await res.text();
-  let data = null;
+  let data;
   try {
     data = text ? JSON.parse(text) : {};
   } catch {
@@ -4288,6 +4565,50 @@ async function syncServerToolsToTidb(env, userSub, server, tools) {
   return tools.length;
 }
 
+async function listUserToolsByServer(env, userSub) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled || !userSub) return new Map();
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  const { rows } = await execTidbSql(
+    env,
+    `SELECT server_id, tool_name, description, input_schema_json
+     FROM \`${dbIdent}\`.user_mcp_tools
+     WHERE user_sub = ${sqlVal(userSub)}
+     ORDER BY updated_at DESC, tool_name ASC`,
+    dbIdent,
+  );
+  const byServer = new Map();
+  for (const r of rows) {
+    let inputSchema = {};
+    try {
+      inputSchema = JSON.parse(r.input_schema_json || "{}");
+    } catch {
+      // fallback to empty schema when cached JSON is invalid
+    }
+    const list = byServer.get(r.server_id) || [];
+    list.push({
+      name: r.tool_name,
+      description: r.description || "",
+      inputSchema,
+    });
+    byServer.set(r.server_id, list);
+  }
+  return byServer;
+}
+
+async function deleteServerToolsFromTidb(env, userSub, serverId) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled || !userSub || !serverId) return;
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  await execTidbSql(
+    env,
+    `DELETE FROM \`${dbIdent}\`.user_mcp_tools WHERE user_sub = ${sqlVal(userSub)} AND server_id = ${sqlVal(serverId)}`,
+    dbIdent,
+  );
+}
+
 async function searchUserToolsInTidb(env, userSub, query, serverId, limit = 10) {
   const cfg = getTidbConfig(env);
   if (!cfg.enabled || !userSub) return [];
@@ -4788,6 +5109,221 @@ async function sendRemoteJsonRpc(opts, method, params, isNotification = false) {
   }
 }
 
+function getBuiltinConnectorInfo(server) {
+  const slug = String(server?.slug || "")
+    .trim()
+    .toLowerCase();
+  const url = String(server?.url || "")
+    .trim()
+    .toLowerCase();
+  const id = String(server?.id || "")
+    .trim()
+    .toLowerCase();
+
+  if (
+    slug === "github-mcp" ||
+    slug === "github-remote-mcp" ||
+    slug === "github" ||
+    id.startsWith("srv-github-") ||
+    url.includes("api.githubcopilot.com") ||
+    url.includes("api.github.com")
+  ) {
+    return {
+      kind: "github",
+      isRemoteMcpCapable: true,
+      serverName: "vidhak-yantra-github",
+      tools: GITHUB_TOOLS,
+    };
+  }
+  if (slug === "blogger-mcp" || url.includes("blogger.googleapis.com")) {
+    return {
+      kind: "blogger",
+      isRemoteMcpCapable: false,
+      serverName: "vidhak-yantra-blogger",
+      tools: BLOGGER_TOOLS,
+    };
+  }
+  if (
+    slug === "google-forms-mcp" ||
+    slug === "gforms-mcp" ||
+    url.includes("forms.googleapis.com")
+  ) {
+    return {
+      kind: "gforms",
+      isRemoteMcpCapable: false,
+      serverName: "vidhak-yantra-gforms",
+      tools: GFORMS_TOOLS,
+    };
+  }
+  if (slug === "google-docs-mcp" || url.includes("docs.googleapis.com")) {
+    return {
+      kind: "gdocs",
+      isRemoteMcpCapable: false,
+      serverName: "vidhak-yantra-gdocs",
+      tools: GDOCS_TOOLS,
+    };
+  }
+  if (slug === "google-apps-script-mcp" || url.includes("script.googleapis.com")) {
+    return {
+      kind: "gappsscript",
+      isRemoteMcpCapable: false,
+      serverName: "vidhak-yantra-gappsscript",
+      tools: GAPPSSCRIPT_TOOLS,
+    };
+  }
+  if (slug === "google-sheets-mcp" || url.includes("sheets.googleapis.com")) {
+    return {
+      kind: "gsheets",
+      isRemoteMcpCapable: false,
+      serverName: "vidhak-yantra-gsheets",
+      tools: GSHEETS_TOOLS,
+    };
+  }
+  if (slug === "google-slides-mcp" || url.includes("slides.googleapis.com")) {
+    return {
+      kind: "gslides",
+      isRemoteMcpCapable: false,
+      serverName: "vidhak-yantra-gslides",
+      tools: GSLIDES_TOOLS,
+    };
+  }
+  if (slug === "telegram-bot" || slug === "telegram" || url.includes("api.telegram.org")) {
+    return {
+      kind: "telegram",
+      isRemoteMcpCapable: false,
+      serverName: "vidhak-yantra-telegram",
+      tools: TELEGRAM_TOOLS,
+    };
+  }
+  if (slug === "unsplash-mcp" || url.includes("api.unsplash.com")) {
+    return {
+      kind: "unsplash",
+      isRemoteMcpCapable: false,
+      serverName: "vidhak-yantra-unsplash",
+      tools: UNSPLASH_TOOLS,
+    };
+  }
+  if (slug === "wikimedia-commons-mcp" || url.includes("commons.wikimedia.org")) {
+    return {
+      kind: "wikimedia",
+      isRemoteMcpCapable: false,
+      serverName: "vidhak-yantra-wikimedia",
+      tools: WIKIMEDIA_TOOLS,
+    };
+  }
+  return null;
+}
+
+function isBuiltinToolName(toolName) {
+  return (
+    toolName.startsWith("github_") ||
+    toolName.startsWith("telegram_") ||
+    toolName.startsWith("blogger_") ||
+    toolName.startsWith("gforms_") ||
+    toolName.startsWith("gdocs_") ||
+    toolName.startsWith("gappsscript_") ||
+    toolName.startsWith("gsheets_") ||
+    toolName.startsWith("gslides_") ||
+    toolName.startsWith("unsplash_") ||
+    toolName.startsWith("wikimedia_")
+  );
+}
+
+async function executeBuiltinToolByName(toolName, args, env, userSub, fallbackToken = "") {
+  const token = String(fallbackToken || "").trim();
+  const withToken =
+    token && !args?.token && !toolName.startsWith("unsplash_") && !toolName.startsWith("wikimedia_")
+      ? { ...(args || {}), token }
+      : args || {};
+
+  if (toolName.startsWith("github_")) return executeGithubTool(toolName, withToken, env, userSub);
+  if (toolName.startsWith("telegram_"))
+    return executeTelegramTool(toolName, withToken, env, userSub);
+  if (toolName.startsWith("blogger_")) return executeBloggerTool(toolName, withToken, env, userSub);
+  if (toolName.startsWith("gforms_")) return executeGformsTool(toolName, withToken, env, userSub);
+  if (toolName.startsWith("gdocs_")) return executeGdocsTool(toolName, withToken, env, userSub);
+  if (toolName.startsWith("gappsscript_"))
+    return executeGappsscriptTool(toolName, withToken, env, userSub);
+  if (toolName.startsWith("gsheets_")) return executeGsheetsTool(toolName, withToken, env, userSub);
+  if (toolName.startsWith("gslides_")) return executeGslidesTool(toolName, withToken, env, userSub);
+  if (toolName.startsWith("unsplash_")) {
+    const withKey = token && !args?.accessKey ? { ...(args || {}), accessKey: token } : args || {};
+    return executeUnsplashTool(toolName, withKey, env, userSub);
+  }
+  if (toolName.startsWith("wikimedia_")) return executeWikimediaTool(toolName, args || {});
+  throw new Error(`Unknown built-in tool: ${toolName}`);
+}
+
+async function connectSavedOrRemoteMcp(opts, serverMeta, env) {
+  const builtin = getBuiltinConnectorInfo(serverMeta || opts);
+  if (builtin && !builtin.isRemoteMcpCapable) {
+    const hasCreds = Boolean(
+      String(opts.bearerToken || "").trim() ||
+        String(serverMeta?.refreshToken || "").trim() ||
+        (opts.customHeaders && Object.keys(opts.customHeaders).length > 0),
+    );
+    if (builtin.kind !== "wikimedia" && opts.authType !== "none" && !hasCreds) {
+      throw new Error(
+        `${serverMeta?.name || builtin.serverName} requires authentication credentials.`,
+      );
+    }
+    return {
+      sessionId: undefined,
+      serverInfo: {
+        name: builtin.serverName,
+        version: "0.1.0",
+        protocolVersion: PROTOCOL_VERSION,
+      },
+      tools: builtin.tools,
+      resources: [],
+      prompts: [],
+    };
+  }
+
+  if (builtin?.isRemoteMcpCapable) {
+    try {
+      const info = await connectRemoteMcp(opts);
+      if (Array.isArray(info.tools) && info.tools.length > 0) {
+        return info;
+      }
+    } catch (remoteErr) {
+      const token = String(
+        opts.bearerToken || env?.GITHUB_TOKEN || env?.GITHUB_OAUTH_TOKEN || "",
+      ).trim();
+      if (!token) throw remoteErr;
+    }
+    const token = String(
+      opts.bearerToken || env?.GITHUB_TOKEN || env?.GITHUB_OAUTH_TOKEN || "",
+    ).trim();
+    if (token) {
+      const ghCheck = await fetch("https://api.github.com/user", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/vnd.github+json",
+          "User-Agent": "vidhak-yantra-mcp-hub",
+        },
+        signal: AbortSignal.timeout(8000),
+      }).catch(() => null);
+      if (ghCheck && ghCheck.status === 401) {
+        throw new Error("GitHub token is invalid or expired. Please reconnect GitHub.");
+      }
+    }
+    return {
+      sessionId: undefined,
+      serverInfo: {
+        name: builtin.serverName,
+        version: "0.1.0",
+        protocolVersion: PROTOCOL_VERSION,
+      },
+      tools: builtin.tools,
+      resources: [],
+      prompts: [],
+    };
+  }
+
+  return connectRemoteMcp(opts);
+}
+
 async function connectRemoteMcp(opts) {
   const initRes = await sendRemoteJsonRpc(opts, "initialize", {
     protocolVersion: PROTOCOL_VERSION,
@@ -4834,14 +5370,6 @@ async function initRemoteMcpSession(opts) {
     ).catch(() => null);
   }
   return sessionId;
-}
-
-async function callRemoteMcpTool(opts, toolName, args) {
-  const res = await sendRemoteJsonRpc(opts, "tools/call", {
-    name: toolName,
-    arguments: args,
-  });
-  return res.data;
 }
 
 async function callRemoteMcpToolWithSession(opts, toolName, args, onSessionUpdate) {
@@ -5690,13 +6218,17 @@ async function handleMcpServer(request, env) {
             const saved = await listUserSavedMcps(env, authCtx.userSub);
             const match = saved.find((s) => s.id === targetKey || s.slug === targetKey);
             if (!match) throw new Error(`Saved server not found: ${targetKey}`);
-            const info = await connectRemoteMcp({
-              url: match.url,
-              transport: match.transport,
-              authType: match.authType,
-              bearerToken: match.bearerToken,
-              customHeaders: match.customHeaders,
-            });
+            const info = await connectSavedOrRemoteMcp(
+              {
+                url: match.url,
+                transport: match.transport,
+                authType: match.authType,
+                bearerToken: match.bearerToken,
+                customHeaders: match.customHeaders,
+              },
+              match,
+              env,
+            );
             if (info.sessionId && info.sessionId !== match.sessionId) {
               await upsertUserSavedMcp(
                 env,
@@ -6308,25 +6840,33 @@ async function handleMcpServer(request, env) {
             const remoteArgs = args.arguments ?? {};
             const svcMeta = inferServiceMeta(match.url, match);
             try {
-              const rawRes = await callRemoteMcpToolWithSession(
-                {
-                  url: match.url,
-                  transport: match.transport,
-                  authType: match.authType,
-                  bearerToken: match.bearerToken,
-                  customHeaders: match.customHeaders,
-                  sessionId: match.sessionId || undefined,
-                },
-                remoteTool,
-                remoteArgs,
-                async (nextSessionId) => {
-                  await upsertUserSavedMcp(
+              const rawRes = isBuiltinToolName(remoteTool)
+                ? await executeBuiltinToolByName(
+                    remoteTool,
+                    remoteArgs,
                     env,
-                    { sub: authCtx.userSub, email: "" },
-                    { ...match, sessionId: nextSessionId },
-                  ).catch(() => {});
-                },
-              );
+                    authCtx.userSub,
+                    match.bearerToken,
+                  )
+                : await callRemoteMcpToolWithSession(
+                    {
+                      url: match.url,
+                      transport: match.transport,
+                      authType: match.authType,
+                      bearerToken: match.bearerToken,
+                      customHeaders: match.customHeaders,
+                      sessionId: match.sessionId || undefined,
+                    },
+                    remoteTool,
+                    remoteArgs,
+                    async (nextSessionId) => {
+                      await upsertUserSavedMcp(
+                        env,
+                        { sub: authCtx.userSub, email: "" },
+                        { ...match, sessionId: nextSessionId },
+                      ).catch(() => {});
+                    },
+                  );
               const res = enrichRemoteToolResult(rawRes, svcMeta, env, toolName);
               const allSkills = await listUserSkillsInTidb(env, authCtx.userSub).catch(() => []);
               const skillMatches = matchWorkerSkillsForContext(allSkills, {
@@ -6620,8 +7160,9 @@ async function completeGoogleServiceOAuth(
         const prev = existing.find((s) => s.slug === slug);
         if (prev?.refreshToken) refreshToken = prev.refreshToken;
       }
+      const srvId = `srv-${slug}-oauth-${effectiveUser.sub}`;
       await upsertUserSavedMcp(env, effectiveUser, {
-        id: `srv-${slug}-oauth-${effectiveUser.sub}`,
+        id: srvId,
         slug,
         name: `${displayPrefix} (${label})`,
         url: apiUrl,
@@ -6630,6 +7171,15 @@ async function completeGoogleServiceOAuth(
         bearerToken: accessToken,
         refreshToken,
       });
+      const builtin = getBuiltinConnectorInfo({ id: srvId, slug, url: apiUrl });
+      if (builtin?.tools?.length) {
+        await syncServerToolsToTidb(
+          env,
+          effectiveUser.sub,
+          { id: srvId, slug, name: `${displayPrefix} (${label})` },
+          builtin.tools,
+        ).catch(() => {});
+      }
     } catch (err) {
       console.error(`Failed to persist ${displayPrefix} OAuth connection to TiDB:`, err);
     }
@@ -6730,20 +7280,40 @@ async function handleApiMcp(request, env) {
   try {
     const accessKey = (env?.MCP_HUB_ACCESS_KEY || "").trim();
     const provided = request.headers.get("x-hub-access-key") || "";
-    if (!accessKey || !timingSafeEqualStr(provided, accessKey)) {
+    const hasValidKey = Boolean(accessKey && provided && timingSafeEqualStr(provided, accessKey));
+    const sessionUser = hasValidKey ? null : await getAuthenticatedUser(request, env);
+    const allowPublic = (env?.MCP_HUB_PUBLIC || "").trim().toLowerCase() === "true";
+    if (!hasValidKey && !sessionUser?.sub && !allowPublic) {
       return jsonResponse(
-        { ok: false, error: "Unauthorized: valid x-hub-access-key required" },
+        { ok: false, error: "Unauthorized: Sign in or provide a valid x-hub-access-key" },
         401,
       );
     }
 
     const body = await request.json();
-    if (!body?.url) {
+    let savedMatch = null;
+    if (sessionUser?.sub && getTidbConfig(env).enabled) {
+      try {
+        const savedList = await listUserSavedMcps(env, sessionUser.sub);
+        if (body?.serverId) {
+          savedMatch = savedList.find((s) => s.id === body.serverId) || null;
+        }
+        if (!savedMatch && body?.url) {
+          const reqUrl = String(body.url).trim();
+          savedMatch = savedList.find((s) => s.url === reqUrl) || null;
+        }
+      } catch {
+        // ignore saved lookup failure
+      }
+    }
+
+    const targetUrl = String(body?.url || savedMatch?.url || "").trim();
+    if (!targetUrl) {
       return jsonResponse({ ok: false, error: "MCP server URL is required" }, 400);
     }
     let safeUrl;
     try {
-      safeUrl = assertSafeRemoteUrl(body.url);
+      safeUrl = assertSafeRemoteUrl(targetUrl);
     } catch (urlErr) {
       const msg = urlErr instanceof Error ? urlErr.message : "Invalid MCP server URL";
       const status = msg.includes("not permitted") ? 403 : 400;
@@ -6752,25 +7322,55 @@ async function handleApiMcp(request, env) {
 
     const opts = {
       url: safeUrl,
-      transport: body.transport ?? "streamable-http",
-      authType: body.authType ?? "none",
-      bearerToken: body.bearerToken,
-      customHeaders: body.customHeaders,
-      sessionId: body.sessionId,
+      transport: body.transport ?? savedMatch?.transport ?? "streamable-http",
+      authType: body.authType ?? savedMatch?.authType ?? "none",
+      bearerToken:
+        String(body.bearerToken || "").trim() || String(savedMatch?.bearerToken || "").trim(),
+      customHeaders: body.customHeaders ?? savedMatch?.customHeaders,
+      sessionId: body.sessionId ?? savedMatch?.sessionId,
     };
 
     if (body.action === "connect") {
-      const result = await connectRemoteMcp(opts);
+      const serverMeta = savedMatch || {
+        id: body.serverId,
+        slug: body.slug,
+        name: body.name,
+        url: safeUrl,
+      };
+      const result = await connectSavedOrRemoteMcp(opts, serverMeta, env);
+      if (sessionUser?.sub && savedMatch && getTidbConfig(env).enabled) {
+        if (result.sessionId && result.sessionId !== savedMatch.sessionId) {
+          await upsertUserSavedMcp(env, sessionUser, {
+            ...savedMatch,
+            sessionId: result.sessionId,
+          }).catch(() => {});
+        }
+        await syncServerToolsToTidb(env, sessionUser.sub, savedMatch, result.tools || []).catch(
+          () => {},
+        );
+      }
       return jsonResponse({ ok: true, ...result });
     }
     if (body.action === "disconnect") {
+      if (sessionUser?.sub && savedMatch && getTidbConfig(env).enabled) {
+        await deleteServerToolsFromTidb(env, sessionUser.sub, savedMatch.id).catch(() => {});
+      }
       return jsonResponse({ ok: true, terminated: true });
     }
     if (body.action === "call-tool") {
       if (!body.toolName) {
         return jsonResponse({ ok: false, error: "toolName is required for call-tool" }, 400);
       }
-      const result = await callRemoteMcpTool(opts, body.toolName, body.toolArgs ?? {});
+      const toolName = String(body.toolName).trim();
+      const result = isBuiltinToolName(toolName)
+        ? await executeBuiltinToolByName(
+            toolName,
+            body.toolArgs ?? {},
+            env,
+            sessionUser?.sub || "",
+            opts.bearerToken,
+          )
+        : await callRemoteMcpToolWithSession(opts, toolName, body.toolArgs ?? {});
       return jsonResponse({ ok: true, result });
     }
     return jsonResponse({ ok: false, error: `Unsupported action: ${String(body.action)}` }, 400);
@@ -6809,7 +7409,10 @@ export default {
       }
       try {
         if (request.method === "GET") {
-          const servers = await listUserSavedMcps(env, user.sub);
+          const [servers, toolsByServer] = await Promise.all([
+            listUserSavedMcps(env, user.sub),
+            listUserToolsByServer(env, user.sub).catch(() => new Map()),
+          ]);
           const sanitizedServers = servers.map(
             ({
               id: sid,
@@ -6818,24 +7421,45 @@ export default {
               url,
               transport,
               authType,
-              status,
-              tools,
+              bearerToken,
+              refreshToken,
+              customHeaders,
               resources,
               prompts,
               synced,
-            }) => ({
-              id: sid,
-              slug,
-              name,
-              url,
-              transport,
-              authType,
-              status,
-              tools,
-              resources,
-              prompts,
-              synced,
-            }),
+            }) => {
+              const indexedTools = toolsByServer.get(sid) || [];
+              const builtin = getBuiltinConnectorInfo({ id: sid, slug, url });
+              const hasCredentials = Boolean(
+                String(bearerToken || "").trim() ||
+                  String(refreshToken || "").trim() ||
+                  (customHeaders && Object.keys(customHeaders).length > 0),
+              );
+              const effectiveTools =
+                indexedTools.length > 0
+                  ? indexedTools
+                  : builtin && (hasCredentials || authType === "none")
+                    ? builtin.tools
+                    : [];
+              const effectiveStatus =
+                indexedTools.length > 0 || (builtin && (hasCredentials || authType === "none"))
+                  ? "connected"
+                  : "disconnected";
+              return {
+                id: sid,
+                slug,
+                name,
+                url,
+                transport,
+                authType,
+                hasCredentials,
+                status: effectiveStatus,
+                tools: effectiveTools,
+                resources,
+                prompts,
+                synced,
+              };
+            },
           );
           return jsonResponse({ ok: true, dbConfigured: true, servers: sanitizedServers }, 200, {
             "Cache-Control": "no-store",
@@ -7372,7 +7996,7 @@ export default {
 
       if (getTidbConfig(env).enabled) {
         try {
-          await upsertUserSavedMcp(env, effectiveUser, {
+          const ghSrv = {
             id: `srv-github-oauth-${effectiveUser.sub}`,
             slug: "github-mcp",
             name: `GitHub (@${ghLogin})`,
@@ -7380,7 +8004,24 @@ export default {
             transport: "streamable-http",
             authType: "bearer",
             bearerToken: ghAccessToken,
-          });
+          };
+          await upsertUserSavedMcp(env, effectiveUser, ghSrv);
+          const info = await connectSavedOrRemoteMcp(
+            {
+              url: ghSrv.url,
+              transport: ghSrv.transport,
+              authType: ghSrv.authType,
+              bearerToken: ghAccessToken,
+            },
+            ghSrv,
+            env,
+          ).catch(() => ({ tools: GITHUB_TOOLS }));
+          await syncServerToolsToTidb(
+            env,
+            effectiveUser.sub,
+            ghSrv,
+            info.tools?.length ? info.tools : GITHUB_TOOLS,
+          ).catch(() => {});
         } catch (err) {
           console.error("Failed to persist GitHub OAuth connection to TiDB:", err);
         }

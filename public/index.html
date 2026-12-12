@@ -68,7 +68,10 @@
     <section class="relative overflow-hidden border-b border-zinc-200" style="background: radial-gradient(ellipse at top, rgba(79,70,229,0.10), transparent 62%);">
       <div class="mx-auto max-w-6xl px-4 pb-16 pt-12 text-center sm:px-6 sm:pb-20 sm:pt-16">
         <div class="mb-5 flex justify-center">
-          <img src="/yantra/logo-with-text.png" onerror="this.onerror=null;this.src='/logo-with-text.png'" alt="YANTRA" class="h-32 w-auto select-none object-contain mix-blend-multiply sm:h-40" />
+          <picture>
+            <source srcset="/yantra/logo-with-text-transparent-background.webp" type="image/webp" />
+            <img src="/yantra/logo-with-text-transparent-background.png" onerror="this.onerror=null;this.src='/logo-with-text-transparent-background.png'" alt="YANTRA" width="512" height="534" class="h-32 w-auto select-none object-contain sm:h-40" />
+          </picture>
         </div>
 
         <div class="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50/90 px-3.5 py-1 text-xs font-medium text-indigo-700 shadow-sm">
@@ -302,7 +305,7 @@ hub_load_skill_sh({
       <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 text-xs text-zinc-500 sm:px-6">
         <div class="flex items-center gap-2">
           <img src="/yantra/logo-mark.png" onerror="this.onerror=null;this.src='/logo-mark.png'" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
-          <span>Yantra MCP Hub &middot; Powered by Vidhak</span>
+          <span>Yantra MCP Hub &middot; Powered by <a href="https://vidhak.com">Vidhak</a></span>
         </div>
         <div class="flex items-center gap-4">
           <a href="#agents" class="hover:text-zinc-900">Agents</a>
@@ -325,7 +328,7 @@ hub_load_skill_sh({
             <span class="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">Vidhak</span>
             <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">Cloudflare Edge</span>
           </div>
-          <p class="text-xs text-zinc-500">Powered by Vidhak &middot; Unified MCP Gateway &amp; Agent Skills</p>
+          <p class="text-xs text-zinc-500">Powered by <a href="https://vidhak.com">Vidhak</a> &middot; Unified MCP Gateway &amp; Agent Skills</p>
         </div>
       </div>
 
@@ -698,7 +701,7 @@ hub_load_skill_sh({
       { slug: 'bluesky-mcp', name: 'Bluesky MCP', category: 'Social', description: '[Community] Search Bluesky posts, read feeds, and inspect profiles via AT Protocol / Bluesky MCP.', defaultUrl: 'https://bluesky.bot/api/mcp', transport: 'streamable-http', authType: 'none' },
       { slug: 'postlake-social-mcp', name: 'PostLake Social MCP (X, LinkedIn, YouTube)', category: 'Social', description: '[Hosted] Publish, schedule, and read analytics across X, LinkedIn, Instagram, TikTok, Threads, Bluesky, and YouTube from one MCP endpoint.', defaultUrl: 'https://api.postlake.dev/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'weir-x-reddit-mcp', name: 'X (Twitter) & Reddit MCP (Weir)', category: 'Social', description: '[Community] Read-only search and data access for X (Twitter) and Reddit posts, threads, profiles, and monitors.', defaultUrl: 'https://api.weirapp.io/mcp', transport: 'streamable-http', authType: 'bearer' },
-      { slug: 'x-twitter-bridge', name: 'X (Twitter) MCP (Bridge)', category: 'Social', description: '[Community / Bridge] Connect a self-hosted X/Twitter MCP server via supergateway + Cloudflare Tunnel.', defaultUrl: 'https://your-x-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'x-twitter-bridge', name: 'X (Twitter) MCP (Bridge)', category: 'Social', description: '[Community / Bridge] Connect a self-hosted X/Twitter MCP server via supergateway + Cloudflare Tunnel. Verify publisher before granting account access.', defaultUrl: 'https://your-x-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
       { slug: 'reddit-bridge', name: 'Reddit MCP (Bridge)', category: 'Social', description: '[Community / Bridge] Browse subreddits, posts, and comments via a self-hosted Reddit MCP tunnel.', defaultUrl: 'https://your-reddit-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
       { slug: 'linkedin-bridge', name: 'LinkedIn MCP (Bridge)', category: 'Social', description: '[Community / Bridge] Access LinkedIn profiles, posts, and job search via local/tunnel MCP or Composio.', defaultUrl: 'https://your-linkedin-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
       { slug: 'discord-bridge', name: 'Discord MCP (Bridge)', category: 'Social', description: '[Community / Bridge] Read and send Discord messages, manage channels, and inspect servers via Discord Bot MCP.', defaultUrl: 'https://your-discord-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
@@ -709,6 +712,10 @@ hub_load_skill_sh({
       { slug: 'cloudflare-observability-mcp', name: 'Cloudflare Observability MCP', category: 'Cloud', description: '[Official] Query Cloudflare Workers logs, invocations, and analytics telemetry.', defaultUrl: 'https://observability.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'cloudflare-builds-mcp', name: 'Cloudflare Workers Builds MCP', category: 'Cloud', description: '[Official] Inspect and manage Cloudflare Workers CI builds and build logs.', defaultUrl: 'https://builds.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'cloudflare-radar-mcp', name: 'Cloudflare Radar MCP', category: 'Cloud', description: '[Official] Explore global internet traffic, routing, ASN, and security trends from Cloudflare Radar.', defaultUrl: 'https://radar.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'cloudflare-containers-mcp', name: 'Cloudflare Containers MCP', category: 'Cloud', description: '[Official] Spin up sandbox development environments and run commands via Cloudflare Containers.', defaultUrl: 'https://containers.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'cloudflare-dex-mcp', name: 'Cloudflare DEX MCP', category: 'Cloud', description: '[Official] Get quick insight into critical applications and digital experience for your organization.', defaultUrl: 'https://dex.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'cloudflare-casb-mcp', name: 'Cloudflare One CASB MCP', category: 'Cloud', description: '[Official] Identify SaaS security misconfigurations and safeguard users and data with Cloudflare One CASB.', defaultUrl: 'https://casb.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'cloudflare-agents-sdk-mcp', name: 'Cloudflare Agents SDK Docs MCP', category: 'Cloud', description: '[Official] Token-efficient search of the Cloudflare Agents SDK documentation.', defaultUrl: 'https://agents.cloudflare.com/mcp', transport: 'streamable-http', authType: 'none' },
       { slug: 'vercel-platform-mcp', name: 'Vercel Official MCP', category: 'Cloud', description: '[Official] Manage Vercel projects, deployments, domains, and build logs.', defaultUrl: 'https://mcp.vercel.com', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'netlify-mcp', name: 'Netlify MCP', category: 'Cloud', description: '[Official] Create, deploy, and manage Netlify sites, builds, and environment variables.', defaultUrl: 'https://netlify-mcp.netlify.app/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'render-mcp', name: 'Render MCP', category: 'Cloud', description: '[Official] Deploy and inspect Render web services, databases, and logs.', defaultUrl: 'https://mcp.render.com/mcp', transport: 'streamable-http', authType: 'bearer' },
@@ -717,7 +724,7 @@ hub_load_skill_sh({
       { slug: 'aws-mcp-bridge', name: 'AWS MCP (Bridge)', category: 'Cloud', description: '[Official / Bridge] Expose awslabs.aws-api-mcp-server or Bedrock KB Retrieval over HTTPS via supergateway.', defaultUrl: 'https://your-aws-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
       { slug: 'azure-mcp-bridge', name: 'Azure MCP (Bridge)', category: 'Cloud', description: '[Official / Bridge] Expose Microsoft @azure/mcp (Storage, Cosmos DB, AKS, Azure CLI) over HTTPS via supergateway.', defaultUrl: 'https://your-azure-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
       { slug: 'gcp-mcp-bridge', name: 'Google Cloud MCP (Bridge)', category: 'Cloud', description: '[Official / Bridge] Manage Compute Engine, GKE, BigQuery, and Cloud Run via Google Cloud MCP tunnel.', defaultUrl: 'https://your-gcp-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
-      { slug: 'github-mcp', name: 'GitHub Full MCP (Repos + Workflows)', category: 'Developer', description: '[Official] Manage repos, files, branches, PRs, issues, and GitHub Actions workflows via Yantra MCP.', defaultUrl: 'https://api.githubcopilot.com/mcp/', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'github-remote-mcp', name: 'GitHub MCP', category: 'Developer', description: '[Official] Manage repositories, pull requests, issues, Actions, and code search via remote GitHub MCP.', defaultUrl: 'https://api.githubcopilot.com/mcp/', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'gitlab-mcp', name: 'GitLab MCP', category: 'Developer', description: '[Official] Manage GitLab projects, issues, merge requests, and CI/CD pipelines.', defaultUrl: 'https://gitlab.com/api/v4/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'sentry-mcp', name: 'Sentry MCP', category: 'Developer', description: '[Official] Inspect Sentry issues, stack traces, and releases across your projects.', defaultUrl: 'https://mcp.sentry.dev/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'rootly-mcp', name: 'Rootly MCP', category: 'Developer', description: '[Official] Manage Rootly incidents, alerts, postmortems, and on-call schedules.', defaultUrl: 'https://mcp.rootly.com/mcp', transport: 'streamable-http', authType: 'bearer' },
@@ -743,16 +750,16 @@ hub_load_skill_sh({
       { slug: 'gmail-mcp-bridge', name: 'Gmail MCP (Bridge)', category: 'Productivity', description: '[Community / Bridge] Search threads, read messages, and create drafts (or use Composio MCP).', defaultUrl: 'https://your-gmail-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
       { slug: 'gdrive-mcp-bridge', name: 'Google Drive MCP (Bridge)', category: 'Productivity', description: '[Community / Bridge] Search and read Google Drive files and Docs (or use Composio MCP).', defaultUrl: 'https://your-gdrive-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
       { slug: 'blogger-mcp', name: 'Google Blogger MCP', category: 'Productivity', description: '[Official / Built-in] Manage Google Blogger blogs and posts (list, create, update, publish) via one-click Google OAuth in Yantra.', defaultUrl: 'https://blogger.googleapis.com/v3', transport: 'streamable-http', authType: 'bearer' },
-      { slug: 'google-forms-mcp', name: 'Google Forms MCP', category: 'Productivity', description: '[Official / Built-in] Create Google Forms, add/update questions, and read responses via forms.googleapis.com/v1 and Google OAuth in Yantra.', defaultUrl: 'https://forms.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
-      { slug: 'google-docs-mcp', name: 'Google Docs MCP', category: 'Productivity', description: '[Official / Built-in] Create, read, and edit Google Docs documents via docs.googleapis.com/v1 and Google OAuth in Yantra.', defaultUrl: 'https://docs.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
-      { slug: 'google-apps-script-mcp', name: 'Google Apps Script MCP', category: 'Productivity', description: '[Official / Built-in] Create, read, update, and run Google Apps Script projects via script.googleapis.com/v1 and Google OAuth in Yantra.', defaultUrl: 'https://script.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
-      { slug: 'google-sheets-mcp', name: 'Google Sheets MCP', category: 'Productivity', description: '[Official / Built-in] Create spreadsheets, read/write cell ranges, and batch-update sheets via sheets.googleapis.com/v4 and Google OAuth in Yantra.', defaultUrl: 'https://sheets.googleapis.com/v4', transport: 'streamable-http', authType: 'bearer' },
-      { slug: 'google-slides-mcp', name: 'Google Slides MCP', category: 'Productivity', description: '[Official / Built-in] Create presentations, read slides, and batch-update decks via slides.googleapis.com/v1 and Google OAuth in Yantra.', defaultUrl: 'https://slides.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'google-forms-mcp', name: 'Google Forms MCP', category: 'Productivity', description: '[Official / Built-in] Create Google Forms, add questions, manage quiz/publish settings, and read responses via forms.googleapis.com/v1 and one-click Google OAuth in Yantra.', defaultUrl: 'https://forms.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'google-docs-mcp', name: 'Google Docs MCP', category: 'Productivity', description: '[Official / Built-in] Create, read, and edit Google Docs documents via docs.googleapis.com/v1 and one-click Google OAuth in Yantra.', defaultUrl: 'https://docs.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'google-apps-script-mcp', name: 'Google Apps Script MCP', category: 'Productivity', description: '[Official / Built-in] Create, read, update, and run Google Apps Script projects and deployments via script.googleapis.com/v1 and one-click Google OAuth in Yantra.', defaultUrl: 'https://script.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'google-sheets-mcp', name: 'Google Sheets MCP', category: 'Productivity', description: '[Official / Built-in] Create spreadsheets, read/write cell ranges, and batch-update sheets via sheets.googleapis.com/v4 and one-click Google OAuth in Yantra.', defaultUrl: 'https://sheets.googleapis.com/v4', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'google-slides-mcp', name: 'Google Slides MCP', category: 'Productivity', description: '[Official / Built-in] Create presentations, read slides, and batch-update decks via slides.googleapis.com/v1 and one-click Google OAuth in Yantra.', defaultUrl: 'https://slides.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'wikimedia-commons-mcp', name: 'Wikimedia Commons MCP', category: 'Media', description: '[Official / Built-in] Search Wikimedia Commons media files, retrieve direct file URLs, licenses, and attribution metadata, and browse categories via commons.wikimedia.org.', defaultUrl: 'https://commons.wikimedia.org/w/api.php', transport: 'streamable-http', authType: 'none' },
-      { slug: 'unsplash-mcp', name: 'Unsplash MCP', category: 'Media', description: '[Official / Built-in] Search high-res Unsplash photos & collections, pull random photos, and retrieve attribution via api.unsplash.com.', defaultUrl: 'https://api.unsplash.com', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'unsplash-mcp', name: 'Unsplash MCP', category: 'Media', description: '[Official / Built-in] Search high-resolution photos & collections, pull random images, retrieve EXIF/attribution metadata, and trigger download tracking via api.unsplash.com.', defaultUrl: 'https://api.unsplash.com', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'razorpay-mcp', name: 'Razorpay MCP', category: 'Payments', description: '[Official] Create and track Razorpay payments, Payment Links, orders, refunds, settlements, payouts, and QR codes.', defaultUrl: 'https://mcp.razorpay.com/mcp', transport: 'streamable-http', authType: 'bearer' },
-      { slug: 'tavily-mcp', name: 'Tavily MCP', category: 'AI', description: '[Official] Real-time AI web search, content extraction, site crawl, map, and research via Tavily remote MCP.', defaultUrl: 'https://mcp.tavily.com/mcp/', transport: 'streamable-http', authType: 'bearer' },
-      { slug: 'serpapi-mcp', name: 'SerpApi MCP', category: 'AI', description: '[Official] Multi-engine live search (Google, Bing, Yahoo, DuckDuckGo, YouTube, eBay) via SerpApi MCP.', defaultUrl: 'https://mcp.serpapi.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'tavily-mcp', name: 'Tavily MCP', category: 'AI', description: '[Official] Real-time AI web search, content extraction, site crawl, map, and research via Tavily\'s remote MCP server.', defaultUrl: 'https://mcp.tavily.com/mcp/', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'serpapi-mcp', name: 'SerpApi MCP', category: 'AI', description: '[Official] Multi-engine live search (Google, Bing, Yahoo, DuckDuckGo, YouTube, eBay) with structured JSON & Markdown responses via SerpApi MCP.', defaultUrl: 'https://mcp.serpapi.com/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'huggingface-mcp', name: 'Hugging Face MCP', category: 'AI', description: '[Official] Search models, datasets, Spaces, and papers, and invoke Gradio Spaces via Hugging Face MCP.', defaultUrl: 'https://huggingface.co/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'exa-mcp', name: 'Exa Search MCP', category: 'AI', description: '[Official] Neural web search and research returning clean, full-page contents.', defaultUrl: 'https://mcp.exa.ai/mcp', transport: 'streamable-http', authType: 'none' },
       { slug: 'brightdata-mcp', name: 'Bright Data MCP', category: 'AI', description: '[Official] Web scraping, structured extraction, and SERP data through a managed proxy network.', defaultUrl: 'https://mcp.brightdata.com/mcp', transport: 'streamable-http', authType: 'bearer' },
@@ -900,6 +907,7 @@ hub_load_skill_sh({
               <span class="shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${badgeClass}">${escapeHtml(s.status)}</span>
             </div>
           </button>
+          ${s.lastError ? `<p class="mt-2 truncate rounded bg-rose-50 px-2 py-1 text-[11px] text-rose-700" title="${escapeHtml(s.lastError)}">${escapeHtml(s.lastError)}</p>` : ''}
           <div class="mt-3 flex items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 text-xs text-zinc-600">
             <span>${(s.tools || []).length} tools</span>
             <div class="flex items-center gap-2">
@@ -1115,6 +1123,19 @@ hub_load_skill_sh({
         s.sessionId = undefined;
         saveState();
         render();
+        fetch(API_BASE, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({
+            action: 'disconnect',
+            serverId: s.id,
+            url: s.url,
+            transport: s.transport,
+            authType: s.authType,
+            sessionId: s.sessionId
+          })
+        }).catch(() => {});
       } else {
         await connectServer(id);
       }
@@ -1146,8 +1167,12 @@ hub_load_skill_sh({
         const res = await fetch(API_BASE, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
           body: JSON.stringify({
             action: 'connect',
+            serverId: s.id,
+            slug: s.slug,
+            name: s.name,
             url: s.url,
             transport: s.transport,
             authType: s.authType,
@@ -1180,8 +1205,11 @@ hub_load_skill_sh({
         const res = await fetch(API_BASE, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
           body: JSON.stringify({
             action: 'call-tool',
+            serverId: s.id,
+            slug: s.slug,
             url: s.url,
             transport: s.transport,
             authType: s.authType,
@@ -1337,12 +1365,14 @@ hub_load_skill_sh({
       }
       saveState();
       if (currentUser && dbConfigured) {
-        fetch(`${API_PREFIX}/servers`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'same-origin',
-          body: JSON.stringify(nextSrv)
-        }).catch(() => {});
+        try {
+          await fetch(`${API_PREFIX}/servers`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify(nextSrv)
+          });
+        } catch {}
       }
       closeModal();
       await connectServer(nextSrv.id);
@@ -1566,10 +1596,32 @@ hub_load_skill_sh({
       if (!currentUser || !dbConfigured) return false;
       let loadedServers = false;
       try {
+        let localById = new Map();
+        try {
+          const rawLocal = localStorage.getItem(getStorageKey());
+          const parsedLocal = rawLocal ? JSON.parse(rawLocal) : [];
+          if (Array.isArray(parsedLocal)) {
+            localById = new Map(parsedLocal.map((item) => [item.id, item]));
+          }
+        } catch {}
         const res = await fetch(`${API_PREFIX}/servers`, { credentials: 'same-origin' });
         const data = await res.json();
         if (res.ok && data.ok && Array.isArray(data.servers) && data.servers.length > 0) {
-          servers = data.servers;
+          servers = data.servers.map((srv) => {
+            const localMatch = localById.get(srv.id);
+            if (srv.status !== 'connected' && (!srv.tools || srv.tools.length === 0) && localMatch?.status === 'connected') {
+              return {
+                ...srv,
+                status: localMatch.status,
+                sessionId: localMatch.sessionId,
+                serverInfo: localMatch.serverInfo,
+                tools: localMatch.tools || [],
+                resources: localMatch.resources || [],
+                prompts: localMatch.prompts || []
+              };
+            }
+            return srv;
+          });
           if (!selectedServerId) selectedServerId = servers[0].id;
           saveState();
           loadedServers = true;
@@ -2022,6 +2074,33 @@ hub_load_skill_sh({
       }
       const loadedFromCloud = await syncCloudData();
       if (!loadedFromCloud) loadState();
+      const oauthTargetSlug = gh
+        ? 'github-mcp'
+        : params.get('blogger_connected')
+          ? 'blogger-mcp'
+          : gf
+            ? 'google-forms-mcp'
+            : gd
+              ? 'google-docs-mcp'
+              : gas
+                ? 'google-apps-script-mcp'
+                : gs
+                  ? 'google-sheets-mcp'
+                  : gsl
+                    ? 'google-slides-mcp'
+                    : '';
+      if (oauthTargetSlug) {
+        const oauthServer = servers.find((s) =>
+          s.slug === oauthTargetSlug ||
+          (oauthTargetSlug === 'github-mcp' && (s.id?.startsWith('srv-github-') || s.url?.includes('github')))
+        );
+        if (oauthServer) {
+          selectedServerId = oauthServer.id;
+          if (oauthServer.status !== 'connected' || !(oauthServer.tools?.length)) {
+            await connectServer(oauthServer.id);
+          }
+        }
+      }
       try {
         const cRes = await fetch(`${API_PREFIX}/catalog`, { cache: 'no-store' });
         if (cRes.ok) {

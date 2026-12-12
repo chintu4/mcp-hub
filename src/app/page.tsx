@@ -1309,7 +1309,7 @@ export default function McpHubPage() {
                 </Badge>
               </div>
               <p className="text-xs text-zinc-500">
-                Powered by Vidhak &middot; B2C &amp; B2B MCP Gateway
+                Powered by <a href="https://vidhak.com">Vidhak</a> &middot; B2C &amp; B2B MCP Gateway
               </p>
             </div>
           </div>

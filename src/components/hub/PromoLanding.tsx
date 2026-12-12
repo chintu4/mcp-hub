@@ -96,7 +96,7 @@ export default function PromoLanding({ apiBase, returnToPath }: PromoLandingProp
   const loginHref = `${apiBase}/oauth/google/login?return_to=${encodeURIComponent(returnToPath)}`;
   const basePrefix = apiBase.replace(/\/api$/, "");
   const mcpPath = `${basePrefix}/mcp`;
-  const logoWithTextSrc = `${basePrefix}/logo-with-text.png`;
+  const logoWithTextSrc = `${basePrefix}/logo-with-text-transparent-background.png`;
   const logoMarkSrc = `${basePrefix}/logo-mark.png`;
 
   const [gatewayUrl, setGatewayUrl] = useState(mcpPath);
@@ -199,11 +199,19 @@ export default function PromoLanding({ apiBase, returnToPath }: PromoLandingProp
           <div className="mx-auto max-w-6xl px-4 pb-16 pt-12 text-center sm:px-6 sm:pb-20 sm:pt-16">
             {/* Brand Logo with Text */}
             <div className="mb-5 flex justify-center">
-              <img
-                src={logoWithTextSrc}
-                alt="YANTRA"
-                className="h-32 w-auto select-none object-contain mix-blend-multiply sm:h-40"
-              />
+              <picture>
+                <source
+                  srcSet={`${basePrefix}/logo-with-text-transparent-background.webp`}
+                  type="image/webp"
+                />
+                <img
+                  src={logoWithTextSrc}
+                  alt="YANTRA"
+                  width={512}
+                  height={534}
+                  className="h-32 w-auto select-none object-contain sm:h-40"
+                />
+              </picture>
             </div>
 
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50/90 px-3.5 py-1 text-xs font-medium text-indigo-700 shadow-sm">
@@ -701,7 +709,7 @@ hub_load_skill_sh({
               width={20}
               height={20}
             />
-            <span>Yantra MCP Hub &middot; Powered by Vidhak</span>
+            <span>Yantra MCP Hub &middot; Powered by <a href="https://vidhak.com">Vidhak</a></span>
           </div>
           <div className="flex items-center gap-4">
             <a href="#agents" className="hover:text-zinc-900">

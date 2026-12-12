@@ -441,7 +441,7 @@ async function withLegacySseSession<T>(
       const ct = postRes.headers.get("content-type") || "";
       const directText = await postRes.text().catch(() => "");
       if (postRes.status === 200 && directText.trim()) {
-        let directRpc: JsonRpcResponse<R> | null = null;
+        let directRpc: JsonRpcResponse<R> | null;
         if (ct.includes("text/event-stream") || directText.includes("data:")) {
           directRpc = parseSsePayloads<R>(directText);
         } else {
