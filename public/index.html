@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Yantra — Unified MCP Hub</title>
-  <meta name="description" content="Connect, inspect, and invoke remote Model Context Protocol (MCP) servers through a unified Streamable HTTP gateway." />
+  <title>Vidhak · Yantra — Connect &amp; Manage Your MCP Servers</title>
+  <meta name="description" content="Connect, inspect, and invoke remote Model Context Protocol (MCP) servers and reusable AI skills through a unified Streamable HTTP gateway." />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
-            theme: {
+      theme: {
         extend: {
           colors: {
             zinc: { 950: '#09090b', 900: '#18181b', 850: '#1f1f23', 800: '#27272a' }
@@ -24,215 +24,355 @@
     pre { scrollbar-width: thin; scrollbar-color: #d4d4d8 transparent; }
     dialog:modal { overscroll-behavior: contain; }
     dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
+    @media (prefers-reduced-motion: no-preference) {
+      :where(button):active:not(:disabled) { scale: 0.98; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-spin { animation: none; }
+    }
   </style>
 </head>
 <body class="min-h-screen bg-white text-zinc-900 antialiased">
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-indigo-600 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-md">Skip to main content</a>
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-6 border-b border-zinc-200">
-      <div>
-        <div class="flex items-center gap-2.5">
-          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-600 font-bold text-sm">Y</span>
-          <h1 class="text-xl font-semibold tracking-tight text-zinc-900">Yantra MCP Hub</h1>
-          <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Cloudflare Edge</span>
+
+  <header class="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200 font-bold text-sm" aria-hidden="true">Y</div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-semibold tracking-tight text-zinc-900">Yantra MCP Hub</h1>
+            <span class="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">Vidhak</span>
+            <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">Cloudflare Edge</span>
+          </div>
+          <p class="text-xs text-zinc-500">Powered by Vidhak &middot; Unified MCP Gateway &amp; Agent Skills</p>
         </div>
-        <p class="text-sm text-zinc-600 mt-1">Unified Model Context Protocol gateway &amp; inspector</p>
       </div>
+
       <div class="flex flex-wrap items-center gap-2">
         <div id="authArea" class="flex items-center gap-2">
-          <a href="/yantra/api/oauth/google/login" id="googleSignInBtn" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-900 text-sm font-medium transition shadow-sm">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/></svg>
+          <a href="/yantra/api/oauth/google/login" id="googleSignInBtn" class="inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-900 shadow-sm transition hover:bg-zinc-50">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/></svg>
             Sign in with Google
           </a>
         </div>
-        <a href="/yantra/pricing" class="px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-700 text-sm font-medium transition">Pricing</a>
-        <button type="button" data-action="open-modal" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition">
+        <a href="/yantra/pricing" class="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50">Pricing</a>
+        <button type="button" data-action="toggle-json" class="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50">
+          Import / Export
+        </button>
+        <button type="button" data-action="open-modal" class="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-indigo-500">
           + Add MCP Server
         </button>
-        <button type="button" data-action="toggle-json" class="px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-100 border border-zinc-300 text-zinc-800 text-sm font-medium transition">
-          Import / Export mcp.json
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1" class="mx-auto max-w-7xl space-y-8 bg-white px-4 py-6 sm:px-6">
+    <div id="statusBanner" role="status" class="hidden flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
+      <span id="statusBannerText"></span>
+      <button type="button" data-action="dismiss-banner" aria-label="Dismiss notification" class="inline-flex h-6 w-6 items-center justify-center rounded text-emerald-700 hover:bg-emerald-100">✕</button>
+    </div>
+
+    <section class="rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50/70 via-white to-emerald-50/50 p-5 shadow-sm">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-1.5 rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+            No Technical Setup Needed
+          </div>
+          <h2 class="text-base font-semibold text-zinc-900">What do you want your AI to do today?</h2>
+          <p class="text-xs text-zinc-600">Search an app below, connect in one click, or create a plain-English skill that your AI follows automatically.</p>
+        </div>
+        <form id="quickGoalForm" class="flex w-full max-w-md gap-2">
+          <input id="quickGoalInput" type="text" aria-label="Search an app or workflow goal" placeholder="e.g. Gmail, GitHub, Slack, Search web..." class="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none" />
+          <button type="submit" class="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500">Find App</button>
+        </form>
+      </div>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button type="button" data-quick-template="exa-mcp" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50">
+          1-Click Public Web Search (No Login)
+        </button>
+        <button type="button" data-quick-template="deepwiki-mcp" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50">
+          1-Click GitHub Docs Reader (No Login)
+        </button>
+        <button type="button" data-quick-template="composio-mcp" class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
+          Connect 250+ Apps (Composio)
+        </button>
+        <button type="button" data-action="open-skill-modal" class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100">
+          + Teach AI a New Skill
         </button>
       </div>
-    </header>
+    </section>
 
-    <main id="main-content" tabindex="-1">
-    <section class="mt-6 rounded-xl bg-white border border-zinc-200 p-4 sm:p-5">
-      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <section class="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <div class="flex items-center gap-2">
-            <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+            <span class="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true"></span>
             <h2 class="text-sm font-semibold text-zinc-900">Unified Streamable HTTP MCP Endpoint</h2>
           </div>
-          <p class="text-xs text-zinc-600 mt-1">Use this endpoint in Sarvam, Claude Desktop, Cursor, or any MCP client to discover and invoke connected tools.</p>
+          <p class="mt-1 text-xs text-zinc-600">Use this endpoint in Zed, Claude Desktop, Cursor, or any MCP client to discover and invoke connected tools.</p>
         </div>
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          <code id="gatewayUrl" class="px-3 py-2 rounded-lg bg-zinc-50 border border-zinc-200 text-xs sm:text-sm text-indigo-600 font-mono select-all">/yantra/mcp</code>
-          <button type="button" data-action="copy-gateway-url" class="px-3.5 py-2 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-xs font-medium text-zinc-900 transition whitespace-nowrap">
+        <div class="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+          <code id="gatewayUrl" class="select-all rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-xs text-indigo-600 sm:text-sm">/yantra/mcp</code>
+          <button type="button" data-action="copy-gateway-url" class="whitespace-nowrap rounded-lg bg-zinc-100 px-3.5 py-2 text-xs font-medium text-zinc-900 transition hover:bg-zinc-200">
             Copy URL
           </button>
         </div>
       </div>
     </section>
 
-    <section id="jsonPanel" class="hidden mt-6 rounded-xl bg-white border border-zinc-200 p-5">
-      <div class="flex items-center justify-between mb-3">
+    <section id="jsonPanel" class="hidden rounded-xl border border-zinc-200 bg-white p-5">
+      <div class="mb-3 flex items-center justify-between">
         <h3 class="text-sm font-semibold text-zinc-900">mcp.json Configuration</h3>
         <button type="button" data-action="toggle-json" class="text-xs text-zinc-600 hover:text-zinc-900">Close</button>
       </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
-          <div class="flex items-center justify-between mb-1.5">
+          <div class="mb-1.5 flex items-center justify-between gap-2">
             <span class="text-xs text-zinc-600">Exported Config</span>
-            <button type="button" data-action="copy-export-json" class="text-xs text-indigo-600 hover:text-indigo-600">Copy JSON</button>
+            <div class="flex items-center gap-3">
+              <label class="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-zinc-600">
+                <input id="includeSecretsToggle" type="checkbox" class="rounded border-zinc-300 text-indigo-600" />
+                Include secrets
+              </label>
+              <button type="button" data-action="copy-export-json" class="text-xs font-medium text-indigo-600 hover:underline">Copy JSON</button>
+            </div>
           </div>
-          <pre id="exportJsonBox" class="h-44 overflow-auto rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-xs text-zinc-700 font-mono"></pre>
+          <pre id="exportJsonBox" class="h-44 overflow-auto rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-mono text-xs text-zinc-700"></pre>
         </div>
         <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="text-xs text-zinc-600">Paste mcp.json to Import</span>
-            <button type="button" data-action="import-mcp-json" class="text-xs text-emerald-700 hover:text-emerald-700 font-medium">Import Servers</button>
+          <div class="mb-1.5 flex items-center justify-between">
+            <label for="importJsonBox" class="text-xs text-zinc-600">Paste mcp.json to Import</label>
+            <button type="button" data-action="import-mcp-json" class="text-xs font-medium text-emerald-700 hover:underline">Import Servers</button>
           </div>
-          <textarea id="importJsonBox" placeholder='{"mcpServers": {"bluesky": {"url": "https://bluesky.bot/api/mcp"}}}' class="w-full h-44 rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-xs text-zinc-800 font-mono focus:outline-none focus:border-indigo-500"></textarea>
+          <div id="importJsonError" role="alert" class="hidden mb-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"></div>
+          <textarea id="importJsonBox" placeholder='{"mcpServers": {"bluesky": {"url": "https://bluesky.bot/api/mcp"}}}' class="h-44 w-full rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-mono text-xs text-zinc-800 focus:border-indigo-500 focus:outline-none"></textarea>
         </div>
       </div>
     </section>
 
-    <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <div class="lg:col-span-5 space-y-4">
+    <section class="grid gap-4 sm:grid-cols-4">
+      <div class="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+        <p class="text-xs font-medium text-zinc-500">Configured MCPs</p>
+        <p id="statTotal" class="mt-1 text-2xl font-semibold text-zinc-900">0</p>
+      </div>
+      <div class="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+        <p class="text-xs font-medium text-zinc-500">Connected</p>
+        <p id="statConnected" class="mt-1 text-2xl font-semibold text-emerald-600">0</p>
+      </div>
+      <div class="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+        <p class="text-xs font-medium text-zinc-500">Active Tools</p>
+        <p id="statTools" class="mt-1 text-2xl font-semibold text-indigo-600">0</p>
+      </div>
+      <div class="flex flex-col justify-center gap-2 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+        <button type="button" data-action="connect-all" class="inline-flex items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100">Connect All</button>
+        <button type="button" data-action="disconnect-all" class="inline-flex items-center justify-center rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50">Disconnect All</button>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div class="space-y-4 lg:col-span-5">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-zinc-800">Configured MCP Servers (<span id="serverCount">0</span>)</h2>
+          <h2 class="text-sm font-semibold text-zinc-900">Your MCP Servers (<span id="serverCount">0</span>)</h2>
+          <span id="storageModeLabel" class="text-xs text-zinc-500">Saved locally</span>
         </div>
         <div id="serversList" class="space-y-3"></div>
       </div>
 
       <div class="lg:col-span-7">
-        <div id="inspectorEmpty" class="rounded-xl bg-zinc-50 border border-zinc-200 p-10 text-center">
+        <div id="inspectorEmpty" class="rounded-xl border border-zinc-200 bg-zinc-50 p-10 text-center">
           <p class="text-sm font-medium text-zinc-700">Select or connect an MCP server to inspect</p>
-          <p class="text-xs text-zinc-500 mt-1">View discovered tools, resources, and prompts, or execute JSON-RPC tool calls live.</p>
+          <p class="mt-1 text-xs text-zinc-500">View discovered tools, resources, and prompts, or execute JSON-RPC tool calls live.</p>
         </div>
 
-        <div id="inspectorPanel" class="hidden rounded-xl bg-white border border-zinc-200 p-5 space-y-5">
-          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-zinc-200">
-            <div>
-              <h3 id="inspName" class="text-base font-semibold text-zinc-900">Server</h3>
-              <p id="inspMeta" class="text-xs text-zinc-600 font-mono mt-0.5 break-all"></p>
+        <div id="inspectorPanel" class="hidden space-y-5 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4">
+            <div class="min-w-0 flex-1">
+              <h3 id="inspName" class="truncate text-base font-semibold text-zinc-900">Server</h3>
+              <p id="inspMeta" class="mt-0.5 break-all font-mono text-xs text-zinc-500"></p>
             </div>
-            <div class="flex items-center gap-2">
-              <button type="button" id="inspConnectBtn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-medium text-white">Connect</button>
-              <button type="button" id="inspDeleteBtn" class="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-red-50 hover:text-red-700 text-xs font-medium text-zinc-700">Remove</button>
+            <div class="flex shrink-0 items-center gap-2">
+              <button type="button" id="inspConnectBtn" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500">Connect</button>
+              <button type="button" id="inspDeleteBtn" class="rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-rose-50 hover:text-rose-700">Remove</button>
             </div>
           </div>
 
-          <div id="inspError" class="hidden rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-700 font-mono"></div>
+          <div id="inspError" role="alert" class="hidden rounded-lg border border-rose-200 bg-rose-50 p-3 font-mono text-xs text-rose-700"></div>
 
-          <div>
-            <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-2">Tools (<span id="toolCount">0</span>)</h4>
-            <div id="toolsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1"></div>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div role="tablist" aria-label="Server capabilities" class="flex gap-1 overflow-x-auto rounded-lg bg-zinc-100 p-1">
+              <button type="button" role="tab" data-insp-tab="tools" aria-selected="true" class="shrink-0 rounded-md border-b-2 border-indigo-600 bg-white px-3 py-1 text-xs font-medium text-zinc-900 shadow-sm">Tools (<span id="toolCount">0</span>)</button>
+              <button type="button" role="tab" data-insp-tab="resources" aria-selected="false" class="shrink-0 rounded-md border-b-2 border-transparent px-3 py-1 text-xs font-medium text-zinc-600 hover:text-zinc-900">Resources (<span id="resourceCount">0</span>)</button>
+              <button type="button" role="tab" data-insp-tab="prompts" aria-selected="false" class="shrink-0 rounded-md border-b-2 border-transparent px-3 py-1 text-xs font-medium text-zinc-600 hover:text-zinc-900">Prompts (<span id="promptCount">0</span>)</button>
+            </div>
+            <input id="toolSearchInput" type="text" aria-label="Filter tools" placeholder="Filter tools..." class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none sm:w-52" />
           </div>
 
-          <div id="toolRunner" class="hidden pt-4 border-t border-zinc-200 space-y-3">
-            <div class="flex items-center justify-between">
-              <div>
-                <span class="text-xs text-zinc-600">Selected Tool:</span>
-                <span id="runToolName" class="ml-1.5 text-sm font-mono font-semibold text-indigo-600"></span>
+          <div id="toolsTabPanel" role="tabpanel">
+            <div class="grid gap-4 md:grid-cols-2">
+              <div id="toolsGrid" class="max-h-96 space-y-2 overflow-y-auto pr-1"></div>
+              <div id="toolRunner" class="hidden space-y-3 rounded-lg border border-zinc-200 bg-zinc-50/70 p-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span id="runToolName" class="font-mono text-xs font-semibold text-zinc-900"></span>
+                  <button type="button" data-action="execute-tool" id="runToolBtn" class="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-500">Run</button>
+                </div>
+                <p id="runToolDesc" class="text-xs text-zinc-600"></p>
+                <div id="suggestedSkillsBox" class="hidden rounded-md border border-indigo-200 bg-indigo-50/70 p-2 text-[11px] text-indigo-900">
+                  <p class="font-semibold">Suggested Skills for this MCP / Tool:</p>
+                  <ul id="suggestedSkillsList" class="mt-1 space-y-1"></ul>
+                </div>
+                <div>
+                  <label for="runToolArgs" class="mb-1 block text-[11px] font-medium text-zinc-600">Arguments (JSON)</label>
+                  <textarea id="runToolArgs" rows="4" class="w-full rounded-md border border-zinc-200 bg-white p-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none">{}</textarea>
+                </div>
+                <div role="status" aria-live="polite">
+                  <p class="mb-1 block text-[11px] font-medium text-zinc-600">Response</p>
+                  <pre id="runToolOutput" class="max-h-44 overflow-auto rounded-md border border-zinc-200 bg-white p-2 font-mono text-[11px] text-emerald-700">Ready.</pre>
+                </div>
               </div>
-              <button type="button" data-action="execute-tool" id="runToolBtn" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white">
-                Run Tool
-              </button>
-            </div>
-            <p id="runToolDesc" class="text-xs text-zinc-600"></p>
-            <div>
-              <label for="runToolArgs" class="block text-xs text-zinc-600 mb-1">Arguments (JSON)</label>
-              <textarea id="runToolArgs" rows="4" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 p-2.5 text-xs font-mono text-zinc-800 focus:outline-none focus:border-indigo-500">{}</textarea>
-            </div>
-            <div>
-              <p class="block text-xs text-zinc-600 mb-1">Response</p>
-              <pre id="runToolOutput" class="max-h-64 overflow-auto rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-xs font-mono text-emerald-700">Ready.</pre>
             </div>
           </div>
-        </div>
-      </div>
-    </div>
 
-    <section class="mt-10 pt-8 border-t border-zinc-200 space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h2 class="text-base font-semibold text-zinc-900">MCP Integration Catalog (<span id="catalogCount">0</span>)</h2>
-          <p class="text-xs text-zinc-600 mt-0.5">Search and quick-add templates across Aggregators, Social, Cloud, Developer, Databases, Productivity, AI, and Bridges.</p>
+          <div id="resourcesTabPanel" role="tabpanel" class="hidden space-y-2"></div>
+          <div id="promptsTabPanel" role="tabpanel" class="hidden space-y-2"></div>
         </div>
-        <input
-          id="catalogSearchInput"
-          type="text"
-          aria-label="Search MCP integration catalog"
-          placeholder="Search MCPs (e.g. supabase, vercel, github, exa)..."
-          class="w-full sm:w-72 rounded-lg bg-white border border-zinc-300 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-500 focus:outline-none focus:border-indigo-500"
-        />
       </div>
-      <div id="catalogCategories" class="flex flex-wrap gap-1.5"></div>
-      <div id="catalogGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
     </section>
-    </main>
-  </div>
 
-  <dialog id="serverModal" closedby="any" aria-labelledby="serverModalTitle" class="m-auto w-full max-w-md rounded-xl bg-white border border-zinc-200 p-6 space-y-4 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm">
-    <div class="flex items-center justify-between">
+    <section class="space-y-4 border-t border-zinc-200 pt-8">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-semibold text-zinc-900">Agent Skills &amp; Playbooks (<span id="skillsCount">0</span>)</h2>
+          <p class="text-xs text-zinc-500">Teach your AI reusable skills. Attach a skill to one or more MCPs/tools (auto-suggested when used) or keep it independent on its own.</p>
+        </div>
+        <button type="button" data-action="open-skill-modal" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500">+ New Skill</button>
+      </div>
+      <div id="skillsGrid" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+    </section>
+
+    <section id="catalog-section" class="space-y-4 border-t border-zinc-200 pt-8">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-semibold text-zinc-900">Vidhak Yantra MCP Catalog (<span id="catalogCount">0</span>)</h2>
+          <p class="mt-0.5 text-xs text-zinc-500">Quick-add templates across Aggregators, Social, Cloud, Developer, Databases, Productivity, Payments, AI, and Bridges.</p>
+        </div>
+        <input id="catalogSearchInput" type="text" aria-label="Search MCP integration catalog" placeholder="Search MCPs (e.g. supabase, vercel, github, exa)..." class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none sm:w-72" />
+      </div>
+      <fieldset id="catalogCategories" class="m-0 flex flex-wrap gap-1.5 border-0 p-0" aria-label="Catalog categories"></fieldset>
+      <div id="catalogGrid" class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"></div>
+    </section>
+  </main>
+
+  <dialog id="serverModal" closedby="any" aria-labelledby="serverModalTitle" class="m-auto w-[calc(100%-2rem)] max-w-md space-y-4 rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-sm">
+    <div class="flex items-center justify-between border-b border-zinc-200 pb-3">
       <h3 id="serverModalTitle" class="text-base font-semibold text-zinc-900">Add MCP Server</h3>
-      <button type="button" data-action="close-modal" aria-label="Close modal" class="inline-flex min-h-6 min-w-6 items-center justify-center rounded text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 text-sm">✕</button>
+      <button type="button" data-action="close-modal" aria-label="Close modal" class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900">✕</button>
     </div>
-      <div class="space-y-3">
+    <div id="serverModalError" role="alert" class="hidden rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"></div>
+    <div class="space-y-3">
+      <div>
+        <label for="fName" class="mb-1 block text-xs font-medium text-zinc-700">Server Name</label>
+        <input id="fName" type="text" placeholder="Bluesky MCP" class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none" />
+      </div>
+      <div>
+        <label for="fUrl" class="mb-1 block text-xs font-medium text-zinc-700">MCP Endpoint URL</label>
+        <input id="fUrl" type="url" placeholder="https://bluesky.bot/api/mcp" class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
         <div>
-          <label for="fName" class="block text-xs text-zinc-600 mb-1">Server Name</label>
-          <input id="fName" type="text" placeholder="Bluesky MCP" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:border-indigo-500" />
+          <label for="fTransport" class="mb-1 block text-xs font-medium text-zinc-700">Transport</label>
+          <select id="fTransport" class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900">
+            <option value="streamable-http">Streamable HTTP</option>
+            <option value="sse">SSE</option>
+          </select>
         </div>
         <div>
-          <label for="fUrl" class="block text-xs text-zinc-600 mb-1">MCP Endpoint URL</label>
-          <input id="fUrl" type="url" placeholder="https://bluesky.bot/api/mcp" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm text-zinc-900 font-mono focus:outline-none focus:border-indigo-500" />
+          <label for="fAuthType" class="mb-1 block text-xs font-medium text-zinc-700">Authentication</label>
+          <select id="fAuthType" class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900">
+            <option value="none">None</option>
+            <option value="bearer">Bearer Token</option>
+          </select>
         </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="fTransport" class="block text-xs text-zinc-600 mb-1">Transport</label>
-            <select id="fTransport" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm text-zinc-900">
-              <option value="streamable-http">Streamable HTTP</option>
-              <option value="sse">SSE</option>
-            </select>
-          </div>
-          <div>
-            <label for="fAuthType" class="block text-xs text-zinc-600 mb-1">Authentication</label>
-            <select id="fAuthType" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm text-zinc-900">
-              <option value="none">None</option>
-              <option value="bearer">Bearer Token</option>
-            </select>
-          </div>
+      </div>
+      <div id="fBearerWrap" class="hidden space-y-3">
+        <div>
+          <label for="fBearer" class="mb-1 block text-xs font-medium text-zinc-700">Bearer Token / API Key</label>
+          <input id="fBearer" type="password" placeholder="sk-... or Bearer token" class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none" />
         </div>
-        <div id="fBearerWrap" class="hidden space-y-3">
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <div>
-            <label for="fBearer" class="block text-xs text-zinc-600 mb-1">Bearer Token / API Key</label>
-            <input id="fBearer" type="password" placeholder="sk-... or Bearer token" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm text-zinc-900 font-mono focus:outline-none focus:border-indigo-500" />
+            <label for="fClientId" class="mb-1 block text-xs font-medium text-zinc-700">OAuth Client ID (optional)</label>
+            <input id="fClientId" type="text" placeholder="client_id" class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-1.5 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none" />
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label for="fClientId" class="block text-xs text-zinc-600 mb-1">OAuth Client ID (optional)</label>
-              <input id="fClientId" type="text" placeholder="client_id" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-1.5 text-xs text-zinc-900 font-mono focus:outline-none focus:border-indigo-500" />
-            </div>
-            <div>
-              <label for="fClientSecret" class="block text-xs text-zinc-600 mb-1">OAuth Client Secret (optional)</label>
-              <input id="fClientSecret" type="password" placeholder="client_secret" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-1.5 text-xs text-zinc-900 font-mono focus:outline-none focus:border-indigo-500" />
-            </div>
+          <div>
+            <label for="fClientSecret" class="mb-1 block text-xs font-medium text-zinc-700">OAuth Client Secret (optional)</label>
+            <input id="fClientSecret" type="password" placeholder="client_secret" class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-1.5 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none" />
           </div>
         </div>
       </div>
-      <div class="flex justify-end gap-2 pt-2">
-        <button type="button" data-action="close-modal" class="px-4 py-2 rounded-lg bg-zinc-100 text-xs font-medium text-zinc-700">Cancel</button>
-        <button type="button" data-action="save-server" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white">Save &amp; Connect</button>
+    </div>
+    <div class="flex justify-end gap-2 border-t border-zinc-200 pt-3">
+      <button type="button" data-action="close-modal" class="rounded-lg border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50">Cancel</button>
+      <button type="button" data-action="save-server" class="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500">Save &amp; Connect</button>
+    </div>
+  </dialog>
+
+  <dialog id="skillModal" closedby="any" aria-labelledby="skillModalTitle" class="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-sm">
+    <div class="flex items-center justify-between border-b border-zinc-200 pb-3">
+      <h3 id="skillModalTitle" class="text-base font-semibold text-zinc-900">Teach AI a New Skill</h3>
+      <button type="button" data-action="close-skill-modal" aria-label="Close skill modal" class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900">✕</button>
+    </div>
+    <form id="skillForm" class="mt-4 space-y-4">
+      <div id="skillFormError" role="alert" class="hidden rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"></div>
+      <div>
+        <label for="skName" class="mb-1 block text-xs font-medium text-zinc-700">Skill Name</label>
+        <input id="skName" type="text" placeholder="e.g. Polite Customer Reply, Safe DB Check" class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none" />
       </div>
+      <div>
+        <label for="skDesc" class="mb-1 block text-xs font-medium text-zinc-700">When should the AI use this? (optional)</label>
+        <input id="skDesc" type="text" placeholder="e.g. Whenever replying to a support ticket or email" class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none" />
+      </div>
+      <div>
+        <label for="skInstructions" class="mb-1 block text-xs font-medium text-zinc-700">Step-by-step Instructions (plain English)</label>
+        <textarea id="skInstructions" rows="4" placeholder="Tell the AI what rules, checks, or steps to follow..." class="w-full rounded-lg border border-zinc-200 bg-white p-2.5 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"></textarea>
+      </div>
+      <div>
+        <label for="skTier" class="mb-1 block text-xs font-medium text-zinc-700">Thinking Depth (Skill Tier)</label>
+        <select id="skTier" class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none">
+          <option value="weak">Weak — Quick &amp; light simple check</option>
+          <option value="low" selected>Low — Standard everyday tasks</option>
+          <option value="high">High — Thorough multi-step work</option>
+          <option value="max">Max — Deep careful reasoning / critical actions</option>
+        </select>
+      </div>
+      <fieldset class="space-y-2 border-0 p-0">
+        <legend class="mb-1 block text-xs font-medium text-zinc-700">Link to Apps / MCPs</legend>
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <button type="button" id="skModeIndependent" aria-pressed="true" class="rounded-lg border border-indigo-600 bg-indigo-50 px-3 py-2 text-left text-xs text-indigo-800">
+            <p class="font-semibold">Independent Skill</p>
+            <p class="text-[11px] opacity-80">Works on its own without any MCP</p>
+          </button>
+          <button type="button" id="skModeAttached" aria-pressed="false" class="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-left text-xs text-zinc-700">
+            <p class="font-semibold">Attach to MCP / Tools</p>
+            <p class="text-[11px] opacity-80">Auto-suggested when called</p>
+          </button>
+        </div>
+        <div id="skAttachList" class="hidden max-h-48 space-y-2 overflow-y-auto rounded-lg border border-zinc-200 bg-zinc-50 p-3"></div>
+      </fieldset>
+      <div class="flex justify-end gap-2 border-t border-zinc-200 pt-4">
+        <button type="button" data-action="close-skill-modal" class="rounded-lg border border-zinc-200 px-3.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">Cancel</button>
+        <button type="submit" id="skSubmitBtn" class="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-indigo-500">Create Skill</button>
+      </div>
+    </form>
   </dialog>
 
   <script>
-    const API_BASE = window.location.pathname.startsWith('/yantra') ? '/yantra/api/mcp' : '/api/mcp';
-    const _STORAGE_KEY = 'yantra_mcp_servers_v1';
+    const API_PREFIX = window.location.pathname.startsWith('/yantra') ? '/yantra/api' : '/api';
+    const API_BASE = `${API_PREFIX}/mcp`;
+    const SKILLS_STORAGE_KEY = 'yantra_mcp_skills_v1';
     document.getElementById('gatewayUrl').textContent = `${window.location.origin}/yantra/mcp`;
 
-    const CATALOG = [
+    let CATALOG = [
       { slug: 'composio-mcp', name: 'Composio MCP', category: 'Aggregator', description: '[Official Aggregator] Connect your Composio-hosted MCP endpoint (GitHub, Gmail, Google Drive, Slack, Notion, Linear, X, Reddit, and 250+ apps).', defaultUrl: 'https://mcp.composio.dev/your-server-id', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'zapier-mcp', name: 'Zapier MCP', category: 'Aggregator', description: '[Official Aggregator] Access 7,000+ app actions (Gmail, Slack, Notion, Google Drive, X, LinkedIn, CRM) from a single Zapier MCP endpoint.', defaultUrl: 'https://mcp.zapier.com/api/mcp/s/your-server-key/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'pipedream-mcp', name: 'Pipedream MCP', category: 'Aggregator', description: '[Official Aggregator] Access 2,500+ APIs and 10,000+ prebuilt tools with dedicated remote MCP endpoints.', defaultUrl: 'https://mcp.pipedream.com', transport: 'streamable-http', authType: 'bearer' },
@@ -283,6 +423,8 @@
       { slug: 'slack-mcp-bridge', name: 'Slack MCP (Bridge)', category: 'Productivity', description: '[Community / Bridge] Read channels, post messages, and search threads (or use Composio MCP).', defaultUrl: 'https://your-slack-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
       { slug: 'gmail-mcp-bridge', name: 'Gmail MCP (Bridge)', category: 'Productivity', description: '[Community / Bridge] Search threads, read messages, and create drafts (or use Composio MCP).', defaultUrl: 'https://your-gmail-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
       { slug: 'gdrive-mcp-bridge', name: 'Google Drive MCP (Bridge)', category: 'Productivity', description: '[Community / Bridge] Search and read Google Drive files and Docs (or use Composio MCP).', defaultUrl: 'https://your-gdrive-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'blogger-mcp', name: 'Google Blogger MCP', category: 'Productivity', description: '[Official / Built-in] Manage Google Blogger blogs and posts (list, create, update, publish) via one-click Google OAuth in Yantra.', defaultUrl: 'https://blogger.googleapis.com/v3', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'razorpay-mcp', name: 'Razorpay MCP', category: 'Payments', description: '[Official] Create and track Razorpay payments, Payment Links, orders, refunds, settlements, payouts, and QR codes.', defaultUrl: 'https://mcp.razorpay.com/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'huggingface-mcp', name: 'Hugging Face MCP', category: 'AI', description: '[Official] Search models, datasets, Spaces, and papers, and invoke Gradio Spaces via Hugging Face MCP.', defaultUrl: 'https://huggingface.co/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'exa-mcp', name: 'Exa Search MCP', category: 'AI', description: '[Official] Neural web search and research returning clean, full-page contents.', defaultUrl: 'https://mcp.exa.ai/mcp', transport: 'streamable-http', authType: 'none' },
       { slug: 'brightdata-mcp', name: 'Bright Data MCP', category: 'AI', description: '[Official] Web scraping, structured extraction, and SERP data through a managed proxy network.', defaultUrl: 'https://mcp.brightdata.com/mcp', transport: 'streamable-http', authType: 'bearer' },
@@ -294,16 +436,46 @@
     ];
 
     let servers = [];
+    let skills = [];
     let selectedServerId = null;
     let selectedTool = null;
+    let activeInspectorTab = 'tools';
+    let toolSearchQuery = '';
     let catalogSearchQuery = '';
     let selectedCatalogCategory = 'All';
+    let currentUser = null;
+    let dbConfigured = false;
+    let editingServerId = null;
+    let editingSkillId = null;
+    let skillAttachmentMode = 'independent';
+
+    function getStorageKey() {
+      return currentUser?.email
+        ? `yantra_mcp_servers_v1_${currentUser.email.toLowerCase()}`
+        : 'yantra_mcp_servers_v1';
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showBanner(msg) {
+      const el = document.getElementById('statusBanner');
+      document.getElementById('statusBannerText').textContent = msg;
+      el.classList.remove('hidden');
+    }
 
     function loadState() {
       try {
         const raw = localStorage.getItem(getStorageKey());
         servers = raw ? JSON.parse(raw) : [];
-      } catch { servers = []; }
+      } catch {
+        servers = [];
+      }
       if (!servers.length) {
         servers = [{
           id: 'srv-bluesky',
@@ -319,24 +491,62 @@
         }];
         saveState();
       }
+      if (!selectedServerId && servers.length > 0) selectedServerId = servers[0].id;
     }
 
     function saveState() {
-      localStorage.setItem(getStorageKey(), JSON.stringify(servers));
+      try {
+        localStorage.setItem(getStorageKey(), JSON.stringify(servers));
+      } catch {}
       document.getElementById('exportJsonBox').textContent = buildExportJson();
     }
 
+    function loadLocalSkills() {
+      try {
+        const raw = localStorage.getItem(SKILLS_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        skills = Array.isArray(parsed) ? parsed : [];
+      } catch {
+        skills = [];
+      }
+    }
+
+    function saveLocalSkills() {
+      try {
+        localStorage.setItem(SKILLS_STORAGE_KEY, JSON.stringify(skills));
+      } catch {}
+    }
+
     function buildExportJson() {
+      const includeSecrets = Boolean(document.getElementById('includeSecretsToggle')?.checked);
       const mcpServers = {};
       for (const s of servers) {
         const slug = s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || s.id;
-        mcpServers[slug] = { url: s.url };
+        const entry = { url: s.url };
+        if (s.authType === 'bearer' && s.bearerToken) {
+          entry.headers = {
+            Authorization: includeSecrets
+              ? (s.bearerToken.startsWith('Bearer ') ? s.bearerToken : `Bearer ${s.bearerToken}`)
+              : 'Bearer <REDACTED>'
+          };
+        }
+        mcpServers[slug] = entry;
       }
       return JSON.stringify({ mcpServers }, null, 2);
     }
 
+    function renderStats() {
+      const connected = servers.filter((s) => s.status === 'connected');
+      const totalTools = connected.reduce((acc, s) => acc + (s.tools?.length || 0), 0);
+      document.getElementById('statTotal').textContent = String(servers.length);
+      document.getElementById('statConnected').textContent = String(connected.length);
+      document.getElementById('statTools').textContent = String(totalTools);
+    }
+
     function render() {
+      renderStats();
       document.getElementById('serverCount').textContent = String(servers.length);
+      document.getElementById('storageModeLabel').textContent = currentUser && dbConfigured ? 'Synced to TiDB' : 'Saved locally';
       const listEl = document.getElementById('serversList');
       listEl.replaceChildren();
 
@@ -347,35 +557,59 @@
           : s.status === 'connecting'
           ? 'bg-amber-50 text-amber-700 border-amber-200'
           : s.status === 'error'
-          ? 'bg-red-50 text-red-600 border-red-200'
+          ? 'bg-rose-50 text-rose-700 border-rose-200'
           : 'bg-zinc-100 text-zinc-600 border-zinc-300';
 
-        const card = document.createElement('div');
-        card.className = `rounded-xl p-4 border cursor-pointer transition ${isSelected ? 'bg-white border-indigo-300' : 'bg-zinc-50 border-zinc-200 hover:border-zinc-300'}`;
-        card.onclick = () => selectServer(s.id);
+        const card = document.createElement('article');
+        card.className = `rounded-xl border p-4 transition ${isSelected ? 'border-indigo-500 bg-indigo-50/30 ring-1 ring-indigo-500/20' : 'border-zinc-200 bg-white hover:border-zinc-300'}`;
         card.innerHTML = `
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <h3 class="text-sm font-semibold text-zinc-900 truncate">${escapeHtml(s.name)}</h3>
-              <p class="text-xs text-zinc-600 font-mono truncate mt-0.5">${escapeHtml(s.url)}</p>
+          <button type="button" data-select-server="${escapeHtml(s.id)}" aria-pressed="${isSelected ? 'true' : 'false'}" class="w-full text-left">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <h3 class="truncate text-sm font-semibold text-zinc-900">${escapeHtml(s.name)}</h3>
+                <p class="mt-0.5 truncate font-mono text-xs text-zinc-500">${escapeHtml(s.url)}</p>
+              </div>
+              <span class="shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${badgeClass}">${escapeHtml(s.status)}</span>
             </div>
-            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full border ${badgeClass} shrink-0">${s.status}</span>
-          </div>
-          <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-zinc-200 text-xs text-zinc-600">
+          </button>
+          <div class="mt-3 flex items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 text-xs text-zinc-600">
             <span>${(s.tools || []).length} tools</span>
-            <button type="button" data-toggle-server="${s.id}" class="text-indigo-600 hover:text-indigo-600 font-medium">
-              ${s.status === 'connected' ? 'Disconnect' : 'Connect'}
-            </button>
+            <div class="flex items-center gap-2">
+              <button type="button" data-edit-server="${escapeHtml(s.id)}" class="text-zinc-500 hover:text-zinc-900">Edit</button>
+              <button type="button" data-delete-server="${escapeHtml(s.id)}" class="text-rose-600 hover:underline">Remove</button>
+              <button type="button" data-toggle-server="${escapeHtml(s.id)}" class="rounded-md bg-indigo-50 px-2.5 py-1 font-medium text-indigo-700 hover:bg-indigo-100">
+                ${s.status === 'connected' ? 'Disconnect' : 'Connect'}
+              </button>
+            </div>
           </div>
         `;
         listEl.appendChild(card);
       }
 
       renderInspector();
+      renderSkills();
+    }
+
+    function getMatchingSkills(server, tool) {
+      if (!server) return [];
+      const srvUrl = (server.url || '').toLowerCase();
+      const srvId = (server.id || '').toLowerCase();
+      const toolName = (tool?.name || '').toLowerCase();
+      return skills.filter((sk) => {
+        const atts = sk.attachedMcps || [];
+        if (!atts.length) return false;
+        return atts.some((att) => {
+          const srvMatch = (att.serverId && att.serverId.toLowerCase() === srvId) ||
+            (att.url && (srvUrl.includes(att.url.toLowerCase()) || att.url.toLowerCase().includes(srvUrl)));
+          const tools = (att.toolNames || []).map((t) => t.toLowerCase());
+          const toolMatch = tools.length === 0 || (toolName ? tools.includes(toolName) : true);
+          return Boolean(srvMatch && toolMatch);
+        });
+      });
     }
 
     function renderInspector() {
-      const s = servers.find(x => x.id === selectedServerId);
+      const s = servers.find((x) => x.id === selectedServerId);
       const emptyEl = document.getElementById('inspectorEmpty');
       const panelEl = document.getElementById('inspectorPanel');
       if (!s) {
@@ -392,21 +626,7 @@
       const connBtn = document.getElementById('inspConnectBtn');
       connBtn.textContent = s.status === 'connected' ? 'Reconnect' : 'Connect';
       connBtn.onclick = () => connectServer(s.id);
-
-      document.getElementById('inspDeleteBtn').onclick = async () => {
-        const delId = s.id;
-        servers = servers.filter(x => x.id !== delId);
-        if (selectedServerId === delId) selectedServerId = null;
-        selectedTool = null;
-        saveState();
-        render();
-        if (currentUser && dbConfigured) {
-          fetch(`/yantra/api/servers?id=${encodeURIComponent(delId)}`, {
-            method: 'DELETE',
-            credentials: 'same-origin',
-          }).catch(() => {});
-        }
-      };
+      document.getElementById('inspDeleteBtn').onclick = () => deleteServerById(s.id);
 
       const errEl = document.getElementById('inspError');
       if (s.lastError) {
@@ -417,29 +637,125 @@
       }
 
       const tools = s.tools || [];
+      const resources = s.resources || [];
+      const prompts = s.prompts || [];
       document.getElementById('toolCount').textContent = String(tools.length);
+      document.getElementById('resourceCount').textContent = String(resources.length);
+      document.getElementById('promptCount').textContent = String(prompts.length);
+
+      for (const tabBtn of document.querySelectorAll('[data-insp-tab]')) {
+        const isActive = tabBtn.getAttribute('data-insp-tab') === activeInspectorTab;
+        tabBtn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        tabBtn.className = `shrink-0 rounded-md border-b-2 px-3 py-1 text-xs font-medium ${isActive ? 'border-indigo-600 bg-white text-zinc-900 shadow-sm' : 'border-transparent text-zinc-600 hover:text-zinc-900'}`;
+      }
+
+      document.getElementById('toolsTabPanel').classList.toggle('hidden', activeInspectorTab !== 'tools');
+      document.getElementById('resourcesTabPanel').classList.toggle('hidden', activeInspectorTab !== 'resources');
+      document.getElementById('promptsTabPanel').classList.toggle('hidden', activeInspectorTab !== 'prompts');
+
+      const filteredTools = toolSearchQuery
+        ? tools.filter((t) => t.name.toLowerCase().includes(toolSearchQuery) || (t.description || '').toLowerCase().includes(toolSearchQuery))
+        : tools;
+
       const toolsGrid = document.getElementById('toolsGrid');
       toolsGrid.replaceChildren();
-
-      for (const t of tools) {
-        const active = selectedTool && selectedTool.name === t.name;
-        const btn = document.createElement('button');
-        btn.className = `text-left rounded-lg p-2.5 border transition ${active ? 'bg-indigo-50 border-indigo-500' : 'bg-zinc-50 border-zinc-200 hover:border-zinc-300'}`;
-        btn.onclick = () => selectTool(t);
-        btn.innerHTML = `
-          <div class="text-xs font-mono font-semibold text-indigo-600 truncate">${escapeHtml(t.name)}</div>
-          <div class="text-[11px] text-zinc-600 line-clamp-2 mt-0.5">${escapeHtml(t.description || 'No description')}</div>
-        `;
-        toolsGrid.appendChild(btn);
+      if (!filteredTools.length) {
+        toolsGrid.innerHTML = '<p class="py-6 text-center text-xs text-zinc-500">No tools available yet. Click Connect above.</p>';
+      } else {
+        for (const t of filteredTools) {
+          const active = selectedTool && selectedTool.name === t.name;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `w-full rounded-lg border p-3 text-left transition ${active ? 'border-indigo-500 bg-indigo-50/50' : 'border-zinc-200 bg-white hover:border-zinc-300'}`;
+          btn.onclick = () => selectTool(t);
+          btn.innerHTML = `
+            <p class="truncate font-mono text-xs font-semibold text-indigo-700">${escapeHtml(t.name)}</p>
+            <p class="mt-1 line-clamp-2 text-xs text-zinc-600">${escapeHtml(t.description || 'No description')}</p>
+          `;
+          toolsGrid.appendChild(btn);
+        }
       }
 
       const runner = document.getElementById('toolRunner');
-      if (selectedTool) {
+      if (selectedTool && activeInspectorTab === 'tools') {
         runner.classList.remove('hidden');
         document.getElementById('runToolName').textContent = selectedTool.name;
         document.getElementById('runToolDesc').textContent = selectedTool.description || '';
+        const matched = getMatchingSkills(s, selectedTool);
+        const box = document.getElementById('suggestedSkillsBox');
+        const list = document.getElementById('suggestedSkillsList');
+        list.replaceChildren();
+        if (matched.length) {
+          box.classList.remove('hidden');
+          for (const sk of matched) {
+            const li = document.createElement('li');
+            li.textContent = `${sk.name} [${sk.tier.toUpperCase()}] — ${sk.instructions.slice(0, 90)}`;
+            list.appendChild(li);
+          }
+        } else {
+          box.classList.add('hidden');
+        }
       } else {
         runner.classList.add('hidden');
+      }
+
+      const resEl = document.getElementById('resourcesTabPanel');
+      resEl.replaceChildren();
+      if (!resources.length) {
+        resEl.innerHTML = '<p class="py-6 text-center text-xs text-zinc-500">No resources advertised by this server.</p>';
+      } else {
+        for (const r of resources) {
+          const d = document.createElement('div');
+          d.className = 'rounded-lg border border-zinc-200 bg-white p-3';
+          d.innerHTML = `<p class="text-xs font-semibold text-zinc-900">${escapeHtml(r.name)}</p><p class="mt-0.5 font-mono text-[11px] text-indigo-600">${escapeHtml(r.uri)}</p>`;
+          resEl.appendChild(d);
+        }
+      }
+
+      const prmEl = document.getElementById('promptsTabPanel');
+      prmEl.replaceChildren();
+      if (!prompts.length) {
+        prmEl.innerHTML = '<p class="py-6 text-center text-xs text-zinc-500">No prompts advertised by this server.</p>';
+      } else {
+        for (const p of prompts) {
+          const d = document.createElement('div');
+          d.className = 'rounded-lg border border-zinc-200 bg-white p-3';
+          d.innerHTML = `<p class="font-mono text-xs font-semibold text-indigo-700">${escapeHtml(p.name)}</p>${p.description ? `<p class="mt-1 text-xs text-zinc-600">${escapeHtml(p.description)}</p>` : ''}`;
+          prmEl.appendChild(d);
+        }
+      }
+    }
+
+    function renderSkills() {
+      document.getElementById('skillsCount').textContent = String(skills.length);
+      const grid = document.getElementById('skillsGrid');
+      grid.replaceChildren();
+      if (!skills.length) {
+        grid.innerHTML = '<div class="col-span-full rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center text-xs text-zinc-500">No custom skills yet. Create an independent playbook or attach one to any MCP tool so your agent never forgets your preferences.</div>';
+        return;
+      }
+      for (const sk of skills) {
+        const card = document.createElement('article');
+        card.className = 'flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 shadow-sm';
+        const tagsHtml = (!sk.attachedMcps?.length)
+          ? '<span class="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">Independent Skill</span>'
+          : sk.attachedMcps.map((att) => `<span class="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-700">${escapeHtml(att.serverName || att.slug || att.serverId || att.url)}${att.toolNames?.length ? ` (${escapeHtml(att.toolNames.join(', '))})` : ''}</span>`).join(' ');
+        card.innerHTML = `
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-semibold text-zinc-900">${escapeHtml(sk.name)}</h3>
+              <span class="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-indigo-700">${escapeHtml(sk.tier || 'low')}</span>
+            </div>
+            ${sk.description ? `<p class="mt-1 text-xs text-zinc-500">${escapeHtml(sk.description)}</p>` : ''}
+            <p class="mt-2 line-clamp-3 text-xs text-zinc-700">${escapeHtml(sk.instructions)}</p>
+            <div class="mt-3 flex flex-wrap gap-1">${tagsHtml}</div>
+          </div>
+          <div class="mt-3 flex items-center justify-end gap-3 border-t border-zinc-100 pt-2.5">
+            <button type="button" data-edit-skill="${escapeHtml(sk.id)}" aria-label="Edit skill ${escapeHtml(sk.name)}" class="text-xs font-medium text-indigo-600 hover:underline">Edit</button>
+            <button type="button" data-delete-skill="${escapeHtml(sk.id)}" aria-label="Delete skill ${escapeHtml(sk.name)}" class="text-xs font-medium text-rose-600 hover:underline">Delete</button>
+          </div>
+        `;
+        grid.appendChild(card);
       }
     }
 
@@ -464,7 +780,7 @@
     }
 
     async function toggleConnection(id) {
-      const s = servers.find(x => x.id === id);
+      const s = servers.find((x) => x.id === id);
       if (!s) return;
       if (s.status === 'connected') {
         s.status = 'disconnected';
@@ -476,8 +792,22 @@
       }
     }
 
+    async function deleteServerById(delId) {
+      servers = servers.filter((x) => x.id !== delId);
+      if (selectedServerId === delId) selectedServerId = servers[0]?.id || null;
+      selectedTool = null;
+      saveState();
+      render();
+      if (currentUser && dbConfigured) {
+        fetch(`${API_PREFIX}/servers?id=${encodeURIComponent(delId)}`, {
+          method: 'DELETE',
+          credentials: 'same-origin'
+        }).catch(() => {});
+      }
+    }
+
     async function connectServer(id) {
-      const s = servers.find(x => x.id === id);
+      const s = servers.find((x) => x.id === id);
       if (!s) return;
       selectedServerId = id;
       s.status = 'connecting';
@@ -513,7 +843,7 @@
     }
 
     async function executeSelectedTool() {
-      const s = servers.find(x => x.id === selectedServerId);
+      const s = servers.find((x) => x.id === selectedServerId);
       if (!s || !selectedTool) return;
       const outEl = document.getElementById('runToolOutput');
       outEl.textContent = 'Running...';
@@ -553,19 +883,20 @@
 
     function renderCatalog() {
       const catsEl = document.getElementById('catalogCategories');
-      const categories = ['All', ...Array.from(new Set(CATALOG.map(c => c.category)))];
+      const categories = ['All', ...Array.from(new Set(CATALOG.map((c) => c.category)))];
       catsEl.replaceChildren();
       for (const cat of categories) {
         const active = selectedCatalogCategory === cat;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `px-3 py-1 rounded-full text-xs font-medium border transition ${active ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-zinc-200 text-zinc-600 hover:text-zinc-900'}`;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.className = `rounded-full border px-3 py-1 text-xs font-medium transition ${active ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zinc-200 bg-white text-zinc-600 hover:text-zinc-900'}`;
         btn.textContent = cat;
         btn.onclick = () => setCatalogCategory(cat);
         catsEl.appendChild(btn);
       }
 
-      const filtered = CATALOG.filter(item => {
+      const filtered = CATALOG.filter((item) => {
         const matchCat = selectedCatalogCategory === 'All' || item.category === selectedCatalogCategory;
         const matchQ = !catalogSearchQuery ||
           item.name.toLowerCase().includes(catalogSearchQuery) ||
@@ -579,47 +910,57 @@
       const grid = document.getElementById('catalogGrid');
       grid.replaceChildren();
       if (!filtered.length) {
-        grid.innerHTML = '<div class="col-span-full rounded-xl bg-zinc-50 border border-zinc-200 p-6 text-center text-xs text-zinc-600">No matching MCP templates found.</div>';
+        grid.innerHTML = '<div class="col-span-full rounded-xl border border-zinc-200 bg-zinc-50 p-6 text-center text-xs text-zinc-600">No matching MCP templates found.</div>';
         return;
       }
       for (const item of filtered) {
-        const card = document.createElement('div');
-        card.className = 'rounded-xl bg-zinc-50 border border-zinc-200 p-4 flex flex-col justify-between gap-3';
+        const card = document.createElement('article');
+        card.className = 'flex flex-col justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm';
         card.innerHTML = `
           <div>
             <div class="flex items-center justify-between gap-2">
               <h3 class="text-sm font-semibold text-zinc-900">${escapeHtml(item.name)}</h3>
-              <span class="text-[11px] px-2 py-0.5 rounded bg-zinc-100 text-zinc-600">${escapeHtml(item.category)}</span>
+              <span class="shrink-0 rounded bg-zinc-100 px-2 py-0.5 text-[11px] text-zinc-600">${escapeHtml(item.category)}</span>
             </div>
-            <p class="text-xs text-zinc-600 mt-1.5 leading-relaxed">${escapeHtml(item.description)}</p>
+            <p class="mt-1.5 text-xs leading-relaxed text-zinc-600">${escapeHtml(item.description)}</p>
           </div>
-          <div class="flex items-center justify-between pt-2 border-t border-zinc-200">
-            <code class="text-[11px] text-zinc-500 truncate max-w-[190px]">${escapeHtml(item.defaultUrl)}</code>
-            <button type="button" data-use-template="${item.slug}" class="text-xs font-medium text-indigo-600 hover:text-indigo-600">Use Template →</button>
+          <div class="flex items-center justify-between border-t border-zinc-100 pt-2">
+            <code class="max-w-[190px] truncate text-[11px] text-zinc-500">${escapeHtml(item.defaultUrl)}</code>
+            <button type="button" data-use-template="${escapeHtml(item.slug)}" class="text-xs font-medium text-indigo-600 hover:underline">Configure →</button>
           </div>
         `;
         grid.appendChild(card);
       }
     }
 
-    function openModal() {
-      document.getElementById('fName').value = '';
-      document.getElementById('fUrl').value = '';
-      document.getElementById('fTransport').value = 'streamable-http';
-      document.getElementById('fAuthType').value = 'none';
-      document.getElementById('fBearer').value = ''; document.getElementById('fClientId').value = ''; document.getElementById('fClientSecret').value = '';
+    function openModal(server) {
+      editingServerId = server ? server.id : null;
+      document.getElementById('serverModalTitle').textContent = server ? 'Edit MCP Server' : 'Add MCP Server';
+      document.getElementById('serverModalError').classList.add('hidden');
+      document.getElementById('fName').value = server ? server.name : '';
+      document.getElementById('fUrl').value = server ? server.url : '';
+      document.getElementById('fTransport').value = server ? server.transport : 'streamable-http';
+      document.getElementById('fAuthType').value = server ? server.authType : 'none';
+      document.getElementById('fBearer').value = server ? (server.bearerToken || '') : '';
+      document.getElementById('fClientId').value = server ? (server.clientId || '') : '';
+      document.getElementById('fClientSecret').value = server ? (server.clientSecret || '') : '';
       toggleBearerInput();
       document.getElementById('serverModal').showModal();
     }
 
     function openModalWithTemplate(slug) {
-      const tpl = CATALOG.find(x => x.slug === slug);
+      const tpl = CATALOG.find((x) => x.slug === slug);
       if (!tpl) return openModal();
+      editingServerId = null;
+      document.getElementById('serverModalTitle').textContent = 'Add MCP Server';
+      document.getElementById('serverModalError').classList.add('hidden');
       document.getElementById('fName').value = tpl.name;
       document.getElementById('fUrl').value = tpl.defaultUrl;
       document.getElementById('fTransport').value = tpl.transport;
       document.getElementById('fAuthType').value = tpl.authType;
-      document.getElementById('fBearer').value = ''; document.getElementById('fClientId').value = ''; document.getElementById('fClientSecret').value = '';
+      document.getElementById('fBearer').value = '';
+      document.getElementById('fClientId').value = '';
+      document.getElementById('fClientSecret').value = '';
       toggleBearerInput();
       document.getElementById('serverModal').showModal();
     }
@@ -628,33 +969,26 @@
       document.getElementById('serverModal').close();
     }
 
-    if (!('closedBy' in HTMLDialogElement.prototype)) {
-      const dlg = document.getElementById('serverModal');
-      let pressedOutside = false;
-      const isOutside = (e) => {
-        const r = dlg.getBoundingClientRect();
-        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-      };
-      dlg.addEventListener('pointerdown', (e) => { pressedOutside = isOutside(e); });
-      dlg.addEventListener('pointerup', (e) => { if (pressedOutside && isOutside(e)) dlg.close(); });
-    }
-
     function toggleBearerInput() {
       const v = document.getElementById('fAuthType').value;
       document.getElementById('fBearerWrap').classList.toggle('hidden', v !== 'bearer');
     }
 
     async function saveServer() {
+      const errBox = document.getElementById('serverModalError');
+      errBox.classList.add('hidden');
       const name = document.getElementById('fName').value.trim() || 'MCP Server';
       const url = document.getElementById('fUrl').value.trim();
       try {
         const parsed = new URL(url);
-        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('Invalid protocol');
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('Protocol');
       } catch {
-        return alert('Please enter a valid http:// or https:// MCP endpoint URL.');
+        errBox.textContent = 'Please enter a valid http:// or https:// MCP endpoint URL.';
+        errBox.classList.remove('hidden');
+        return;
       }
-      const newSrv = {
-        id: `srv-${Date.now()}`,
+      const nextSrv = {
+        id: editingServerId || `srv-${Date.now()}`,
         name,
         url,
         transport: document.getElementById('fTransport').value,
@@ -667,18 +1001,158 @@
         resources: [],
         prompts: []
       };
-      servers.push(newSrv);
+      if (editingServerId) {
+        servers = servers.map((s) => (s.id === editingServerId ? { ...s, ...nextSrv } : s));
+      } else {
+        servers.unshift(nextSrv);
+        selectedServerId = nextSrv.id;
+      }
       saveState();
       if (currentUser && dbConfigured) {
-        fetch('/yantra/api/servers', {
+        fetch(`${API_PREFIX}/servers`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'same-origin',
-          body: JSON.stringify(newSrv),
+          body: JSON.stringify(nextSrv)
         }).catch(() => {});
       }
       closeModal();
-      await connectServer(newSrv.id);
+      await connectServer(nextSrv.id);
+    }
+
+    function setSkillAttachmentMode(mode, precheckedIds = [], toolsMap = {}) {
+      skillAttachmentMode = mode;
+      const indBtn = document.getElementById('skModeIndependent');
+      const attBtn = document.getElementById('skModeAttached');
+      indBtn.setAttribute('aria-pressed', mode === 'independent' ? 'true' : 'false');
+      attBtn.setAttribute('aria-pressed', mode === 'attached' ? 'true' : 'false');
+      indBtn.className = `rounded-lg border px-3 py-2 text-left text-xs ${mode === 'independent' ? 'border-indigo-600 bg-indigo-50 text-indigo-800' : 'border-zinc-200 bg-white text-zinc-700'}`;
+      attBtn.className = `rounded-lg border px-3 py-2 text-left text-xs ${mode === 'attached' ? 'border-indigo-600 bg-indigo-50 text-indigo-800' : 'border-zinc-200 bg-white text-zinc-700'}`;
+      const list = document.getElementById('skAttachList');
+      list.classList.toggle('hidden', mode !== 'attached');
+      list.replaceChildren();
+      if (!servers.length) {
+        list.innerHTML = '<p class="text-xs text-zinc-500">Add an MCP server first, or save as an Independent Skill.</p>';
+        return;
+      }
+      for (const srv of servers) {
+        const checked = precheckedIds.includes(srv.id);
+        const wrap = document.createElement('div');
+        wrap.className = 'space-y-1.5 rounded-md border border-zinc-200 bg-white p-2.5';
+        wrap.innerHTML = `
+          <label class="flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-900">
+            <input type="checkbox" data-skill-srv="${escapeHtml(srv.id)}" ${checked ? 'checked' : ''} class="rounded border-zinc-300 text-indigo-600" />
+            <span>${escapeHtml(srv.name)}</span>
+          </label>
+          <input type="text" data-skill-tools="${escapeHtml(srv.id)}" aria-label="Optional tool names for ${escapeHtml(srv.name)}" value="${escapeHtml(toolsMap[srv.id] || '')}" placeholder="Optional tool names (comma-separated, blank = whole MCP)" class="${checked ? '' : 'hidden '}w-full rounded border border-zinc-200 px-2 py-1 text-[11px] text-zinc-800" />
+        `;
+        list.appendChild(wrap);
+      }
+    }
+
+    function openSkillModal(existing) {
+      editingSkillId = existing ? existing.id : null;
+      document.getElementById('skillModalTitle').textContent = existing ? 'Edit Agent Skill' : 'Teach AI a New Skill';
+      document.getElementById('skSubmitBtn').textContent = existing ? 'Save Skill' : 'Create Skill';
+      document.getElementById('skillFormError').classList.add('hidden');
+      document.getElementById('skName').value = existing ? existing.name : '';
+      document.getElementById('skDesc').value = existing ? (existing.description || '') : '';
+      document.getElementById('skInstructions').value = existing ? (existing.instructions || '') : '';
+      document.getElementById('skTier').value = existing ? (existing.tier || 'low') : 'low';
+      const atts = existing?.attachedMcps || [];
+      const mode = atts.length ? 'attached' : 'independent';
+      const ids = atts.map((a) => a.serverId).filter(Boolean);
+      const tMap = {};
+      for (const a of atts) {
+        if (a.serverId && a.toolNames?.length) tMap[a.serverId] = a.toolNames.join(', ');
+      }
+      setSkillAttachmentMode(mode, ids, tMap);
+      document.getElementById('skillModal').showModal();
+    }
+
+    function closeSkillModal() {
+      document.getElementById('skillModal').close();
+    }
+
+    async function saveSkill(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('skillFormError');
+      errEl.classList.add('hidden');
+      const name = document.getElementById('skName').value.trim();
+      const description = document.getElementById('skDesc').value.trim();
+      const instructions = document.getElementById('skInstructions').value.trim();
+      const tier = document.getElementById('skTier').value;
+      if (!name || !instructions) {
+        errEl.textContent = 'Please enter a skill name and instructions.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      const attachedMcps = [];
+      if (skillAttachmentMode === 'attached') {
+        for (const cb of document.querySelectorAll('[data-skill-srv]:checked')) {
+          const sid = cb.getAttribute('data-skill-srv');
+          const srv = servers.find((s) => s.id === sid);
+          if (!srv) continue;
+          const rawTools = document.querySelector(`[data-skill-tools="${CSS.escape(sid)}"]`)?.value || '';
+          attachedMcps.push({
+            serverId: srv.id,
+            serverName: srv.name,
+            url: srv.url,
+            toolNames: rawTools.split(',').map((t) => t.trim()).filter(Boolean)
+          });
+        }
+        if (!attachedMcps.length) {
+          errEl.textContent = 'Pick at least one MCP to attach to, or choose Independent Skill.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+      }
+      const payload = { id: editingSkillId || undefined, name, description, instructions, tier, attachedMcps };
+      if (currentUser && dbConfigured) {
+        try {
+          const res = await fetch(`${API_PREFIX}/skills`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.skill) {
+            const idx = skills.findIndex((s) => s.id === data.skill.id);
+            if (idx >= 0) skills[idx] = data.skill;
+            else skills.unshift(data.skill);
+            saveLocalSkills();
+            closeSkillModal();
+            render();
+            return;
+          }
+        } catch {}
+      }
+      const now = Date.now();
+      const localSkill = {
+        ...payload,
+        id: editingSkillId || `skill-${now}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: now,
+        updatedAt: now
+      };
+      const idx = skills.findIndex((s) => s.id === localSkill.id);
+      if (idx >= 0) skills[idx] = localSkill;
+      else skills.unshift(localSkill);
+      saveLocalSkills();
+      closeSkillModal();
+      render();
+    }
+
+    async function deleteSkillById(id) {
+      skills = skills.filter((s) => s.id !== id);
+      saveLocalSkills();
+      render();
+      if (currentUser && dbConfigured) {
+        fetch(`${API_PREFIX}/skills?id=${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          credentials: 'same-origin'
+        }).catch(() => {});
+      }
     }
 
     function toggleJsonPanel() {
@@ -694,7 +1168,7 @@
       } catch {
         btn.textContent = 'Copy failed';
       }
-      setTimeout(() => (btn.textContent = 'Copy URL'), 1500);
+      setTimeout(() => { btn.textContent = 'Copy URL'; }, 1500);
     }
 
     async function copyExportJson(btn) {
@@ -704,15 +1178,20 @@
       } catch {
         btn.textContent = 'Copy failed';
       }
-      setTimeout(() => (btn.textContent = 'Copy JSON'), 1500);
+      setTimeout(() => { btn.textContent = 'Copy JSON'; }, 1500);
     }
 
     function importMcpJson() {
+      const errEl = document.getElementById('importJsonError');
+      errEl.classList.add('hidden');
       try {
         const parsed = JSON.parse(document.getElementById('importJsonBox').value);
         if (!parsed.mcpServers || typeof parsed.mcpServers !== 'object') {
-          return alert("Expected JSON with a top-level 'mcpServers' object.");
+          errEl.textContent = "Expected JSON with a top-level 'mcpServers' object.";
+          errEl.classList.remove('hidden');
+          return;
         }
+        let added = 0;
         for (const [k, v] of Object.entries(parsed.mcpServers)) {
           if (v && typeof v.url === 'string') {
             try {
@@ -725,7 +1204,7 @@
               id: `srv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
               name: k,
               url: v.url,
-              transport: 'streamable-http',
+              transport: v.url.includes('/sse') ? 'sse' : 'streamable-http',
               authType: 'none',
               bearerToken: '',
               status: 'disconnected',
@@ -733,115 +1212,192 @@
               resources: [],
               prompts: []
             });
+            added += 1;
           }
+        }
+        if (!added) {
+          errEl.textContent = "No entries with a valid http:// or https:// 'url' were found.";
+          errEl.classList.remove('hidden');
+          return;
         }
         saveState();
         render();
         toggleJsonPanel();
       } catch (e) {
-        alert(`Invalid JSON: ${e.message}`);
+        errEl.textContent = `Invalid JSON: ${e.message}`;
+        errEl.classList.remove('hidden');
       }
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    let currentUser = null;
-    let dbConfigured = false;
-
-    function getStorageKey() {
-      return currentUser?.email
-        ? `yantra_mcp_servers_v1_${currentUser.email.toLowerCase()}`
-        : 'yantra_mcp_servers_v1';
     }
 
     async function logoutGoogle() {
-      await fetch('/yantra/api/oauth/logout', { method: 'POST', credentials: 'same-origin' });
+      await fetch(`${API_PREFIX}/oauth/logout`, { method: 'POST', credentials: 'same-origin' });
       window.location.reload();
     }
 
-    async function syncCloudServers() {
+    async function syncCloudData() {
       if (!currentUser || !dbConfigured) return false;
+      let loadedServers = false;
       try {
-        const res = await fetch('/yantra/api/servers', { credentials: 'same-origin' });
+        const res = await fetch(`${API_PREFIX}/servers`, { credentials: 'same-origin' });
         const data = await res.json();
-        if (!res.ok || !data.ok) return false;
-        if (Array.isArray(data.servers) && data.servers.length > 0) {
+        if (res.ok && data.ok && Array.isArray(data.servers) && data.servers.length > 0) {
           servers = data.servers;
+          if (!selectedServerId) selectedServerId = servers[0].id;
           saveState();
-          return true;
+          loadedServers = true;
         }
-        loadState();
-        if (servers.length > 0) {
-          await fetch('/yantra/api/servers', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'same-origin',
-            body: JSON.stringify({ servers }),
-          });
+      } catch {}
+      try {
+        const sRes = await fetch(`${API_PREFIX}/skills`, { credentials: 'same-origin' });
+        const sData = await sRes.json();
+        if (sRes.ok && sData.ok && Array.isArray(sData.skills)) {
+          skills = sData.skills;
+          saveLocalSkills();
         }
-        return true;
-      } catch {
-        return false;
-      }
+      } catch {}
+      return loadedServers;
     }
 
     async function initGoogleAuth() {
       try {
-        const res = await fetch('/yantra/api/oauth/me', { credentials: 'same-origin' });
+        const res = await fetch(`${API_PREFIX}/oauth/me`, { credentials: 'same-origin' });
         const data = await res.json();
         dbConfigured = Boolean(data.dbConfigured);
         const authArea = document.getElementById('authArea');
         if (data.authenticated && data.user) {
           currentUser = data.user;
           const syncBadge = dbConfigured
-            ? '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px]">TiDB Sync</span>'
+            ? '<span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-700">TiDB Sync</span>'
             : '';
           const avatarHtml = data.user.picture
-            ? `<img src="${escapeHtml(data.user.picture)}" alt="" class="w-6 h-6 rounded-full border border-zinc-300" referrerpolicy="no-referrer" />`
+            ? `<img src="${escapeHtml(data.user.picture)}" alt="" class="h-6 w-6 rounded-full border border-zinc-300" referrerpolicy="no-referrer" />`
             : `<span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">${escapeHtml((data.user.name || 'G')[0].toUpperCase())}</span>`;
           authArea.innerHTML = `
-            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-zinc-300 text-xs text-zinc-800">
+            <div class="inline-flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-1 text-xs text-zinc-800">
               ${avatarHtml}
               <span class="max-w-[150px] truncate" title="${escapeHtml(data.user.email)}">${escapeHtml(data.user.email || data.user.name)}</span>
               ${syncBadge}
-              <button type="button" data-action="logout-google" class="ml-1 text-zinc-600 hover:text-zinc-900 underline">Sign out</button>
+              <button type="button" data-action="logout-google" class="ml-1 text-zinc-600 underline hover:text-zinc-900">Sign out</button>
             </div>
           `;
-          const userKey = getStorageKey();
-          if (!localStorage.getItem(userKey) && localStorage.getItem('yantra_mcp_servers_v1')) {
-            localStorage.setItem(userKey, localStorage.getItem('yantra_mcp_servers_v1'));
-          }
         }
       } catch {}
     }
 
-    document.getElementById('catalogSearchInput').addEventListener('input', (e) => {
-      setCatalogSearch(e.target.value);
+    function wireDialogLightDismiss(dialog) {
+      if ('closedBy' in HTMLDialogElement.prototype) return;
+      let pressedOutside = false;
+      const isOutside = (e) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      dialog.addEventListener('pointerdown', (e) => { pressedOutside = isOutside(e); });
+      dialog.addEventListener('pointerup', (e) => { if (pressedOutside && isOutside(e)) dialog.close(); });
+    }
+
+    wireDialogLightDismiss(document.getElementById('serverModal'));
+    wireDialogLightDismiss(document.getElementById('skillModal'));
+
+    document.getElementById('catalogSearchInput').addEventListener('input', (e) => setCatalogSearch(e.target.value));
+    document.getElementById('toolSearchInput').addEventListener('input', (e) => {
+      toolSearchQuery = String(e.target.value || '').trim().toLowerCase();
+      renderInspector();
     });
     document.getElementById('fAuthType').addEventListener('change', toggleBearerInput);
+    document.getElementById('includeSecretsToggle').addEventListener('change', () => {
+      document.getElementById('exportJsonBox').textContent = buildExportJson();
+    });
+    document.getElementById('quickGoalForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = document.getElementById('quickGoalInput').value.trim();
+      if (!q) return;
+      document.getElementById('catalogSearchInput').value = q;
+      selectedCatalogCategory = 'All';
+      setCatalogSearch(q);
+      document.getElementById('catalog-section').scrollIntoView({ behavior: 'smooth' });
+    });
+    document.getElementById('skModeIndependent').addEventListener('click', () => setSkillAttachmentMode('independent'));
+    document.getElementById('skModeAttached').addEventListener('click', () => setSkillAttachmentMode('attached'));
+    document.getElementById('skAttachList').addEventListener('change', (e) => {
+      const cb = e.target.closest('[data-skill-srv]');
+      if (!cb) return;
+      const sid = cb.getAttribute('data-skill-srv');
+      const input = document.querySelector(`[data-skill-tools="${CSS.escape(sid)}"]`);
+      if (input) input.classList.toggle('hidden', !cb.checked);
+    });
+    document.getElementById('skillForm').addEventListener('submit', saveSkill);
+
     document.addEventListener('click', (e) => {
+      const selectSrv = e.target.closest('[data-select-server]');
+      if (selectSrv) { selectServer(selectSrv.getAttribute('data-select-server')); return; }
+
+      const editSrv = e.target.closest('[data-edit-server]');
+      if (editSrv) {
+        const srv = servers.find((x) => x.id === editSrv.getAttribute('data-edit-server'));
+        if (srv) openModal(srv);
+        return;
+      }
+
+      const delSrv = e.target.closest('[data-delete-server]');
+      if (delSrv) { deleteServerById(delSrv.getAttribute('data-delete-server')); return; }
+
       const toggleBtn = e.target.closest('[data-toggle-server]');
-      if (toggleBtn) {
-        e.stopPropagation();
-        toggleConnection(toggleBtn.getAttribute('data-toggle-server'));
+      if (toggleBtn) { toggleConnection(toggleBtn.getAttribute('data-toggle-server')); return; }
+
+      const editSkillBtn = e.target.closest('[data-edit-skill]');
+      if (editSkillBtn) {
+        const sk = skills.find((x) => x.id === editSkillBtn.getAttribute('data-edit-skill'));
+        if (sk) openSkillModal(sk);
         return;
       }
+
+      const delSkillBtn = e.target.closest('[data-delete-skill]');
+      if (delSkillBtn) { deleteSkillById(delSkillBtn.getAttribute('data-delete-skill')); return; }
+
+      const tabBtn = e.target.closest('[data-insp-tab]');
+      if (tabBtn) {
+        activeInspectorTab = tabBtn.getAttribute('data-insp-tab');
+        renderInspector();
+        return;
+      }
+
+      const quickBtn = e.target.closest('[data-quick-template]');
+      if (quickBtn) {
+        const slug = quickBtn.getAttribute('data-quick-template');
+        const tpl = CATALOG.find((x) => x.slug === slug);
+        if (tpl && tpl.authType === 'none' && !tpl.defaultUrl.includes('your-')) {
+          const quickSrv = {
+            id: `srv-${Date.now()}`,
+            name: tpl.name,
+            url: tpl.defaultUrl,
+            transport: tpl.transport,
+            authType: 'none',
+            bearerToken: '',
+            status: 'disconnected',
+            tools: [],
+            resources: [],
+            prompts: []
+          };
+          servers.unshift(quickSrv);
+          selectedServerId = quickSrv.id;
+          saveState();
+          connectServer(quickSrv.id);
+        } else {
+          openModalWithTemplate(slug);
+        }
+        return;
+      }
+
       const tplBtn = e.target.closest('[data-use-template]');
-      if (tplBtn) {
-        openModalWithTemplate(tplBtn.getAttribute('data-use-template'));
-        return;
-      }
+      if (tplBtn) { openModalWithTemplate(tplBtn.getAttribute('data-use-template')); return; }
+
       const actionBtn = e.target.closest('[data-action]');
       if (!actionBtn) return;
       const action = actionBtn.getAttribute('data-action');
       if (action === 'open-modal') openModal();
       else if (action === 'close-modal') closeModal();
+      else if (action === 'open-skill-modal') openSkillModal();
+      else if (action === 'close-skill-modal') closeSkillModal();
       else if (action === 'toggle-json') toggleJsonPanel();
       else if (action === 'copy-gateway-url') copyGatewayUrl(actionBtn);
       else if (action === 'copy-export-json') copyExportJson(actionBtn);
@@ -849,12 +1405,36 @@
       else if (action === 'execute-tool') executeSelectedTool();
       else if (action === 'save-server') saveServer();
       else if (action === 'logout-google') logoutGoogle();
+      else if (action === 'dismiss-banner') document.getElementById('statusBanner').classList.add('hidden');
+      else if (action === 'connect-all') {
+        Promise.all(servers.filter((s) => s.status !== 'connected').map((s) => connectServer(s.id)));
+      } else if (action === 'disconnect-all') {
+        for (const s of servers) {
+          if (s.status === 'connected') {
+            s.status = 'disconnected';
+            s.sessionId = undefined;
+          }
+        }
+        saveState();
+        render();
+      }
     });
 
     (async () => {
+      const params = new URLSearchParams(window.location.search);
+      const gh = params.get('gh_connected');
+      if (gh) showBanner(`GitHub (@${gh}) connected to Vidhak Yantra.`);
+      loadLocalSkills();
       await initGoogleAuth();
-      const loadedFromCloud = await syncCloudServers();
+      const loadedFromCloud = await syncCloudData();
       if (!loadedFromCloud) loadState();
+      try {
+        const cRes = await fetch(`${API_PREFIX}/catalog`, { cache: 'no-store' });
+        if (cRes.ok) {
+          const cData = await cRes.json();
+          if (Array.isArray(cData.catalog) && cData.catalog.length > 0) CATALOG = cData.catalog;
+        }
+      } catch {}
       renderCatalog();
       render();
     })();
