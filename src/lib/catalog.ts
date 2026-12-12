@@ -19,22 +19,24 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     name: "Zapier MCP",
     category: "Aggregator",
     description:
-      "[Official Aggregator] Access 7,000+ app actions (Gmail, Slack, Notion, Google Drive, X, LinkedIn, CRM) from a single Zapier MCP endpoint.",
-    defaultUrl: "https://mcp.zapier.com/api/mcp/s/your-server-key/mcp",
+      "[Official Aggregator] Access 7,000+ app actions (Gmail, Slack, Notion, Google Drive, X, LinkedIn, CRM) via Zapier MCP (Streamable HTTP at mcp.zapier.com/api/v1/connect).",
+    defaultUrl: "https://mcp.zapier.com/api/v1/connect",
     transport: "streamable-http",
     authType: "bearer",
-    authHint: "Zapier MCP server key / Bearer token",
+    authHint:
+      "Zapier MCP Connection Token (Bearer token from mcp.zapier.com → Settings → API token), or paste a custom /api/mcp/s/... URL",
   },
   {
     slug: "pipedream-mcp",
     name: "Pipedream MCP",
     category: "Aggregator",
     description:
-      "[Official Aggregator] Access 2,500+ APIs and 10,000+ prebuilt tools with dedicated remote MCP endpoints.",
-    defaultUrl: "https://mcp.pipedream.com",
+      "[Official Aggregator] Access 3,000+ APIs and 10,000+ tools via Pipedream MCP (mcp.pipedream.net/v2 for end users or remote.mcp.pipedream.net/v3 for developer Connect projects).",
+    defaultUrl: "https://mcp.pipedream.net/v2",
     transport: "streamable-http",
     authType: "bearer",
-    authHint: "Pipedream OAuth or API token",
+    authHint:
+      "Pipedream OAuth Bearer token (for mcp.pipedream.net/v2), or Custom Headers with Authorization + x-pd-project-id / x-pd-environment / x-pd-external-user-id / x-pd-app-slug (for remote.mcp.pipedream.net/v3)",
   },
 
   // Social

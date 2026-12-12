@@ -55,11 +55,12 @@ const MCP_CATALOG = [
     category: "Aggregator",
     publisherType: "official",
     description:
-      "[Official Aggregator] Access 7,000+ app actions (Gmail, Slack, Notion, Google Drive, X, LinkedIn, CRM) from a single Zapier MCP endpoint.",
-    defaultUrl: "https://mcp.zapier.com/api/mcp/s/your-server-key/mcp",
+      "[Official Aggregator] Access 7,000+ app actions (Gmail, Slack, Notion, Google Drive, X, LinkedIn, CRM) via Zapier MCP (Streamable HTTP at mcp.zapier.com/api/v1/connect).",
+    defaultUrl: "https://mcp.zapier.com/api/v1/connect",
     transport: "streamable-http",
     authType: "bearer",
-    authHint: "Zapier MCP server key / Bearer token",
+    authHint:
+      "Zapier MCP Connection Token (Bearer token from mcp.zapier.com → Settings → API token), or paste a custom /api/mcp/s/... URL",
   },
   {
     slug: "pipedream-mcp",
@@ -67,11 +68,12 @@ const MCP_CATALOG = [
     category: "Aggregator",
     publisherType: "official",
     description:
-      "[Official Aggregator] Access 2,500+ APIs and 10,000+ prebuilt tools with dedicated remote MCP endpoints.",
-    defaultUrl: "https://mcp.pipedream.com",
+      "[Official Aggregator] Access 3,000+ APIs and 10,000+ tools via Pipedream MCP (mcp.pipedream.net/v2 for end users or remote.mcp.pipedream.net/v3 for developer Connect projects).",
+    defaultUrl: "https://mcp.pipedream.net/v2",
     transport: "streamable-http",
     authType: "bearer",
-    authHint: "Pipedream OAuth or API token",
+    authHint:
+      "Pipedream OAuth Bearer token (for mcp.pipedream.net/v2), or Custom Headers with Authorization + x-pd-project-id / x-pd-environment / x-pd-external-user-id / x-pd-app-slug (for remote.mcp.pipedream.net/v3)",
   },
   {
     slug: "bluesky-mcp",
@@ -2198,8 +2200,13 @@ function getAggregatorMeta(slug, url = "") {
   if (s === "zapier-mcp" || s === "zapier" || u.includes("zapier.com")) {
     return { isAggregator: true, providerSetupUrl: "https://mcp.zapier.com/" };
   }
-  if (s === "pipedream-mcp" || s === "pipedream" || u.includes("pipedream.com")) {
-    return { isAggregator: true, providerSetupUrl: "https://mcp.pipedream.com/" };
+  if (
+    s === "pipedream-mcp" ||
+    s === "pipedream" ||
+    u.includes("pipedream.com") ||
+    u.includes("pipedream.net")
+  ) {
+    return { isAggregator: true, providerSetupUrl: "https://pipedream.com/docs/connect/mcp/users" };
   }
   return { isAggregator: false, providerSetupUrl: "" };
 }
@@ -3385,6 +3392,8 @@ function inferServiceMeta(targetKeyOrUrl, matchedServer = null) {
       (c) =>
         c.slug === matchedServer.slug ||
         (c.slug === "composio-mcp" && srvUrl.includes("composio.dev")) ||
+        (c.slug === "pipedream-mcp" &&
+          (srvUrl.includes("pipedream.com") || srvUrl.includes("pipedream.net"))) ||
         (srvUrl && c.defaultUrl && srvUrl.includes(new URL(c.defaultUrl).hostname)),
     );
     return {
@@ -3404,6 +3413,8 @@ function inferServiceMeta(targetKeyOrUrl, matchedServer = null) {
       c.name.toLowerCase().includes(needle) ||
       needle.includes(c.slug.replace(/-mcp(-bridge)?$/, "")) ||
       (c.slug === "composio-mcp" && needle.includes("composio.dev")) ||
+      (c.slug === "pipedream-mcp" &&
+        (needle.includes("pipedream.com") || needle.includes("pipedream.net"))) ||
       (c.defaultUrl &&
         !c.defaultUrl.includes("your-") &&
         needle.includes(c.defaultUrl.replace(/^https?:\/\//, "").split("/")[0])),
@@ -4930,11 +4941,21 @@ async function _isAuthorized(request, env) {
   const ctx = await getAuthContext(request, env);
   return ctx.authorized;
 }
-const LEGACY_COMPOSIO_PLACEHOLDER_RE = /^https:\/\/mcp\.composio\.dev\/your-server-id\/?$/i;
+const LEGACY_AGGREGATOR_URL_MAP = [
+  [/^https:\/\/mcp\.composio\.dev\/your-server-id\/?$/i, "https://connect.composio.dev/mcp"],
+  [
+    /^https:\/\/mcp\.zapier\.com\/api\/mcp\/s\/your-server-key\/mcp\/?$/i,
+    "https://mcp.zapier.com/api/v1/connect",
+  ],
+  [/^https:\/\/mcp\.pipedream\.com\/?$/i, "https://mcp.pipedream.net/v2"],
+];
 
 function normalizeWorkerMcpUrl(rawUrl) {
   const trimmed = String(rawUrl || "").trim();
-  return LEGACY_COMPOSIO_PLACEHOLDER_RE.test(trimmed) ? "https://connect.composio.dev/mcp" : trimmed;
+  for (const [pattern, replacement] of LEGACY_AGGREGATOR_URL_MAP) {
+    if (pattern.test(trimmed)) return replacement;
+  }
+  return trimmed;
 }
 
 function buildComposioRetiredError(rawUrl, redirectedTo) {
@@ -4943,15 +4964,22 @@ function buildComposioRetiredError(rawUrl, redirectedTo) {
   );
 }
 
-function formatRemoteHttpErrorWorker(res, rawText) {
+function formatRemoteHttpErrorWorker(res, rawText, requestUrl = "") {
   const statusLine = `HTTP ${res.status} ${res.statusText}`.trim();
   const trimmed = String(rawText || "").trim();
+  if (
+    res.status === 503 &&
+    (res.url || requestUrl).includes("mcp.pipedream.com") &&
+    /DEPLOYMENT_PAUSED|currently unavailable/i.test(
+      `${res.headers.get("x-vercel-error") || ""} ${trimmed}`,
+    )
+  ) {
+    return `${statusLine}: Pipedream's mcp.pipedream.com deployment is paused. Use https://mcp.pipedream.net/v2 (OAuth Bearer) or https://remote.mcp.pipedream.net/v3 (Developer Connect API).`;
+  }
   if (!trimmed) return statusLine;
   const ct = (res.headers.get("content-type") || "").toLowerCase();
   const isHtml =
-    ct.includes("text/html") ||
-    /^<!doctype\s+html\b/i.test(trimmed) ||
-    /^<html\b/i.test(trimmed);
+    ct.includes("text/html") || /^<!doctype\s+html\b/i.test(trimmed) || /^<html\b/i.test(trimmed);
   if (isHtml) {
     const titleMatch = trimmed.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
     const title = titleMatch?.[1]?.replace(/\s+/g, " ").trim();
@@ -5138,7 +5166,10 @@ function isSessionExpiredError(err) {
 async function safeRemoteFetch(rawUrl, init, redirectCount = 0, allowTransientRetry = true) {
   const safeUrl = assertSafeRemoteUrl(rawUrl);
   let res = await fetch(safeUrl, { ...init, redirect: "manual" });
-  if (allowTransientRetry && (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504)) {
+  if (
+    allowTransientRetry &&
+    (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504)
+  ) {
     await res.body?.cancel().catch(() => {});
     await new Promise((r) => setTimeout(r, 350));
     res = await fetch(safeUrl, { ...init, redirect: "manual" });
@@ -5211,7 +5242,7 @@ async function sendRemoteJsonRpc(opts, method, params, isNotification = false) {
 
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
-      throw new Error(formatRemoteHttpErrorWorker(res, errText));
+      throw new Error(formatRemoteHttpErrorWorker(res, errText, targetUrl));
     }
     if (isNotification || res.status === 202 || res.status === 204) {
       return { data: null, sessionId: newSessionId };

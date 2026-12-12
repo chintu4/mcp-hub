@@ -82,12 +82,23 @@ function sameOrigin(a: string, b: string): boolean {
   }
 }
 
+const LEGACY_AGGREGATOR_URL_MAP: Array<[RegExp, string]> = [
+  [/^https:\/\/mcp\.composio\.dev\/your-server-id\/?$/i, "https://connect.composio.dev/mcp"],
+  [
+    /^https:\/\/mcp\.zapier\.com\/api\/mcp\/s\/your-server-key\/mcp\/?$/i,
+    "https://mcp.zapier.com/api/v1/connect",
+  ],
+  [/^https:\/\/mcp\.pipedream\.com\/?$/i, "https://mcp.pipedream.net/v2"],
+];
+
 function migrateLegacyServerUrls(list: McpServerConfig[]): McpServerConfig[] {
-  return list.map((srv) =>
-    /^https:\/\/mcp\.composio\.dev\/your-server-id\/?$/i.test(srv.url?.trim() || "")
-      ? { ...srv, url: "https://connect.composio.dev/mcp" }
-      : srv,
-  );
+  return list.map((srv) => {
+    const trimmed = srv.url?.trim() || "";
+    for (const [pattern, replacement] of LEGACY_AGGREGATOR_URL_MAP) {
+      if (pattern.test(trimmed)) return { ...srv, url: replacement };
+    }
+    return srv;
+  });
 }
 
 export default function McpHubPage() {
@@ -1332,7 +1343,8 @@ export default function McpHubPage() {
                 </Badge>
               </div>
               <p className="text-xs text-zinc-500">
-                Powered by <a href="https://vidhak.com">Vidhak</a> &middot; B2C &amp; B2B MCP Gateway
+                Powered by <a href="https://vidhak.com">Vidhak</a> &middot; B2C &amp; B2B MCP
+                Gateway
               </p>
             </div>
           </div>
@@ -1485,24 +1497,21 @@ export default function McpHubPage() {
                 onClick={() => handleOneClickTemplateConnect("exa-mcp")}
                 className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
               >
-                <Plug className="h-3 w-3" aria-hidden="true" />
-                + Web Search
+                <Plug className="h-3 w-3" aria-hidden="true" />+ Web Search
               </button>
               <button
                 type="button"
                 onClick={() => handleOneClickTemplateConnect("deepwiki-mcp")}
                 className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
               >
-                <Plug className="h-3 w-3" aria-hidden="true" />
-                + GitHub Docs
+                <Plug className="h-3 w-3" aria-hidden="true" />+ GitHub Docs
               </button>
               <button
                 type="button"
                 onClick={() => openNewSkillModal()}
                 className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
               >
-                <Sparkles className="h-3 w-3" aria-hidden="true" />
-                + New Skill
+                <Sparkles className="h-3 w-3" aria-hidden="true" />+ New Skill
               </button>
             </div>
 

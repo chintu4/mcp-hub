@@ -320,7 +320,10 @@ export default function SkillsDirectorySection({
           </div>
 
           {results.length > 0 && (
-            <div ref={sentinelRef} className="flex flex-wrap items-center justify-center gap-2 pt-2">
+            <div
+              ref={sentinelRef}
+              className="flex flex-wrap items-center justify-center gap-2 pt-2"
+            >
               {!expanded ? (
                 (hasMoreRemote || results.length > SKILLS_SH_PAGE_SIZE) && (
                   <Button

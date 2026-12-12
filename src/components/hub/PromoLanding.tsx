@@ -15,6 +15,7 @@ import {
   Sparkles,
   Zap,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -107,11 +108,7 @@ export default function PromoLanding({ apiBase, returnToPath }: PromoLandingProp
     setGatewayUrl(`${window.location.origin}${mcpPath}`);
   }, [mcpPath]);
 
-  const mcpSnippet = JSON.stringify(
-    { mcpServers: { yantra: { url: gatewayUrl } } },
-    null,
-    2,
-  );
+  const mcpSnippet = JSON.stringify({ mcpServers: { yantra: { url: gatewayUrl } } }, null, 2);
 
   const handleCopy = async (text: string, key: "url" | "snippet") => {
     try {
@@ -135,12 +132,13 @@ export default function PromoLanding({ apiBase, returnToPath }: PromoLandingProp
       <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            <img
+            <Image
               src={logoMarkSrc}
               alt="Yantra logo"
               className="h-9 w-9 rounded-xl object-contain"
               width={36}
               height={36}
+              unoptimized
             />
             <div>
               <div className="flex items-center gap-2">
@@ -295,7 +293,11 @@ export default function PromoLanding({ apiBase, returnToPath }: PromoLandingProp
                     How Yantra Supercharges Your Agents
                   </span>
                 </div>
-                <div role="tablist" aria-label="Product preview tabs" className="flex flex-wrap gap-1">
+                <div
+                  role="tablist"
+                  aria-label="Product preview tabs"
+                  className="flex flex-wrap gap-1"
+                >
                   {(
                     [
                       { id: "config", label: "1-Line mcp.json" },
@@ -702,14 +704,17 @@ hub_load_skill_sh({
       <footer className="border-t border-zinc-200 bg-white py-6">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 text-xs text-zinc-500 sm:px-6">
           <div className="flex items-center gap-2">
-            <img
+            <Image
               src={logoMarkSrc}
               alt=""
               className="h-5 w-5 object-contain"
               width={20}
               height={20}
+              unoptimized
             />
-            <span>Yantra MCP Hub &middot; Powered by <a href="https://vidhak.com">Vidhak</a></span>
+            <span>
+              Yantra MCP Hub &middot; Powered by <a href="https://vidhak.com">Vidhak</a>
+            </span>
           </div>
           <div className="flex items-center gap-4">
             <a href="#agents" className="hover:text-zinc-900">

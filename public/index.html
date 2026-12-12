@@ -679,8 +679,8 @@ hub_load_skill_sh({
 
     let CATALOG = [
       { slug: 'composio-mcp', name: 'Composio MCP', category: 'Aggregator', description: '[Official Aggregator] Connect to Composio Connect (connect.composio.dev/mcp) or your Composio Tool Router endpoint (GitHub, Gmail, Google Drive, Slack, Notion, Linear, X, Reddit, and 1,500+ apps).', defaultUrl: 'https://connect.composio.dev/mcp', transport: 'streamable-http', authType: 'bearer', authHint: 'Composio Consumer API key (ck_...), OAuth Bearer token, or Tool Router x-api-key from dashboard.composio.dev' },
-      { slug: 'zapier-mcp', name: 'Zapier MCP', category: 'Aggregator', description: '[Official Aggregator] Access 7,000+ app actions (Gmail, Slack, Notion, Google Drive, X, LinkedIn, CRM) from a single Zapier MCP endpoint.', defaultUrl: 'https://mcp.zapier.com/api/mcp/s/your-server-key/mcp', transport: 'streamable-http', authType: 'bearer' },
-      { slug: 'pipedream-mcp', name: 'Pipedream MCP', category: 'Aggregator', description: '[Official Aggregator] Access 2,500+ APIs and 10,000+ prebuilt tools with dedicated remote MCP endpoints.', defaultUrl: 'https://mcp.pipedream.com', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'zapier-mcp', name: 'Zapier MCP', category: 'Aggregator', description: '[Official Aggregator] Access 7,000+ app actions (Gmail, Slack, Notion, Google Drive, X, LinkedIn, CRM) via Zapier MCP (Streamable HTTP at mcp.zapier.com/api/v1/connect).', defaultUrl: 'https://mcp.zapier.com/api/v1/connect', transport: 'streamable-http', authType: 'bearer', authHint: 'Zapier MCP Connection Token (Bearer token from mcp.zapier.com → Settings → API token), or paste a custom /api/mcp/s/... URL' },
+      { slug: 'pipedream-mcp', name: 'Pipedream MCP', category: 'Aggregator', description: '[Official Aggregator] Access 3,000+ APIs and 10,000+ tools via Pipedream MCP (mcp.pipedream.net/v2 for end users or remote.mcp.pipedream.net/v3 for developer Connect projects).', defaultUrl: 'https://mcp.pipedream.net/v2', transport: 'streamable-http', authType: 'bearer', authHint: 'Pipedream OAuth Bearer token (for mcp.pipedream.net/v2) or Developer JWT + x-pd-* headers (for remote.mcp.pipedream.net/v3)' },
       { slug: 'bluesky-mcp', name: 'Bluesky MCP', category: 'Social', description: '[Community] Search Bluesky posts, read feeds, and inspect profiles via AT Protocol / Bluesky MCP.', defaultUrl: 'https://bluesky.bot/api/mcp', transport: 'streamable-http', authType: 'none' },
       { slug: 'postlake-social-mcp', name: 'PostLake Social MCP (X, LinkedIn, YouTube)', category: 'Social', description: '[Hosted] Publish, schedule, and read analytics across X, LinkedIn, Instagram, TikTok, Threads, Bluesky, and YouTube from one MCP endpoint.', defaultUrl: 'https://api.postlake.dev/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'weir-x-reddit-mcp', name: 'X (Twitter) & Reddit MCP (Weir)', category: 'Social', description: '[Community] Read-only search and data access for X (Twitter) and Reddit posts, threads, profiles, and monitors.', defaultUrl: 'https://api.weirapp.io/mcp', transport: 'streamable-http', authType: 'bearer' },
@@ -850,12 +850,20 @@ hub_load_skill_sh({
       el.classList.remove('hidden');
     }
 
+    const LEGACY_AGGREGATOR_URL_MAP = [
+      [/^https:\/\/mcp\.composio\.dev\/your-server-id\/?$/i, 'https://connect.composio.dev/mcp'],
+      [/^https:\/\/mcp\.zapier\.com\/api\/mcp\/s\/your-server-key\/mcp\/?$/i, 'https://mcp.zapier.com/api/v1/connect'],
+      [/^https:\/\/mcp\.pipedream\.com\/?$/i, 'https://mcp.pipedream.net/v2']
+    ];
+
     function migrateLegacyServers(list) {
-      return (Array.isArray(list) ? list : []).map((srv) =>
-        /^https:\/\/mcp\.composio\.dev\/your-server-id\/?$/i.test(String(srv?.url || '').trim())
-          ? { ...srv, url: 'https://connect.composio.dev/mcp' }
-          : srv
-      );
+      return (Array.isArray(list) ? list : []).map((srv) => {
+        const trimmed = String(srv?.url || '').trim();
+        for (const [pattern, replacement] of LEGACY_AGGREGATOR_URL_MAP) {
+          if (pattern.test(trimmed)) return { ...srv, url: replacement };
+        }
+        return srv;
+      });
     }
 
     function loadState() {

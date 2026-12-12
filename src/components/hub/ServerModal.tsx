@@ -156,9 +156,7 @@ export default function ServerModal({
               placeholder="sk-..., ck_..., or OAuth token"
               className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
             />
-            {form.authHint && (
-              <p className="mt-1 text-[11px] text-zinc-500">{form.authHint}</p>
-            )}
+            {form.authHint && <p className="mt-1 text-[11px] text-zinc-500">{form.authHint}</p>}
           </div>
         )}
 

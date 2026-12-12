@@ -1424,6 +1424,111 @@ async function runTests() {
               headers: { Location: "https://composio.dev/toolkits/legacy-srv" },
             });
           }
+          if (u === "https://mcp.zapier.com/api/v1/connect") {
+            const auth = init.headers?.Authorization || init.headers?.authorization || "";
+            if (auth !== "Bearer zap-token-123") {
+              return new Response("Unauthorized", { status: 401 });
+            }
+            const rpc = JSON.parse(init.body || "{}");
+            if (rpc.method === "initialize") {
+              return new Response(
+                JSON.stringify({
+                  jsonrpc: "2.0",
+                  id: rpc.id,
+                  result: {
+                    protocolVersion: "2025-03-26",
+                    serverInfo: { name: "Zapier MCP", version: "1.0" },
+                    capabilities: {},
+                  },
+                }),
+                { status: 200, headers: { "Content-Type": "application/json" } },
+              );
+            }
+            if (rpc.method === "notifications/initialized") {
+              return new Response(null, { status: 202 });
+            }
+            if (rpc.method === "tools/list") {
+              return new Response(
+                JSON.stringify({
+                  jsonrpc: "2.0",
+                  id: rpc.id,
+                  result: {
+                    tools: [
+                      { name: "slack_send_channel_message", inputSchema: { type: "object" } },
+                    ],
+                  },
+                }),
+                { status: 200, headers: { "Content-Type": "application/json" } },
+              );
+            }
+            return new Response(
+              JSON.stringify({
+                jsonrpc: "2.0",
+                id: rpc.id,
+                result: { resources: [], prompts: [] },
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } },
+            );
+          }
+          if (u === "https://mcp.pipedream.net/v2") {
+            const auth = init.headers?.Authorization || init.headers?.authorization || "";
+            if (auth !== "Bearer pd-token-123") {
+              return new Response("Unauthorized", { status: 401 });
+            }
+            const rpc = JSON.parse(init.body || "{}");
+            if (rpc.method === "initialize") {
+              return new Response(
+                JSON.stringify({
+                  jsonrpc: "2.0",
+                  id: rpc.id,
+                  result: {
+                    protocolVersion: "2025-03-26",
+                    serverInfo: { name: "Pipedream MCP", version: "2.0" },
+                    capabilities: {},
+                  },
+                }),
+                { status: 200, headers: { "Content-Type": "application/json" } },
+              );
+            }
+            if (rpc.method === "notifications/initialized") {
+              return new Response(null, { status: 202 });
+            }
+            if (rpc.method === "tools/list") {
+              return new Response(
+                JSON.stringify({
+                  jsonrpc: "2.0",
+                  id: rpc.id,
+                  result: {
+                    tools: [{ name: "linear_list_issues", inputSchema: { type: "object" } }],
+                  },
+                }),
+                { status: 200, headers: { "Content-Type": "application/json" } },
+              );
+            }
+            return new Response(
+              JSON.stringify({
+                jsonrpc: "2.0",
+                id: rpc.id,
+                result: { resources: [], prompts: [] },
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } },
+            );
+          }
+          if (u === "https://mcp.pipedream.com/app/test") {
+            return new Response(
+              JSON.stringify({
+                error: { code: "503", message: "The deployment is currently unavailable" },
+              }),
+              {
+                status: 503,
+                statusText: "Service Unavailable",
+                headers: {
+                  "Content-Type": "application/json",
+                  "X-Vercel-Error": "DEPLOYMENT_PAUSED",
+                },
+              },
+            );
+          }
           throw new Error(`Unexpected fetch URL: ${u}`);
         },
       };
@@ -1616,6 +1721,106 @@ async function runTests() {
     assert.equal(retiredBody.result?.isError, true);
     assert.match(retiredBody.result?.content?.[0]?.text || "", /connect\.composio\.dev\/mcp/);
     assert.doesNotMatch(retiredBody.result?.content?.[0]?.text || "", /__next_error__/);
+
+    // 16h. Zapier MCP uses https://mcp.zapier.com/api/v1/connect and connects with Bearer token
+    const zapLinkRes = await workerExport.fetch(
+      new Request("https://example.invalid/yantra/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: "z1",
+          method: "tools/call",
+          params: { name: "hub_connect_service", arguments: { slug: "zapier-mcp" } },
+        }),
+      }),
+      env,
+    );
+    const zapLinkData = JSON.parse((await zapLinkRes.json()).result.content[0].text);
+    assert.equal(zapLinkData.isAggregator, true);
+    assert.equal(zapLinkData.providerSetupUrl, "https://mcp.zapier.com/");
+    assert.ok(zapLinkData.connectUrl.includes("api%2Fv1%2Fconnect"));
+
+    const zapOkRes = await workerExport.fetch(
+      new Request("https://example.invalid/yantra/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: "z2",
+          method: "tools/call",
+          params: {
+            name: "hub_connect_service",
+            arguments: { slug: "zapier-mcp", bearerToken: "zap-token-123" },
+          },
+        }),
+      }),
+      env,
+    );
+    const zapOkData = JSON.parse((await zapOkRes.json()).result.content[0].text);
+    assert.equal(zapOkData.connected, true);
+    assert.equal(zapOkData.url, "https://mcp.zapier.com/api/v1/connect");
+    assert.equal(zapOkData.indexedTools, 1);
+
+    // 16i. Pipedream MCP uses https://mcp.pipedream.net/v2, links to live docs, and explains 503 DEPLOYMENT_PAUSED on legacy host
+    const pdLinkRes = await workerExport.fetch(
+      new Request("https://example.invalid/yantra/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: "p1",
+          method: "tools/call",
+          params: { name: "hub_connect_service", arguments: { slug: "pipedream-mcp" } },
+        }),
+      }),
+      env,
+    );
+    const pdLinkData = JSON.parse((await pdLinkRes.json()).result.content[0].text);
+    assert.equal(pdLinkData.isAggregator, true);
+    assert.equal(pdLinkData.providerSetupUrl, "https://pipedream.com/docs/connect/mcp/users");
+    assert.ok(pdLinkData.connectUrl.includes("mcp.pipedream.net%2Fv2"));
+
+    const pdOkRes = await workerExport.fetch(
+      new Request("https://example.invalid/yantra/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: "p2",
+          method: "tools/call",
+          params: {
+            name: "hub_connect_service",
+            arguments: { slug: "pipedream-mcp", bearerToken: "pd-token-123" },
+          },
+        }),
+      }),
+      env,
+    );
+    const pdOkData = JSON.parse((await pdOkRes.json()).result.content[0].text);
+    assert.equal(pdOkData.connected, true);
+    assert.equal(pdOkData.url, "https://mcp.pipedream.net/v2");
+    assert.equal(pdOkData.indexedTools, 1);
+
+    const pdPausedRes = await workerExport.fetch(
+      new Request("https://example.invalid/yantra/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: "p3",
+          method: "tools/call",
+          params: {
+            name: "hub_connect_and_list_tools",
+            arguments: { url: "https://mcp.pipedream.com/app/test" },
+          },
+        }),
+      }),
+      env,
+    );
+    const pdPausedBody = await pdPausedRes.json();
+    assert.equal(pdPausedBody.result?.isError, true);
+    assert.match(pdPausedBody.result?.content?.[0]?.text || "", /mcp\.pipedream\.net\/v2/);
   }
 
   // 17. GET /yantra/pricing renders ₹1/month Individual plan and Custom Business plan with connect@vidhak.com

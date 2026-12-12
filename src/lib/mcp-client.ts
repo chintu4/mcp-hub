@@ -32,11 +32,21 @@ export interface McpRequestOptions {
 const PROTOCOL_VERSION = "2025-03-26";
 const MAX_REDIRECTS = 3;
 const TRANSIENT_STATUSES = new Set([429, 502, 503, 504]);
-const LEGACY_COMPOSIO_PLACEHOLDER_RE = /^https:\/\/mcp\.composio\.dev\/your-server-id\/?$/i;
+const LEGACY_AGGREGATOR_URL_MAP: Array<[RegExp, string]> = [
+  [/^https:\/\/mcp\.composio\.dev\/your-server-id\/?$/i, "https://connect.composio.dev/mcp"],
+  [
+    /^https:\/\/mcp\.zapier\.com\/api\/mcp\/s\/your-server-key\/mcp\/?$/i,
+    "https://mcp.zapier.com/api/v1/connect",
+  ],
+  [/^https:\/\/mcp\.pipedream\.com\/?$/i, "https://mcp.pipedream.net/v2"],
+];
 
 function normalizeMcpUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
-  return LEGACY_COMPOSIO_PLACEHOLDER_RE.test(trimmed) ? "https://connect.composio.dev/mcp" : trimmed;
+  for (const [pattern, replacement] of LEGACY_AGGREGATOR_URL_MAP) {
+    if (pattern.test(trimmed)) return replacement;
+  }
+  return trimmed;
 }
 
 function buildComposioRetiredError(rawUrl: string, redirectedTo: string): Error {
@@ -45,15 +55,27 @@ function buildComposioRetiredError(rawUrl: string, redirectedTo: string): Error 
   );
 }
 
-function formatRemoteHttpError(res: Response, rawText: string, prefix = ""): string {
+function formatRemoteHttpError(
+  res: Response,
+  rawText: string,
+  prefix = "",
+  requestUrl = "",
+): string {
   const statusLine = `${prefix}HTTP ${res.status} ${res.statusText}`.trim();
   const trimmed = rawText.trim();
+  if (
+    res.status === 503 &&
+    (res.url || requestUrl).includes("mcp.pipedream.com") &&
+    /DEPLOYMENT_PAUSED|currently unavailable/i.test(
+      `${res.headers.get("x-vercel-error") ?? ""} ${trimmed}`,
+    )
+  ) {
+    return `${statusLine}: Pipedream's mcp.pipedream.com deployment is paused. Use https://mcp.pipedream.net/v2 (OAuth Bearer) or https://remote.mcp.pipedream.net/v3 (Developer Connect API).`;
+  }
   if (!trimmed) return statusLine;
   const ct = (res.headers.get("content-type") ?? "").toLowerCase();
   const isHtml =
-    ct.includes("text/html") ||
-    /^<!doctype\s+html\b/i.test(trimmed) ||
-    /^<html\b/i.test(trimmed);
+    ct.includes("text/html") || /^<!doctype\s+html\b/i.test(trimmed) || /^<html\b/i.test(trimmed);
   if (isHtml) {
     const titleMatch = trimmed.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
     const title = titleMatch?.[1]?.replace(/\s+/g, " ").trim();
@@ -265,7 +287,7 @@ async function sendJsonRpc<T = unknown>(
 
     if (!response.ok) {
       const errorText = await response.text().catch(() => "");
-      throw new Error(formatRemoteHttpError(response, errorText));
+      throw new Error(formatRemoteHttpError(response, errorText, "", opts.url));
     }
 
     if (isNotification || response.status === 202 || response.status === 204) {
@@ -340,7 +362,7 @@ async function withLegacySseSession<T>(
   if (!response.ok || !response.body) {
     clearTimeout(handshakeTimer);
     const errorText = await response.text().catch(() => "");
-    throw new Error(formatRemoteHttpError(response, errorText, "SSE handshake failed: "));
+    throw new Error(formatRemoteHttpError(response, errorText, "SSE handshake failed: ", opts.url));
   }
 
   const reader = response.body.getReader();
@@ -483,7 +505,7 @@ async function withLegacySseSession<T>(
           }
         }
         const errText = await postRes.text().catch(() => "");
-        throw new Error(formatRemoteHttpError(postRes, errText));
+        throw new Error(formatRemoteHttpError(postRes, errText, "", safeEndpoint));
       }
 
       if (isNotification || !waitPromise) {
@@ -746,14 +768,10 @@ export async function callMcpToolWithSession(
   }
 
   try {
-    const res = await sendJsonRpc(
-      { ...normalizedOpts, sessionId: activeSessionId },
-      "tools/call",
-      {
-        name: toolName,
-        arguments: args,
-      },
-    );
+    const res = await sendJsonRpc({ ...normalizedOpts, sessionId: activeSessionId }, "tools/call", {
+      name: toolName,
+      arguments: args,
+    });
     return { data: res.data, sessionId: res.sessionId ?? activeSessionId };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err || "");

@@ -49,7 +49,9 @@ export default function SkillsSection({
     return () => observer.disconnect();
   }, [expanded, visibleCount, skills.length]);
 
-  const visibleSkills = expanded ? skills.slice(0, visibleCount) : skills.slice(0, SKILLS_PAGE_SIZE);
+  const visibleSkills = expanded
+    ? skills.slice(0, visibleCount)
+    : skills.slice(0, SKILLS_PAGE_SIZE);
   const hasMore = visibleSkills.length < skills.length;
 
   return (
@@ -144,7 +146,10 @@ export default function SkillsSection({
           </div>
 
           {skills.length > SKILLS_PAGE_SIZE && (
-            <div ref={sentinelRef} className="flex flex-wrap items-center justify-center gap-2 pt-2">
+            <div
+              ref={sentinelRef}
+              className="flex flex-wrap items-center justify-center gap-2 pt-2"
+            >
               {!expanded ? (
                 <Button
                   type="button"
