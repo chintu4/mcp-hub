@@ -1,13 +1,10 @@
 "use client";
 
 import {
-  Activity,
   AlertCircle,
   Building2,
   CheckCircle2,
-  Copy,
   Download,
-  KeyRound,
   Layers,
   Play,
   Plug,
@@ -15,115 +12,47 @@ import {
   RefreshCw,
   Search,
   Settings2,
-  ShieldCheck,
   Sparkles,
   Terminal,
   Trash2,
   Unplug,
-  Upload,
-  Users,
   X,
 } from "lucide-react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
 import type React from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import CatalogSection from "@/components/hub/CatalogSection";
+import SkillsSection from "@/components/hub/SkillsSection";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { MCP_CATALOG } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 import type {
-  McpAuthType,
-  McpCatalogTemplate,
-  McpServerConfig,
-  McpTool,
-  McpTransport,
-} from "@/types/mcp";
+  AgentSkillItem,
+  AuditLogItem,
+  AuditSummary,
+  AuthState,
+  OrgApiKeyItem,
+  OrgItem,
+  OrgMember,
+  ServerFormState,
+  SkillAttachmentItem,
+  SkillTier,
+} from "@/types/hub-ui";
+import type { McpCatalogTemplate, McpServerConfig, McpTool } from "@/types/mcp";
+
+const SettingsModal = dynamic(() => import("@/components/hub/SettingsModal"), { ssr: false });
+const ServerModal = dynamic(() => import("@/components/hub/ServerModal"), { ssr: false });
+const SkillModal = dynamic(() => import("@/components/hub/SkillModal"), { ssr: false });
+const ImportExportModal = dynamic(() => import("@/components/hub/ImportExportModal"), {
+  ssr: false,
+});
 
 const STORAGE_KEY = "mcp_hub_servers_v1";
 const SKILLS_STORAGE_KEY = "mcp_hub_skills_v1";
-
-type SkillTier = "weak" | "low" | "high" | "max";
-
-interface SkillAttachmentItem {
-  serverId?: string;
-  slug?: string;
-  url?: string;
-  serverName?: string;
-  toolNames?: string[];
-}
-
-interface AgentSkillItem {
-  id: string;
-  name: string;
-  description: string;
-  instructions: string;
-  tier: SkillTier;
-  attachedMcps: SkillAttachmentItem[];
-  createdAt: number;
-  updatedAt: number;
-}
-
-interface ServerFormState {
-  id?: string;
-  name: string;
-  description: string;
-  category: string;
-  url: string;
-  transport: McpTransport;
-  authType: McpAuthType;
-  bearerToken: string;
-  customHeadersJson: string;
-}
-
-interface AuthState {
-  authenticated: boolean;
-  dbConfigured: boolean;
-  user?: { sub?: string; name?: string; email?: string; picture?: string } | null;
-}
-
-interface OrgItem {
-  id: string;
-  name: string;
-  slug: string;
-  role: string;
-}
-
-interface OrgMember {
-  id: string;
-  userSub: string;
-  userEmail: string;
-  role: string;
-}
-
-interface OrgApiKeyItem {
-  id: string;
-  name: string;
-  keyPrefix: string;
-  role: string;
-  revokedAt: number | null;
-  createdAt: number;
-}
-
-interface AuditLogItem {
-  id: string;
-  actorId?: string;
-  toolName: string;
-  serverKey: string;
-  remoteTool: string;
-  status: string;
-  latencyMs: number;
-  errorType: string;
-  errorSummary: string;
-  recoveryAction: string;
-  createdAt: number;
-}
-
-interface AuditSummary {
-  totalCalls: number;
-  successCount: number;
-  errorCount: number;
-  authErrorCount: number;
-  avgLatencyMs: number;
-}
+const TOOLS_PAGE_SIZE = 30;
+const CATALOG_PAGE_SIZE = 12;
 
 const EMPTY_FORM: ServerFormState = {
   name: "",
@@ -163,11 +92,25 @@ export default function McpHubPage() {
 
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [importText, setImportText] = useState("");
+  const [importError, setImportError] = useState<string | null>(null);
   const [copiedFlag, setCopiedFlag] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [includeSecretsInExport, setIncludeSecretsInExport] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [quickGoal, setQuickGoal] = useState("");
   const [useAdvancedJsonArgs, setUseAdvancedJsonArgs] = useState(false);
+  const [toolArgDrafts, setToolArgDrafts] = useState<Record<string, string>>({});
+  const [visibleToolCount, setVisibleToolCount] = useState(TOOLS_PAGE_SIZE);
+  const [visibleCatalogCount, setVisibleCatalogCount] = useState(CATALOG_PAGE_SIZE);
+  const toolsSentinelRef = useRef<HTMLDivElement | null>(null);
+  const catalogSentinelRef = useRef<HTMLDivElement | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tabRefs = useRef<Record<"tools" | "resources" | "prompts", HTMLButtonElement | null>>({
+    tools: null,
+    resources: null,
+    prompts: null,
+  });
+  const tabListId = useId();
 
   const [skills, setSkills] = useState<AgentSkillItem[]>([]);
   const [isSkillModalOpen, setIsSkillModalOpen] = useState(false);
@@ -195,13 +138,8 @@ export default function McpHubPage() {
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [auditSummary, setAuditSummary] = useState<AuditSummary | null>(null);
 
-  const [newOrgName, setNewOrgName] = useState("");
   const [orgMembers, setOrgMembers] = useState<OrgMember[]>([]);
-  const [newMemberEmail, setNewMemberEmail] = useState("");
-  const [newMemberRole, setNewMemberRole] = useState<"member" | "admin" | "viewer">("member");
   const [orgKeys, setOrgKeys] = useState<OrgApiKeyItem[]>([]);
-  const [newKeyName, setNewKeyName] = useState("");
-  const [newKeyRole, setNewKeyRole] = useState<"member" | "admin" | "viewer">("member");
   const [createdRawKey, setCreatedRawKey] = useState<string | null>(null);
 
   const activeOrg = useMemo(
@@ -211,11 +149,13 @@ export default function McpHubPage() {
 
   const loadWorkspaceContext = useCallback(async () => {
     const api = getApiBase();
+    let isAuthenticated = false;
     try {
       const meRes = await fetch(`${api}/oauth/me`, { cache: "no-store" });
       if (meRes.ok) {
         const meData = (await meRes.json()) as AuthState;
         setAuthState(meData);
+        isAuthenticated = Boolean(meData.authenticated);
         if (meData.authenticated && meData.dbConfigured) {
           const orgRes = await fetch(`${api}/orgs`, { cache: "no-store" });
           if (orgRes.ok) {
@@ -224,22 +164,14 @@ export default function McpHubPage() {
           }
         }
       }
-      const skillsRes = await fetch(`${api}/skills`, { cache: "no-store" });
-      if (skillsRes.ok) {
-        const skillsData = await skillsRes.json();
-        if (Array.isArray(skillsData.skills)) {
-          setSkills(skillsData.skills as AgentSkillItem[]);
-        }
-      }
     } catch {
-      // ignore if worker endpoints are unavailable
+      // ignore if worker auth endpoints are unavailable
     }
     try {
-      const api = getApiBase();
       const skillsRes = await fetch(`${api}/skills`, { cache: "no-store" });
       if (skillsRes.ok) {
         const skillsData = await skillsRes.json();
-        if (Array.isArray(skillsData.skills)) {
+        if (Array.isArray(skillsData.skills) && (isAuthenticated || skillsData.skills.length > 0)) {
           setSkills(skillsData.skills as AgentSkillItem[]);
         }
       }
@@ -264,12 +196,21 @@ export default function McpHubPage() {
           setSettingsError("Sign in with Google to manage settings and audit logs.");
           return;
         }
-        if (setRes.ok) {
-          const sData = await setRes.json();
-          setObservabilityEnabled(Boolean(sData?.settings?.observabilityEnabled));
+        if (setRes.status === 404) {
+          setSettingsError(
+            "Cloud workspace settings and audit logs require the Cloudflare Worker gateway.",
+          );
+          return;
         }
+        if (!setRes.ok) {
+          const errData = await setRes.json().catch(() => ({}));
+          setSettingsError(errData.error || `Failed to load settings (HTTP ${setRes.status}).`);
+          return;
+        }
+        const sData = await setRes.json().catch(() => null);
+        setObservabilityEnabled(Boolean(sData?.settings?.observabilityEnabled));
         if (obsRes.ok) {
-          const oData = await obsRes.json();
+          const oData = await obsRes.json().catch(() => null);
           setAuditLogs(Array.isArray(oData?.logs) ? oData.logs : []);
           setAuditSummary(oData?.summary ?? null);
         }
@@ -327,6 +268,9 @@ export default function McpHubPage() {
       setHydrated(true);
     }
     loadWorkspaceContext();
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
   }, [loadWorkspaceContext]);
 
   useEffect(() => {
@@ -435,6 +379,58 @@ export default function McpHubPage() {
       return matchCat && matchQ;
     });
   }, [catalogSearch, catalogCategory]);
+
+  const visibleTools = useMemo(
+    () => filteredTools.slice(0, visibleToolCount),
+    [filteredTools, visibleToolCount],
+  );
+
+  const visibleCatalog = useMemo(
+    () => filteredCatalog.slice(0, visibleCatalogCount),
+    [filteredCatalog, visibleCatalogCount],
+  );
+
+  useEffect(() => {
+    void selectedServerId;
+    void toolSearch;
+    setVisibleToolCount(TOOLS_PAGE_SIZE);
+  }, [selectedServerId, toolSearch]);
+
+  useEffect(() => {
+    void catalogSearch;
+    void catalogCategory;
+    setVisibleCatalogCount(CATALOG_PAGE_SIZE);
+  }, [catalogSearch, catalogCategory]);
+
+  useEffect(() => {
+    const node = toolsSentinelRef.current;
+    if (!node || visibleToolCount >= filteredTools.length) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleToolCount((c) => Math.min(c + TOOLS_PAGE_SIZE, filteredTools.length));
+        }
+      },
+      { rootMargin: "120px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [visibleToolCount, filteredTools.length]);
+
+  useEffect(() => {
+    const node = catalogSentinelRef.current;
+    if (!node || visibleCatalogCount >= filteredCatalog.length) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleCatalogCount((c) => Math.min(c + CATALOG_PAGE_SIZE, filteredCatalog.length));
+        }
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [visibleCatalogCount, filteredCatalog.length]);
 
   async function handleSwitchWorkspace(nextOrgId: string) {
     setActiveOrgId(nextOrgId);
@@ -580,18 +576,26 @@ export default function McpHubPage() {
 
     if (form.id) {
       setServers((prev) =>
-        prev.map((s) =>
-          s.id === form.id
-            ? {
+        prev.map((s) => {
+          if (s.id !== form.id) return s;
+          const connectionChanged =
+            s.url !== serverPayload.url ||
+            s.transport !== serverPayload.transport ||
+            s.authType !== serverPayload.authType ||
+            s.bearerToken !== serverPayload.bearerToken ||
+            JSON.stringify(s.customHeaders ?? null) !==
+              JSON.stringify(serverPayload.customHeaders ?? null);
+          return connectionChanged
+            ? { ...s, ...serverPayload, sessionId: undefined, serverInfo: undefined }
+            : {
                 ...s,
                 ...serverPayload,
                 status: s.status,
                 tools: s.tools,
                 resources: s.resources,
                 prompts: s.prompts,
-              }
-            : s,
-        ),
+              };
+        }),
       );
     } else {
       setServers((prev) => [serverPayload, ...prev]);
@@ -756,10 +760,19 @@ export default function McpHubPage() {
         }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: { sessionId?: string; [k: string]: unknown };
+      try {
+        data = JSON.parse(rawText) as { sessionId?: string; [k: string]: unknown };
+      } catch {
+        throw new Error(
+          `Unexpected non-JSON response (HTTP ${res.status}): ${rawText.slice(0, 200)}`,
+        );
+      }
       if (data.sessionId && data.sessionId !== selectedServer.sessionId) {
+        const nextSessionId = data.sessionId;
         setServers((prev) =>
-          prev.map((s) => (s.id === selectedServer.id ? { ...s, sessionId: data.sessionId } : s)),
+          prev.map((s) => (s.id === selectedServer.id ? { ...s, sessionId: nextSessionId } : s)),
         );
       }
       setToolOutput(JSON.stringify(data, null, 2));
@@ -820,15 +833,14 @@ export default function McpHubPage() {
     }
   }
 
-  async function handleCreateOrg(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newOrgName.trim()) return;
+  async function handleCreateOrg(name: string): Promise<boolean> {
+    if (!name.trim()) return false;
     setSettingsError(null);
     try {
       const res = await fetch(`${getApiBase()}/orgs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newOrgName.trim() }),
+        body: JSON.stringify({ name: name.trim() }),
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
@@ -837,45 +849,51 @@ export default function McpHubPage() {
       const data = await res.json();
       if (data.org) {
         setOrgs((prev) => [...prev, data.org]);
-        setNewOrgName("");
         setActiveOrgId(data.org.id);
         loadSettingsAndLogs(data.org.id);
       }
+      return true;
     } catch (err) {
       setSettingsError(err instanceof Error ? err.message : "Failed to create organization");
+      return false;
     }
   }
 
-  async function handleAddMember(e: React.FormEvent) {
-    e.preventDefault();
-    if (!activeOrgId || !newMemberEmail.trim()) return;
+  async function handleAddMember(
+    email: string,
+    role: "member" | "admin" | "viewer",
+  ): Promise<boolean> {
+    if (!activeOrgId || !email.trim()) return false;
     setSettingsError(null);
     try {
       const res = await fetch(`${getApiBase()}/orgs/${encodeURIComponent(activeOrgId)}/members`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userEmail: newMemberEmail.trim(), role: newMemberRole }),
+        body: JSON.stringify({ userEmail: email.trim(), role }),
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.error || "Failed to add member");
       }
-      setNewMemberEmail("");
       loadSettingsAndLogs(activeOrgId);
+      return true;
     } catch (err) {
       setSettingsError(err instanceof Error ? err.message : "Failed to add member");
+      return false;
     }
   }
 
-  async function handleCreateApiKey(e: React.FormEvent) {
-    e.preventDefault();
-    if (!activeOrgId) return;
+  async function handleCreateApiKey(
+    name: string,
+    role: "member" | "admin" | "viewer",
+  ): Promise<boolean> {
+    if (!activeOrgId) return false;
     setSettingsError(null);
     try {
       const res = await fetch(`${getApiBase()}/orgs/${encodeURIComponent(activeOrgId)}/keys`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newKeyName.trim() || "B2B Agent Key", role: newKeyRole }),
+        body: JSON.stringify({ name: name.trim() || "B2B Agent Key", role }),
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
@@ -883,10 +901,11 @@ export default function McpHubPage() {
       }
       const data = await res.json();
       setCreatedRawKey(data.apiKey || null);
-      setNewKeyName("");
       loadSettingsAndLogs(activeOrgId);
+      return true;
     } catch (err) {
       setSettingsError(err instanceof Error ? err.message : "Failed to generate API key");
+      return false;
     }
   }
 
@@ -1031,10 +1050,20 @@ export default function McpHubPage() {
   }
 
   async function handleDeleteSkill(id: string) {
+    const previous = skills;
     setSkills((prev) => prev.filter((s) => s.id !== id));
-    await fetch(`${getApiBase()}/skills?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    }).catch(() => {});
+    try {
+      const res = await fetch(`${getApiBase()}/skills?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok && res.status !== 401 && res.status !== 404) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to delete skill from workspace.");
+      }
+    } catch (err) {
+      setSkills(previous);
+      setWorkspaceError(err instanceof Error ? err.message : "Failed to delete skill.");
+    }
   }
 
   async function handleOneClickTemplateConnect(slug: string) {
@@ -1080,52 +1109,67 @@ export default function McpHubPage() {
     setToolArgsInput(JSON.stringify(next, null, 2));
   }
 
-  function buildMcpJsonExport(onlyConnected: boolean, includeSecrets: boolean) {
-    const list = onlyConnected ? servers.filter((s) => s.status === "connected") : servers;
-    const mcpServers: Record<string, unknown> = {};
-    for (const s of list) {
-      const slug = s.name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/(^-|-$)/g, "");
-      const entry: Record<string, unknown> = { url: s.url };
-      if (s.authType === "bearer" && s.bearerToken) {
-        entry.headers = {
-          Authorization: includeSecrets
-            ? s.bearerToken.startsWith("Bearer ")
-              ? s.bearerToken
-              : `Bearer ${s.bearerToken}`
-            : "Bearer <REDACTED>",
-        };
-      } else if (s.authType === "custom-headers" && s.customHeaders) {
-        entry.headers = includeSecrets
-          ? s.customHeaders
-          : Object.fromEntries(Object.keys(s.customHeaders).map((k) => [k, "<REDACTED>"]));
+  const buildMcpJsonExport = useCallback(
+    (onlyConnected: boolean, includeSecrets: boolean) => {
+      const list = onlyConnected ? servers.filter((s) => s.status === "connected") : servers;
+      const mcpServers: Record<string, unknown> = {};
+      for (const s of list) {
+        const slug = s.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/(^-|-$)/g, "");
+        const entry: Record<string, unknown> = { url: s.url };
+        if (s.authType === "bearer" && s.bearerToken) {
+          entry.headers = {
+            Authorization: includeSecrets
+              ? s.bearerToken.startsWith("Bearer ")
+                ? s.bearerToken
+                : `Bearer ${s.bearerToken}`
+              : "Bearer <REDACTED>",
+          };
+        } else if (s.authType === "custom-headers" && s.customHeaders) {
+          entry.headers = includeSecrets
+            ? s.customHeaders
+            : Object.fromEntries(Object.keys(s.customHeaders).map((k) => [k, "<REDACTED>"]));
+        }
+        mcpServers[slug || s.id] = entry;
       }
-      mcpServers[slug || s.id] = entry;
-    }
-    return JSON.stringify({ mcpServers }, null, 2);
-  }
+      return JSON.stringify({ mcpServers }, null, 2);
+    },
+    [servers],
+  );
+
+  const exportedMcpJson = useMemo(
+    () => (isExportOpen ? buildMcpJsonExport(true, includeSecretsInExport) : ""),
+    [isExportOpen, buildMcpJsonExport, includeSecretsInExport],
+  );
 
   function handleImportMcpJson() {
+    setImportError(null);
     try {
       const parsed = JSON.parse(importText) as {
         mcpServers?: Record<string, { url?: string; headers?: Record<string, string> }>;
       };
       if (!parsed.mcpServers || typeof parsed.mcpServers !== "object") {
-        alert("Expected JSON with a top-level 'mcpServers' object.");
+        setImportError("Expected JSON with a top-level 'mcpServers' object.");
         return;
       }
 
       const imported: McpServerConfig[] = [];
       for (const [key, val] of Object.entries(parsed.mcpServers)) {
         if (!val?.url) continue;
+        try {
+          const parsedUrl = new URL(val.url.trim());
+          if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") continue;
+        } catch {
+          continue;
+        }
         const authHeader = val.headers?.Authorization ?? val.headers?.authorization;
         imported.push({
           id: `mcp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           name: key,
           category: "Imported",
-          url: val.url,
+          url: val.url.trim(),
           transport: val.url.includes("/sse") ? "sse" : "streamable-http",
           authType: authHeader ? "bearer" : val.headers ? "custom-headers" : "none",
           bearerToken: authHeader ? authHeader.replace(/^Bearer\s+/i, "") : undefined,
@@ -1138,16 +1182,17 @@ export default function McpHubPage() {
       }
 
       if (imported.length === 0) {
-        alert("No remote MCP entries with a valid 'url' were found.");
+        setImportError("No remote MCP entries with a valid http:// or https:// 'url' were found.");
         return;
       }
 
       setServers((prev) => [...imported, ...prev]);
       setSelectedServerId(imported[0].id);
       setImportText("");
+      setImportError(null);
       setIsExportOpen(false);
     } catch {
-      alert("Invalid JSON format.");
+      setImportError("Invalid JSON format.");
     }
   }
 
@@ -1201,75 +1246,96 @@ export default function McpHubPage() {
               </select>
             </div>
 
-            <a
+            <Link
               href="/pricing"
               className={cn(buttonVariants({ variant: "outline", size: "sm" }), "text-xs")}
             >
               Pricing
-            </a>
+            </Link>
 
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => {
                 setIsSettingsOpen(true);
                 loadSettingsAndLogs();
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50"
+              className="text-xs text-zinc-700"
             >
-              <Settings2 className="h-3.5 w-3.5" />
+              <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
               Settings
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
-              onClick={() => setIsExportOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setImportError(null);
+                setCopyError(null);
+                setIsExportOpen(true);
+              }}
+              className="text-xs text-zinc-700"
             >
-              <Download className="h-3.5 w-3.5" />
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Import / Export
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
+              size="sm"
               onClick={() => openNewModal()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-indigo-500"
+              className="bg-indigo-600 text-xs text-white hover:bg-indigo-500"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Add MCP Server
-            </button>
+            </Button>
           </div>
         </div>
       </header>
 
-      <main id="main-content" className="mx-auto max-w-7xl space-y-8 bg-white px-4 py-6 sm:px-6">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-7xl space-y-8 bg-white px-4 py-6 sm:px-6"
+      >
         {workspaceError && (
-          <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800"
+          >
             <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 text-rose-600" />
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
               <span>{workspaceError}</span>
             </div>
             <button
               type="button"
+              aria-label="Dismiss error"
               onClick={() => setWorkspaceError(null)}
-              className="rounded p-1 text-rose-700 hover:bg-rose-100"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-rose-700 hover:bg-rose-100"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         )}
 
         {connectedBanner && (
-          <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
+          <div
+            role="status"
+            className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800"
+          >
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
               <span>{connectedBanner}</span>
             </div>
             <button
               type="button"
+              aria-label="Dismiss notification"
               onClick={() => setConnectedBanner(null)}
-              className="rounded p-1 text-emerald-700 hover:bg-emerald-100"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-emerald-700 hover:bg-emerald-100"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -1292,17 +1358,19 @@ export default function McpHubPage() {
             <form onSubmit={handleQuickGoalSubmit} className="flex w-full max-w-md gap-2">
               <input
                 type="text"
+                aria-label="Search an app or workflow goal"
                 value={quickGoal}
                 onChange={(e) => setQuickGoal(e.target.value)}
                 placeholder="e.g. Gmail, GitHub, Slack, Search web..."
                 className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none"
               />
-              <button
+              <Button
                 type="submit"
-                className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500"
+                size="sm"
+                className="bg-indigo-600 text-xs text-white hover:bg-indigo-500"
               >
                 Find App
-              </button>
+              </Button>
             </form>
           </div>
 
@@ -1413,60 +1481,58 @@ export default function McpHubPage() {
                   const isError = server.status === "error";
 
                   return (
-                    // biome-ignore lint/a11y/useSemanticElements: card contains nested action buttons
-                    <div
+                    <article
                       key={server.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => {
-                        setSelectedServerId(server.id);
-                        setSelectedTool(null);
-                        setToolOutput(null);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          setSelectedServerId(server.id);
-                          setSelectedTool(null);
-                          setToolOutput(null);
-                        }
-                      }}
-                      className={`cursor-pointer rounded-xl border p-4 transition ${
+                      className={`rounded-xl border p-4 transition ${
                         isSelected
                           ? "border-indigo-500 bg-indigo-50/30 ring-1 ring-indigo-500/20"
                           : "border-zinc-200 bg-white hover:border-zinc-300"
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="truncate text-sm font-semibold text-zinc-900">
-                              {server.name}
-                            </span>
-                            <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
-                              {server.category || "Custom"}
-                            </span>
+                      <button
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          setSelectedServerId(server.id);
+                          setSelectedTool(null);
+                          setToolArgDrafts({});
+                          setToolOutput(null);
+                        }}
+                        className="w-full text-left"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate text-sm font-semibold text-zinc-900">
+                                {server.name}
+                              </span>
+                              <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
+                                {server.category || "Custom"}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 truncate text-xs text-zinc-500">{server.url}</p>
                           </div>
-                          <p className="mt-0.5 truncate text-xs text-zinc-500">{server.url}</p>
-                        </div>
 
-                        <span
-                          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                            isConnected
-                              ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
-                              : isConnecting
-                                ? "border border-amber-200 bg-amber-50 text-amber-700"
-                                : isError
-                                  ? "border border-rose-200 bg-rose-50 text-rose-700"
-                                  : "bg-zinc-100 text-zinc-600"
-                          }`}
-                        >
-                          {isConnected && <CheckCircle2 className="h-3 w-3" />}
-                          {isConnecting && <RefreshCw className="h-3 w-3 animate-spin" />}
-                          {isError && <AlertCircle className="h-3 w-3" />}
-                          {server.status}
-                        </span>
-                      </div>
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                              isConnected
+                                ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
+                                : isConnecting
+                                  ? "border border-amber-200 bg-amber-50 text-amber-700"
+                                  : isError
+                                    ? "border border-rose-200 bg-rose-50 text-rose-700"
+                                    : "bg-zinc-100 text-zinc-600"
+                            }`}
+                          >
+                            {isConnected && <CheckCircle2 className="h-3 w-3" aria-hidden="true" />}
+                            {isConnecting && (
+                              <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />
+                            )}
+                            {isError && <AlertCircle className="h-3 w-3" aria-hidden="true" />}
+                            {server.status}
+                          </span>
+                        </div>
+                      </button>
 
                       {server.lastError && (
                         <p className="mt-2 rounded-md bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
@@ -1480,26 +1546,22 @@ export default function McpHubPage() {
                           <span>{server.resources.length} resources</span>
                         </div>
 
-                        <fieldset
-                          className="m-0 flex items-center gap-1.5 border-0 p-0"
-                          onClick={(e) => e.stopPropagation()}
-                          onKeyDown={(e) => e.stopPropagation()}
-                        >
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => openEditModal(server)}
-                            title="Edit server"
-                            className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                            aria-label={`Edit ${server.name}`}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
                           >
-                            <Settings2 className="h-3.5 w-3.5" />
+                            <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteServer(server.id)}
-                            title="Remove server"
-                            className="rounded-md p-1.5 text-zinc-500 hover:bg-rose-50 hover:text-rose-600"
+                            aria-label={`Remove ${server.name}`}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-rose-50 hover:text-rose-600"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
 
                           {isConnected ? (
@@ -1508,7 +1570,7 @@ export default function McpHubPage() {
                               onClick={() => handleDisconnect(server)}
                               className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
                             >
-                              <Unplug className="h-3.5 w-3.5" />
+                              <Unplug className="h-3.5 w-3.5" aria-hidden="true" />
                               Disconnect
                             </button>
                           ) : (
@@ -1518,13 +1580,13 @@ export default function McpHubPage() {
                               disabled={isConnecting}
                               className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-indigo-500 disabled:opacity-50"
                             >
-                              <Plug className="h-3.5 w-3.5" />
+                              <Plug className="h-3.5 w-3.5" aria-hidden="true" />
                               {isConnecting ? "Connecting..." : "Connect"}
                             </button>
                           )}
-                        </fieldset>
+                        </div>
                       </div>
-                    </div>
+                    </article>
                   );
                 })}
               </div>
@@ -1546,24 +1608,24 @@ export default function McpHubPage() {
               ) : (
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4">
-                    <div>
-                      <h3 className="text-base font-semibold text-zinc-900">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate text-base font-semibold text-zinc-900">
                         {selectedServer.name}
                       </h3>
-                      <p className="text-xs text-zinc-500">
+                      <p className="break-all text-xs text-zinc-500">
                         {selectedServer.serverInfo?.name
                           ? `${selectedServer.serverInfo.name} v${selectedServer.serverInfo.version ?? "?"} · Protocol ${selectedServer.serverInfo.protocolVersion ?? "MCP"}`
                           : selectedServer.url}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-2">
                       {selectedServer.status === "connected" ? (
                         <button
                           type="button"
                           onClick={() => handleDisconnect(selectedServer)}
                           className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
                         >
-                          <Unplug className="h-3.5 w-3.5" />
+                          <Unplug className="h-3.5 w-3.5" aria-hidden="true" />
                           Disconnect
                         </button>
                       ) : (
@@ -1572,24 +1634,44 @@ export default function McpHubPage() {
                           onClick={() => handleConnect(selectedServer)}
                           className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
                         >
-                          <Plug className="h-3.5 w-3.5" />
+                          <Plug className="h-3.5 w-3.5" aria-hidden="true" />
                           Connect
                         </button>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex gap-1 rounded-lg bg-zinc-100 p-1">
-                      {(["tools", "resources", "prompts"] as const).map((tab) => (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div
+                      role="tablist"
+                      aria-label="Server capabilities"
+                      className="flex gap-1 overflow-x-auto rounded-lg bg-zinc-100 p-1"
+                    >
+                      {(["tools", "resources", "prompts"] as const).map((tab, idx, all) => (
                         <button
+                          ref={(el) => {
+                            tabRefs.current[tab] = el;
+                          }}
+                          id={`${tabListId}-${tab}`}
                           type="button"
+                          role="tab"
+                          aria-selected={activeTab === tab}
+                          tabIndex={activeTab === tab ? 0 : -1}
                           key={tab}
                           onClick={() => setActiveTab(tab)}
-                          className={`rounded-md px-3 py-1 text-xs font-medium capitalize transition ${
+                          onKeyDown={(e) => {
+                            if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                              e.preventDefault();
+                              const delta = e.key === "ArrowRight" ? 1 : -1;
+                              const nextTab = all[(idx + delta + all.length) % all.length];
+                              setActiveTab(nextTab);
+                              tabRefs.current[nextTab]?.focus();
+                            }
+                          }}
+                          className={`shrink-0 rounded-md border-b-2 px-3 py-1 text-xs font-medium capitalize transition ${
                             activeTab === tab
-                              ? "bg-white text-zinc-900 shadow-sm"
-                              : "text-zinc-600 hover:text-zinc-900"
+                              ? "border-indigo-600 bg-white text-zinc-900 shadow-sm"
+                              : "border-transparent text-zinc-600 hover:text-zinc-900"
                           }`}
                         >
                           {tab} (
@@ -1604,10 +1686,14 @@ export default function McpHubPage() {
                     </div>
 
                     {activeTab === "tools" && (
-                      <div className="relative w-52">
-                        <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-400" />
+                      <div className="relative w-full sm:w-52">
+                        <Search
+                          className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-400"
+                          aria-hidden="true"
+                        />
                         <input
                           type="text"
+                          aria-label="Filter tools"
                           value={toolSearch}
                           onChange={(e) => setToolSearch(e.target.value)}
                           placeholder="Filter tools..."
@@ -1623,251 +1709,309 @@ export default function McpHubPage() {
                       <span className="font-medium text-zinc-900">{selectedServer.status}</span>.
                       Click <strong>Connect</strong> to load tools and run requests.
                     </div>
-                  ) : activeTab === "tools" ? (
-                    <div className="grid gap-4 md:grid-cols-2">
-                      <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
-                        {filteredTools.length === 0 ? (
-                          <p className="py-6 text-center text-xs text-zinc-500">No tools found.</p>
-                        ) : (
-                          filteredTools.map((tool) => (
-                            <button
-                              type="button"
-                              key={tool.name}
-                              onClick={() => {
-                                setSelectedTool(tool);
-                                setToolArgsInput("{}");
-                                setToolOutput(null);
-                              }}
-                              className={`w-full rounded-lg border p-3 text-left transition ${
-                                selectedTool?.name === tool.name
-                                  ? "border-indigo-500 bg-indigo-50/50"
-                                  : "border-zinc-200 bg-white hover:border-zinc-300"
-                              }`}
-                            >
-                              <p className="font-mono text-xs font-semibold text-indigo-700">
-                                {tool.name}
+                  ) : (
+                    <div role="tabpanel" aria-labelledby={`${tabListId}-${activeTab}`}>
+                      {activeTab === "tools" ? (
+                        <div className="grid gap-4 md:grid-cols-2">
+                          <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
+                            {filteredTools.length === 0 ? (
+                              <p className="py-6 text-center text-xs text-zinc-500">
+                                No tools found.
                               </p>
-                              {tool.description && (
-                                <p className="mt-1 line-clamp-2 text-xs text-zinc-600">
-                                  {tool.description}
-                                </p>
-                              )}
-                            </button>
-                          ))
-                        )}
-                      </div>
-
-                      <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3.5">
-                        {!selectedTool ? (
-                          <p className="py-12 text-center text-xs text-zinc-500">
-                            Select a tool to inspect its schema and test it.
-                          </p>
-                        ) : (
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono text-xs font-semibold text-zinc-900">
-                                {selectedTool.name}
-                              </span>
-                              <div className="flex items-center gap-2">
-                                {selectedToolSchemaProps.length > 0 && (
+                            ) : (
+                              <>
+                                {visibleTools.map((tool) => (
                                   <button
                                     type="button"
-                                    onClick={() => setUseAdvancedJsonArgs((v) => !v)}
-                                    className="text-[11px] font-medium text-indigo-600 hover:underline"
+                                    key={tool.name}
+                                    onClick={() => {
+                                      setSelectedTool(tool);
+                                      setToolArgsInput("{}");
+                                      setToolArgDrafts({});
+                                      setToolOutput(null);
+                                    }}
+                                    className={`w-full rounded-lg border p-3 text-left transition ${
+                                      selectedTool?.name === tool.name
+                                        ? "border-indigo-500 bg-indigo-50/50"
+                                        : "border-zinc-200 bg-white hover:border-zinc-300"
+                                    }`}
                                   >
-                                    {useAdvancedJsonArgs ? "Simple Form" : "Advanced JSON"}
+                                    <p className="font-mono text-xs font-semibold text-indigo-700">
+                                      {tool.name}
+                                    </p>
+                                    {tool.description && (
+                                      <p className="mt-1 line-clamp-2 text-xs text-zinc-600">
+                                        {tool.description}
+                                      </p>
+                                    )}
                                   </button>
+                                ))}
+                                {visibleToolCount < filteredTools.length && (
+                                  <div ref={toolsSentinelRef} className="pt-1 text-center">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setVisibleToolCount((c) =>
+                                          Math.min(c + TOOLS_PAGE_SIZE, filteredTools.length),
+                                        )
+                                      }
+                                      className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                                    >
+                                      Show more tools ({filteredTools.length - visibleToolCount}{" "}
+                                      remaining)
+                                    </button>
+                                  </div>
                                 )}
-                                <button
-                                  type="button"
-                                  onClick={handleRunTool}
-                                  disabled={toolRunning}
-                                  className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
-                                >
-                                  <Play className="h-3 w-3" />
-                                  {toolRunning ? "Running..." : "Run"}
-                                </button>
-                              </div>
-                            </div>
-
-                            {matchingSkillsForSelection.length > 0 && (
-                              <div className="rounded-md border border-indigo-200 bg-indigo-50/70 p-2 text-[11px] text-indigo-900">
-                                <p className="font-semibold">
-                                  Suggested Skills for this MCP / Tool:
-                                </p>
-                                <ul className="mt-1 space-y-1">
-                                  {matchingSkillsForSelection.map((sk) => (
-                                    <li key={sk.id}>
-                                      <span className="font-medium">{sk.name}</span>{" "}
-                                      <span className="rounded bg-white px-1 py-0.5 text-[10px] uppercase text-indigo-700">
-                                        {sk.tier}
-                                      </span>
-                                      {sk.instructions && (
-                                        <span className="text-indigo-800">
-                                          {" "}
-                                          — {sk.instructions.slice(0, 90)}
-                                        </span>
-                                      )}
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
+                              </>
                             )}
+                          </div>
 
-                            {selectedTool.inputSchema && (
-                              <details className="rounded border border-zinc-200 bg-white p-2 text-[11px]">
-                                <summary className="cursor-pointer font-medium text-zinc-700">
-                                  Technical Input Schema
-                                </summary>
-                                <pre className="mt-2 max-h-36 overflow-auto text-zinc-600">
-                                  {JSON.stringify(selectedTool.inputSchema, null, 2)}
-                                </pre>
-                              </details>
-                            )}
-
-                            {!useAdvancedJsonArgs && selectedToolSchemaProps.length > 0 ? (
-                              <div className="space-y-2.5">
-                                {selectedToolSchemaProps.map((field) => {
-                                  const rawVal = parsedToolArgsObject[field.key];
-                                  return (
-                                    <div key={field.key}>
-                                      <label
-                                        htmlFor={`tool-arg-${field.key}`}
-                                        className="mb-1 block text-[11px] font-medium text-zinc-700"
-                                      >
-                                        {field.key}
-                                        {field.required && (
-                                          <span className="ml-1 text-rose-600">*</span>
-                                        )}
-                                      </label>
-                                      {field.type === "boolean" ? (
-                                        <label className="inline-flex items-center gap-2 text-xs text-zinc-700">
-                                          <input
-                                            id={`tool-arg-${field.key}`}
-                                            type="checkbox"
-                                            checked={Boolean(rawVal)}
-                                            onChange={(e) =>
-                                              updateToolArgField(field.key, e.target.checked)
-                                            }
-                                            className="rounded border-zinc-300 text-indigo-600"
-                                          />
-                                          {field.description || "Enable"}
-                                        </label>
-                                      ) : (
-                                        <input
-                                          id={`tool-arg-${field.key}`}
-                                          type={
-                                            field.type === "number" || field.type === "integer"
-                                              ? "number"
-                                              : "text"
-                                          }
-                                          value={
-                                            rawVal === undefined || rawVal === null
-                                              ? ""
-                                              : typeof rawVal === "object"
-                                                ? JSON.stringify(rawVal)
-                                                : String(rawVal)
-                                          }
-                                          onChange={(e) => {
-                                            const v = e.target.value;
-                                            if (
-                                              (field.type === "number" ||
-                                                field.type === "integer") &&
-                                              v !== ""
-                                            ) {
-                                              updateToolArgField(field.key, Number(v));
-                                            } else {
-                                              updateToolArgField(field.key, v);
-                                            }
-                                          }}
-                                          placeholder={field.description || `Enter ${field.key}...`}
-                                          className="w-full rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                                        />
-                                      )}
-                                      {field.description && field.type !== "boolean" && (
-                                        <p className="mt-0.5 text-[10px] text-zinc-500">
-                                          {field.description}
-                                        </p>
-                                      )}
-                                    </div>
-                                  );
-                                })}
-                              </div>
+                          <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3.5">
+                            {!selectedTool ? (
+                              <p className="py-12 text-center text-xs text-zinc-500">
+                                Select a tool to inspect its schema and test it.
+                              </p>
                             ) : (
-                              <div>
-                                <label
-                                  htmlFor="tool-args-json"
-                                  className="mb-1 block text-[11px] font-medium text-zinc-600"
-                                >
-                                  Arguments (JSON)
-                                </label>
-                                <textarea
-                                  id="tool-args-json"
-                                  rows={4}
-                                  value={toolArgsInput}
-                                  onChange={(e) => setToolArgsInput(e.target.value)}
-                                  className="w-full rounded-md border border-zinc-200 bg-white p-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                                />
-                              </div>
-                            )}
+                              <div className="space-y-3">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-mono text-xs font-semibold text-zinc-900">
+                                    {selectedTool.name}
+                                  </span>
+                                  <div className="flex items-center gap-2">
+                                    {selectedToolSchemaProps.length > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setUseAdvancedJsonArgs((v) => !v)}
+                                        className="text-[11px] font-medium text-indigo-600 hover:underline"
+                                      >
+                                        {useAdvancedJsonArgs ? "Simple Form" : "Advanced JSON"}
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={handleRunTool}
+                                      disabled={toolRunning}
+                                      className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                                    >
+                                      <Play className="h-3 w-3" />
+                                      {toolRunning ? "Running..." : "Run"}
+                                    </button>
+                                  </div>
+                                </div>
 
-                            {toolOutput && (
-                              <div>
-                                <p className="mb-1 block text-[11px] font-medium text-zinc-600">
-                                  Result
-                                </p>
-                                <pre className="max-h-44 overflow-auto rounded-md border border-zinc-200 bg-white p-2 font-mono text-[11px] text-emerald-700">
-                                  {toolOutput}
-                                </pre>
+                                {matchingSkillsForSelection.length > 0 && (
+                                  <div className="rounded-md border border-indigo-200 bg-indigo-50/70 p-2 text-[11px] text-indigo-900">
+                                    <p className="font-semibold">
+                                      Suggested Skills for this MCP / Tool:
+                                    </p>
+                                    <ul className="mt-1 space-y-1">
+                                      {matchingSkillsForSelection.map((sk) => (
+                                        <li key={sk.id}>
+                                          <span className="font-medium">{sk.name}</span>{" "}
+                                          <span className="rounded bg-white px-1 py-0.5 text-[10px] uppercase text-indigo-700">
+                                            {sk.tier}
+                                          </span>
+                                          {sk.instructions && (
+                                            <span className="text-indigo-800">
+                                              {" "}
+                                              — {sk.instructions.slice(0, 90)}
+                                            </span>
+                                          )}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+
+                                {selectedTool.inputSchema && (
+                                  <details className="rounded border border-zinc-200 bg-white p-2 text-[11px]">
+                                    <summary className="cursor-pointer font-medium text-zinc-700">
+                                      Technical Input Schema
+                                    </summary>
+                                    <pre className="mt-2 max-h-36 overflow-auto text-zinc-600">
+                                      {JSON.stringify(selectedTool.inputSchema, null, 2)}
+                                    </pre>
+                                  </details>
+                                )}
+
+                                {!useAdvancedJsonArgs && selectedToolSchemaProps.length > 0 ? (
+                                  <div className="space-y-2.5">
+                                    {selectedToolSchemaProps.map((field) => {
+                                      const rawVal = parsedToolArgsObject[field.key];
+                                      return (
+                                        <div key={field.key}>
+                                          <label
+                                            htmlFor={`tool-arg-${field.key}`}
+                                            className="mb-1 block text-[11px] font-medium text-zinc-700"
+                                          >
+                                            {field.key}
+                                            {field.required && (
+                                              <span className="ml-1 text-rose-600">*</span>
+                                            )}
+                                          </label>
+                                          {field.type === "boolean" ? (
+                                            <label className="inline-flex items-center gap-2 text-xs text-zinc-700">
+                                              <input
+                                                id={`tool-arg-${field.key}`}
+                                                type="checkbox"
+                                                checked={Boolean(rawVal)}
+                                                onChange={(e) =>
+                                                  updateToolArgField(field.key, e.target.checked)
+                                                }
+                                                className="rounded border-zinc-300 text-indigo-600"
+                                              />
+                                              {field.description || "Enable"}
+                                            </label>
+                                          ) : (
+                                            <input
+                                              id={`tool-arg-${field.key}`}
+                                              type={
+                                                field.type === "number" || field.type === "integer"
+                                                  ? "number"
+                                                  : "text"
+                                              }
+                                              step={field.type === "integer" ? "1" : "any"}
+                                              value={
+                                                toolArgDrafts[field.key] !== undefined
+                                                  ? toolArgDrafts[field.key]
+                                                  : rawVal === undefined || rawVal === null
+                                                    ? ""
+                                                    : typeof rawVal === "object"
+                                                      ? JSON.stringify(rawVal)
+                                                      : String(rawVal)
+                                              }
+                                              onChange={(e) => {
+                                                const v = e.target.value;
+                                                if (
+                                                  field.type === "number" ||
+                                                  field.type === "integer"
+                                                ) {
+                                                  setToolArgDrafts((d) => ({
+                                                    ...d,
+                                                    [field.key]: v,
+                                                  }));
+                                                  if (v === "") {
+                                                    updateToolArgField(field.key, undefined);
+                                                  } else if (
+                                                    v !== "-" &&
+                                                    !v.endsWith(".") &&
+                                                    Number.isFinite(Number(v))
+                                                  ) {
+                                                    updateToolArgField(field.key, Number(v));
+                                                  }
+                                                } else if (
+                                                  field.type === "object" ||
+                                                  field.type === "array"
+                                                ) {
+                                                  setToolArgDrafts((d) => ({
+                                                    ...d,
+                                                    [field.key]: v,
+                                                  }));
+                                                  if (v.trim() === "") {
+                                                    updateToolArgField(field.key, undefined);
+                                                  } else {
+                                                    try {
+                                                      updateToolArgField(field.key, JSON.parse(v));
+                                                    } catch {
+                                                      // keep draft text until valid JSON
+                                                    }
+                                                  }
+                                                } else {
+                                                  updateToolArgField(field.key, v);
+                                                }
+                                              }}
+                                              placeholder={
+                                                field.description || `Enter ${field.key}...`
+                                              }
+                                              className="w-full rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                                            />
+                                          )}
+                                          {field.description && field.type !== "boolean" && (
+                                            <p className="mt-0.5 text-[10px] text-zinc-500">
+                                              {field.description}
+                                            </p>
+                                          )}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                ) : (
+                                  <div>
+                                    <label
+                                      htmlFor="tool-args-json"
+                                      className="mb-1 block text-[11px] font-medium text-zinc-600"
+                                    >
+                                      Arguments (JSON)
+                                    </label>
+                                    <textarea
+                                      id="tool-args-json"
+                                      rows={4}
+                                      value={toolArgsInput}
+                                      onChange={(e) => setToolArgsInput(e.target.value)}
+                                      className="w-full rounded-md border border-zinc-200 bg-white p-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                                    />
+                                  </div>
+                                )}
+
+                                {toolOutput && (
+                                  <div role="status" aria-live="polite">
+                                    <p className="mb-1 block text-[11px] font-medium text-zinc-600">
+                                      Result
+                                    </p>
+                                    <pre className="max-h-44 overflow-auto rounded-md border border-zinc-200 bg-white p-2 font-mono text-[11px] text-emerald-700">
+                                      {toolOutput}
+                                    </pre>
+                                  </div>
+                                )}
                               </div>
                             )}
                           </div>
-                        )}
-                      </div>
-                    </div>
-                  ) : activeTab === "resources" ? (
-                    <div className="space-y-2">
-                      {selectedServer.resources.length === 0 ? (
-                        <p className="py-6 text-center text-xs text-zinc-500">
-                          No resources advertised by this server.
-                        </p>
-                      ) : (
-                        selectedServer.resources.map((res) => (
-                          <div
-                            key={res.uri}
-                            className="rounded-lg border border-zinc-200 bg-white p-3"
-                          >
-                            <p className="text-xs font-semibold text-zinc-900">{res.name}</p>
-                            <p className="mt-0.5 font-mono text-[11px] text-indigo-600">
-                              {res.uri}
+                        </div>
+                      ) : activeTab === "resources" ? (
+                        <div className="space-y-2">
+                          {selectedServer.resources.length === 0 ? (
+                            <p className="py-6 text-center text-xs text-zinc-500">
+                              No resources advertised by this server.
                             </p>
-                            {res.description && (
-                              <p className="mt-1 text-xs text-zinc-600">{res.description}</p>
-                            )}
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {selectedServer.prompts.length === 0 ? (
-                        <p className="py-6 text-center text-xs text-zinc-500">
-                          No prompts advertised by this server.
-                        </p>
+                          ) : (
+                            selectedServer.resources.map((res) => (
+                              <div
+                                key={res.uri}
+                                className="rounded-lg border border-zinc-200 bg-white p-3"
+                              >
+                                <p className="text-xs font-semibold text-zinc-900">{res.name}</p>
+                                <p className="mt-0.5 font-mono text-[11px] text-indigo-600">
+                                  {res.uri}
+                                </p>
+                                {res.description && (
+                                  <p className="mt-1 text-xs text-zinc-600">{res.description}</p>
+                                )}
+                              </div>
+                            ))
+                          )}
+                        </div>
                       ) : (
-                        selectedServer.prompts.map((prompt) => (
-                          <div
-                            key={prompt.name}
-                            className="rounded-lg border border-zinc-200 bg-white p-3"
-                          >
-                            <p className="font-mono text-xs font-semibold text-indigo-700">
-                              {prompt.name}
+                        <div className="space-y-2">
+                          {selectedServer.prompts.length === 0 ? (
+                            <p className="py-6 text-center text-xs text-zinc-500">
+                              No prompts advertised by this server.
                             </p>
-                            {prompt.description && (
-                              <p className="mt-1 text-xs text-zinc-600">{prompt.description}</p>
-                            )}
-                          </div>
-                        ))
+                          ) : (
+                            selectedServer.prompts.map((prompt) => (
+                              <div
+                                key={prompt.name}
+                                className="rounded-lg border border-zinc-200 bg-white p-3"
+                              >
+                                <p className="font-mono text-xs font-semibold text-indigo-700">
+                                  {prompt.name}
+                                </p>
+                                {prompt.description && (
+                                  <p className="mt-1 text-xs text-zinc-600">{prompt.description}</p>
+                                )}
+                              </div>
+                            ))
+                          )}
+                        </div>
                       )}
                     </div>
                   )}
@@ -1877,970 +2021,117 @@ export default function McpHubPage() {
           </div>
         </section>
 
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold text-zinc-900">
-                Agent Skills &amp; Playbooks ({skills.length})
-              </h2>
-              <p className="text-xs text-zinc-500">
-                Teach your AI reusable skills. Attach a skill to one or more MCPs/tools
-                (auto-suggested when used) or keep it independent on its own.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => openNewSkillModal()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              New Skill
-            </button>
-          </div>
+        <SkillsSection
+          skills={skills}
+          onCreateSkill={() => openNewSkillModal()}
+          onEditSkill={(skill) => openNewSkillModal(skill)}
+          onDeleteSkill={handleDeleteSkill}
+        />
 
-          {skills.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center text-xs text-zinc-500">
-              No custom skills yet. Create an independent playbook or attach one to any MCP tool so
-              your agent never forgets your preferences.
-            </div>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {skills.map((skill) => (
-                <div
-                  key={skill.id}
-                  className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 shadow-sm"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-sm font-semibold text-zinc-900">{skill.name}</span>
-                      <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-indigo-700">
-                        {skill.tier}
-                      </span>
-                    </div>
-                    {skill.description && (
-                      <p className="mt-1 text-xs text-zinc-500">{skill.description}</p>
-                    )}
-                    <p className="mt-2 line-clamp-3 text-xs text-zinc-700">{skill.instructions}</p>
-                    <div className="mt-3 flex flex-wrap gap-1">
-                      {skill.attachedMcps.length === 0 ? (
-                        <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
-                          Independent Skill
-                        </span>
-                      ) : (
-                        skill.attachedMcps.map((att, idx) => (
-                          <span
-                            key={`${skill.id}-att-${att.serverId || att.slug || att.url || idx}`}
-                            className="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-700"
-                          >
-                            {att.serverName || att.slug || att.serverId || att.url}
-                            {att.toolNames && att.toolNames.length > 0
-                              ? ` (${att.toolNames.join(", ")})`
-                              : ""}
-                          </span>
-                        ))
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-end gap-2 border-t border-zinc-100 pt-2.5">
-                    <button
-                      type="button"
-                      onClick={() => openNewSkillModal(skill)}
-                      className="text-xs font-medium text-indigo-600 hover:underline"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteSkill(skill.id)}
-                      className="text-xs font-medium text-rose-600 hover:underline"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section id="catalog-section" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold text-zinc-900">Vidhak Yantra MCP Catalog</h2>
-              <p className="text-xs text-zinc-500">
-                Quick-add templates across Social, Cloud, Developer, Databases, Productivity, AI,
-                and Aggregators.
-              </p>
-            </div>
-            <div className="relative w-64">
-              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-400" />
-              <input
-                type="text"
-                value={catalogSearch}
-                onChange={(e) => setCatalogSearch(e.target.value)}
-                placeholder="Search catalog (e.g. cloudflare, x)..."
-                className="w-full rounded-lg border border-zinc-200 bg-white py-1.5 pl-8 pr-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {catalogCategories.map((cat) => (
-              <button
-                type="button"
-                key={cat}
-                onClick={() => setCatalogCategory(cat)}
-                className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-                  catalogCategory === cat
-                    ? "border-indigo-600 bg-indigo-600 text-white"
-                    : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900"
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredCatalog.map((item) => (
-              <div
-                key={item.slug}
-                className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:border-zinc-300"
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-zinc-900">{item.name}</span>
-                    <span className="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600">
-                      {item.category}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-xs leading-relaxed text-zinc-600">{item.description}</p>
-                </div>
-
-                <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3">
-                  <span className="text-[11px] text-zinc-500">{item.transport}</span>
-                  <button
-                    type="button"
-                    onClick={() => openNewModal(item)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-800 transition hover:bg-indigo-600 hover:text-white"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Configure
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+        <CatalogSection
+          catalogSearch={catalogSearch}
+          setCatalogSearch={setCatalogSearch}
+          catalogCategory={catalogCategory}
+          setCatalogCategory={setCatalogCategory}
+          catalogCategories={catalogCategories}
+          visibleCatalog={visibleCatalog}
+          totalFilteredCount={filteredCatalog.length}
+          onShowMore={() =>
+            setVisibleCatalogCount((c) => Math.min(c + CATALOG_PAGE_SIZE, filteredCatalog.length))
+          }
+          onConfigureTemplate={(item) => openNewModal(item)}
+          sentinelRef={catalogSentinelRef}
+        />
       </main>
 
       {isSettingsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
-          <div className="flex max-h-[88vh] w-full max-w-3xl flex-col rounded-2xl border border-zinc-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-zinc-200 px-6 py-4">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-indigo-600" />
-                <h3 className="text-base font-semibold text-zinc-900">
-                  Yantra Settings &amp; Observability
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsSettingsOpen(false)}
-                className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="flex gap-2 border-b border-zinc-200 bg-white px-6 pt-3">
-              <button
-                type="button"
-                onClick={() => setSettingsTab("observability")}
-                className={`border-b-2 pb-2.5 text-xs font-semibold transition ${
-                  settingsTab === "observability"
-                    ? "border-indigo-600 text-indigo-600"
-                    : "border-transparent text-zinc-500 hover:text-zinc-800"
-                }`}
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <Activity className="h-3.5 w-3.5" />
-                  Observability &amp; Audit
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSettingsTab("b2b")}
-                className={`border-b-2 pb-2.5 text-xs font-semibold transition ${
-                  settingsTab === "b2b"
-                    ? "border-indigo-600 text-indigo-600"
-                    : "border-transparent text-zinc-500 hover:text-zinc-800"
-                }`}
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <Users className="h-3.5 w-3.5" />
-                  B2B Organizations &amp; API Keys
-                </span>
-              </button>
-            </div>
-
-            <div className="flex-1 space-y-5 overflow-y-auto bg-white p-6">
-              {settingsError && (
-                <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
-                  <span>{settingsError}</span>
-                  {authState && !authState.authenticated && (
-                    <a
-                      href={`${getApiBase()}/oauth/google/login?return_to=${encodeURIComponent(window.location.pathname || "/yantra")}`}
-                      className="rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white hover:bg-indigo-500"
-                    >
-                      Sign in with Google
-                    </a>
-                  )}
-                </div>
-              )}
-
-              {settingsTab === "observability" ? (
-                <>
-                  <div className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white p-4">
-                    <div>
-                      <p className="text-sm font-semibold text-zinc-900">
-                        Tool Call Observability ({activeOrg ? activeOrg.name : "Personal"})
-                      </p>
-                      <p className="mt-1 text-xs text-zinc-500">
-                        Off by default. When enabled, Yantra logs tool name, server, latency,
-                        status, and recovery hints asynchronously after responses are sent—zero
-                        impact on tool speed. Arguments and secrets are never stored.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={observabilityEnabled}
-                      disabled={settingsLoading}
-                      onClick={() => handleToggleObservability(!observabilityEnabled)}
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                        observabilityEnabled ? "bg-indigo-600" : "bg-zinc-200"
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
-                          observabilityEnabled ? "translate-x-5" : "translate-x-0"
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  {auditSummary && (
-                    <div className="grid grid-cols-4 gap-3">
-                      <div className="rounded-lg border border-zinc-200 bg-white p-3">
-                        <p className="text-[11px] text-zinc-500">Total Calls</p>
-                        <p className="text-lg font-semibold text-zinc-900">
-                          {auditSummary.totalCalls}
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-zinc-200 bg-white p-3">
-                        <p className="text-[11px] text-zinc-500">Success</p>
-                        <p className="text-lg font-semibold text-emerald-600">
-                          {auditSummary.successCount}
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-zinc-200 bg-white p-3">
-                        <p className="text-[11px] text-zinc-500">Auth Errors</p>
-                        <p className="text-lg font-semibold text-amber-600">
-                          {auditSummary.authErrorCount}
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-zinc-200 bg-white p-3">
-                        <p className="text-[11px] text-zinc-500">Avg Latency</p>
-                        <p className="text-lg font-semibold text-indigo-600">
-                          {auditSummary.avgLatencyMs} ms
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-semibold text-zinc-700">Recent Tool Calls</h4>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => loadSettingsAndLogs()}
-                          className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs text-zinc-700 hover:bg-zinc-50"
-                        >
-                          <RefreshCw className="h-3 w-3" />
-                          Refresh
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleClearLogs}
-                          className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs text-rose-600 hover:bg-rose-50"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                          Clear
-                        </button>
-                      </div>
-                    </div>
-
-                    {auditLogs.length === 0 ? (
-                      <div className="rounded-lg border border-zinc-200 bg-zinc-50/50 p-6 text-center text-xs text-zinc-500">
-                        No audit logs recorded yet.
-                      </div>
-                    ) : (
-                      <div className="max-h-60 overflow-auto rounded-lg border border-zinc-200 bg-white">
-                        <table className="w-full text-left text-xs">
-                          <thead className="border-b border-zinc-200 bg-zinc-50 text-[11px] text-zinc-500">
-                            <tr>
-                              <th className="px-3 py-2 font-medium">Tool</th>
-                              <th className="px-3 py-2 font-medium">Server</th>
-                              <th className="px-3 py-2 font-medium">Status</th>
-                              <th className="px-3 py-2 font-medium">Latency</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-zinc-100">
-                            {auditLogs.map((log) => (
-                              <tr key={log.id}>
-                                <td className="px-3 py-2 font-mono text-[11px] text-zinc-900">
-                                  {log.remoteTool
-                                    ? `${log.toolName} → ${log.remoteTool}`
-                                    : log.toolName}
-                                </td>
-                                <td className="px-3 py-2 text-zinc-600">{log.serverKey || "—"}</td>
-                                <td className="px-3 py-2">
-                                  <span
-                                    className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                                      log.status === "success"
-                                        ? "bg-emerald-50 text-emerald-700"
-                                        : log.status === "auth_error"
-                                          ? "bg-amber-50 text-amber-700"
-                                          : "bg-rose-50 text-rose-700"
-                                    }`}
-                                  >
-                                    {log.status}
-                                  </span>
-                                </td>
-                                <td className="px-3 py-2 text-zinc-500">{log.latencyMs} ms</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <div className="space-y-6">
-                  <form onSubmit={handleCreateOrg} className="flex gap-2">
-                    <input
-                      type="text"
-                      value={newOrgName}
-                      onChange={(e) => setNewOrgName(e.target.value)}
-                      placeholder="New organization name (e.g. Acme Engineering)"
-                      className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Create Org
-                    </button>
-                  </form>
-
-                  {!activeOrg ? (
-                    <div className="rounded-lg border border-zinc-200 bg-zinc-50/50 p-6 text-center text-xs text-zinc-500">
-                      Create an organization above or select one from the header workspace switcher
-                      to manage members and B2B API keys.
-                    </div>
-                  ) : (
-                    <>
-                      <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4">
-                        <h4 className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900">
-                          <KeyRound className="h-3.5 w-3.5 text-indigo-600" />
-                          B2B Org API Keys ({activeOrg.name})
-                        </h4>
-                        <form onSubmit={handleCreateApiKey} className="flex flex-wrap gap-2">
-                          <input
-                            type="text"
-                            value={newKeyName}
-                            onChange={(e) => setNewKeyName(e.target.value)}
-                            placeholder="Key label (e.g. CI Agent)"
-                            className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                          />
-                          <select
-                            value={newKeyRole}
-                            onChange={(e) =>
-                              setNewKeyRole(e.target.value as "member" | "admin" | "viewer")
-                            }
-                            className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-800"
-                          >
-                            <option value="member">member</option>
-                            <option value="admin">admin</option>
-                            <option value="viewer">viewer (read-only)</option>
-                          </select>
-                          <button
-                            type="submit"
-                            className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
-                          >
-                            Generate Key
-                          </button>
-                        </form>
-
-                        {createdRawKey && (
-                          <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
-                            <p className="font-semibold">
-                              Copy your new Org API key now (shown once):
-                            </p>
-                            <code className="mt-1 block break-all font-mono text-[11px]">
-                              {createdRawKey}
-                            </code>
-                          </div>
-                        )}
-
-                        <div className="space-y-1.5">
-                          {orgKeys.map((k) => (
-                            <div
-                              key={k.id}
-                              className="flex items-center justify-between rounded-lg border border-zinc-100 px-3 py-2 text-xs"
-                            >
-                              <div>
-                                <span className="font-medium text-zinc-900">{k.name}</span>
-                                <span className="ml-2 font-mono text-[11px] text-zinc-500">
-                                  {k.keyPrefix}...
-                                </span>
-                                <span className="ml-2 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-600">
-                                  {k.role}
-                                </span>
-                              </div>
-                              {k.revokedAt ? (
-                                <span className="text-[11px] text-rose-600">Revoked</span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => handleRevokeKey(k.id)}
-                                  className="text-[11px] text-rose-600 hover:underline"
-                                >
-                                  Revoke
-                                </button>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4">
-                        <h4 className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900">
-                          <Users className="h-3.5 w-3.5 text-indigo-600" />
-                          Members ({orgMembers.length})
-                        </h4>
-                        <form onSubmit={handleAddMember} className="flex flex-wrap gap-2">
-                          <input
-                            type="email"
-                            value={newMemberEmail}
-                            onChange={(e) => setNewMemberEmail(e.target.value)}
-                            placeholder="teammate@company.com"
-                            className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                          />
-                          <select
-                            value={newMemberRole}
-                            onChange={(e) =>
-                              setNewMemberRole(e.target.value as "member" | "admin" | "viewer")
-                            }
-                            className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-800"
-                          >
-                            <option value="member">member</option>
-                            <option value="admin">admin</option>
-                            <option value="viewer">viewer</option>
-                          </select>
-                          <button
-                            type="submit"
-                            className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50"
-                          >
-                            Add Member
-                          </button>
-                        </form>
-                        <div className="space-y-1.5">
-                          {orgMembers.map((m) => (
-                            <div
-                              key={m.id}
-                              className="flex items-center justify-between rounded-lg border border-zinc-100 px-3 py-2 text-xs"
-                            >
-                              <span className="text-zinc-800">{m.userEmail || m.userSub}</span>
-                              <span className="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600">
-                                {m.role}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <SettingsModal
+          onClose={() => setIsSettingsOpen(false)}
+          settingsTab={settingsTab}
+          setSettingsTab={setSettingsTab}
+          settingsError={settingsError}
+          settingsLoading={settingsLoading}
+          authState={authState}
+          apiBase={getApiBase()}
+          activeOrg={activeOrg}
+          observabilityEnabled={observabilityEnabled}
+          onToggleObservability={handleToggleObservability}
+          auditSummary={auditSummary}
+          auditLogs={auditLogs}
+          onRefreshLogs={() => loadSettingsAndLogs()}
+          onClearLogs={handleClearLogs}
+          onCreateOrg={handleCreateOrg}
+          onCreateApiKey={handleCreateApiKey}
+          createdRawKey={createdRawKey}
+          orgKeys={orgKeys}
+          onRevokeKey={handleRevokeKey}
+          onAddMember={handleAddMember}
+          orgMembers={orgMembers}
+        />
       )}
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
-              <h3 className="text-base font-semibold text-zinc-900">
-                {form.id ? "Edit MCP Server" : "Add MCP Server"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveServer} className="mt-4 space-y-4">
-              {formError && (
-                <div className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                  {formError}
-                </div>
-              )}
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="server-form-name"
-                    className="mb-1 block text-xs font-medium text-zinc-700"
-                  >
-                    Name
-                  </label>
-                  <input
-                    id="server-form-name"
-                    type="text"
-                    value={form.name}
-                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                    placeholder="e.g. Cloudflare API MCP"
-                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="server-form-category"
-                    className="mb-1 block text-xs font-medium text-zinc-700"
-                  >
-                    Category
-                  </label>
-                  <input
-                    id="server-form-category"
-                    type="text"
-                    value={form.category}
-                    onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-                    placeholder="Custom"
-                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="server-form-url"
-                  className="mb-1 block text-xs font-medium text-zinc-700"
-                >
-                  MCP Endpoint URL
-                </label>
-                <input
-                  id="server-form-url"
-                  type="url"
-                  value={form.url}
-                  onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))}
-                  placeholder="https://mcp.cloudflare.com/mcp"
-                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="server-form-transport"
-                    className="mb-1 block text-xs font-medium text-zinc-700"
-                  >
-                    Connection Method (keep default if unsure)
-                  </label>
-                  <select
-                    id="server-form-transport"
-                    value={form.transport}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, transport: e.target.value as McpTransport }))
-                    }
-                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                  >
-                    <option value="streamable-http">Streamable HTTP</option>
-                    <option value="sse">SSE</option>
-                  </select>
-                </div>
-                <div>
-                  <label
-                    htmlFor="server-form-auth"
-                    className="mb-1 block text-xs font-medium text-zinc-700"
-                  >
-                    Authentication
-                  </label>
-                  <select
-                    id="server-form-auth"
-                    value={form.authType}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, authType: e.target.value as McpAuthType }))
-                    }
-                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                  >
-                    <option value="none">None</option>
-                    <option value="bearer">Bearer Token</option>
-                    <option value="custom-headers">Custom Headers (JSON)</option>
-                  </select>
-                </div>
-              </div>
-
-              {form.authType === "bearer" && (
-                <div>
-                  <label
-                    htmlFor="server-form-bearer"
-                    className="mb-1 block text-xs font-medium text-zinc-700"
-                  >
-                    Bearer Token
-                  </label>
-                  <input
-                    id="server-form-bearer"
-                    type="password"
-                    value={form.bearerToken}
-                    onChange={(e) => setForm((f) => ({ ...f, bearerToken: e.target.value }))}
-                    placeholder="sk-... or OAuth token"
-                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                  />
-                </div>
-              )}
-
-              {form.authType === "custom-headers" && (
-                <div>
-                  <label
-                    htmlFor="server-form-headers"
-                    className="mb-1 block text-xs font-medium text-zinc-700"
-                  >
-                    Custom Headers (JSON)
-                  </label>
-                  <textarea
-                    id="server-form-headers"
-                    rows={3}
-                    value={form.customHeadersJson}
-                    onChange={(e) => setForm((f) => ({ ...f, customHeadersJson: e.target.value }))}
-                    className="w-full rounded-lg border border-zinc-200 bg-white p-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                  />
-                </div>
-              )}
-
-              {!activeOrgId && form.authType !== "none" && (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                  In Personal (local) mode, credentials are stored unencrypted in browser
-                  localStorage. Sign in and select a cloud workspace for AES-256-GCM encrypted
-                  storage.
-                </p>
-              )}
-
-              <div className="flex justify-end gap-2 border-t border-zinc-200 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="rounded-lg border border-zinc-200 px-3.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
-                >
-                  {form.id ? "Save Changes" : "Save MCP Server"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <ServerModal
+          form={form}
+          setForm={setForm}
+          formError={formError}
+          activeOrgId={activeOrgId}
+          onClose={() => setIsModalOpen(false)}
+          onSubmit={handleSaveServer}
+        />
       )}
 
       {isSkillModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
-              <h3 className="text-base font-semibold text-zinc-900">
-                {skillFormId ? "Edit Agent Skill" : "Teach AI a New Skill"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsSkillModalOpen(false)}
-                className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveSkill} className="mt-4 space-y-4">
-              {skillFormError && (
-                <div className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                  {skillFormError}
-                </div>
-              )}
-
-              <div>
-                <label
-                  htmlFor="skill-name-input"
-                  className="mb-1 block text-xs font-medium text-zinc-700"
-                >
-                  Skill Name
-                </label>
-                <input
-                  id="skill-name-input"
-                  type="text"
-                  value={skillName}
-                  onChange={(e) => setSkillName(e.target.value)}
-                  placeholder="e.g. Polite Customer Reply, Safe DB Check"
-                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="skill-desc-input"
-                  className="mb-1 block text-xs font-medium text-zinc-700"
-                >
-                  When should the AI use this? (optional)
-                </label>
-                <input
-                  id="skill-desc-input"
-                  type="text"
-                  value={skillDescription}
-                  onChange={(e) => setSkillDescription(e.target.value)}
-                  placeholder="e.g. Whenever replying to a support ticket or email"
-                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="skill-instructions-input"
-                  className="mb-1 block text-xs font-medium text-zinc-700"
-                >
-                  Step-by-step Instructions (plain English)
-                </label>
-                <textarea
-                  id="skill-instructions-input"
-                  rows={4}
-                  value={skillInstructions}
-                  onChange={(e) => setSkillInstructions(e.target.value)}
-                  placeholder="Tell the AI what rules, checks, or steps to follow..."
-                  className="w-full rounded-lg border border-zinc-200 bg-white p-2.5 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="skill-tier-select"
-                  className="mb-1 block text-xs font-medium text-zinc-700"
-                >
-                  Thinking Depth (Skill Tier)
-                </label>
-                <select
-                  id="skill-tier-select"
-                  value={skillTier}
-                  onChange={(e) => setSkillTier(e.target.value as SkillTier)}
-                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                >
-                  <option value="weak">Weak — Quick &amp; light simple check</option>
-                  <option value="low">Low — Standard everyday tasks</option>
-                  <option value="high">High — Thorough multi-step work</option>
-                  <option value="max">Max — Deep careful reasoning / critical actions</option>
-                </select>
-              </div>
-
-              <div className="space-y-2">
-                <span className="block text-xs font-medium text-zinc-700">Link to Apps / MCPs</span>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSkillAttachmentMode("independent")}
-                    className={`rounded-lg border px-3 py-2 text-left text-xs transition ${
-                      skillAttachmentMode === "independent"
-                        ? "border-indigo-600 bg-indigo-50 text-indigo-800"
-                        : "border-zinc-200 bg-white text-zinc-700"
-                    }`}
-                  >
-                    <p className="font-semibold">Independent Skill</p>
-                    <p className="text-[11px] opacity-80">Works on its own without any MCP</p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSkillAttachmentMode("attached")}
-                    className={`rounded-lg border px-3 py-2 text-left text-xs transition ${
-                      skillAttachmentMode === "attached"
-                        ? "border-indigo-600 bg-indigo-50 text-indigo-800"
-                        : "border-zinc-200 bg-white text-zinc-700"
-                    }`}
-                  >
-                    <p className="font-semibold">Attach to MCP / Tools</p>
-                    <p className="text-[11px] opacity-80">Auto-suggested when called</p>
-                  </button>
-                </div>
-
-                {skillAttachmentMode === "attached" && (
-                  <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-zinc-200 bg-zinc-50 p-3">
-                    {servers.length === 0 ? (
-                      <p className="text-xs text-zinc-500">
-                        Add an MCP server first, or save as an Independent Skill.
-                      </p>
-                    ) : (
-                      servers.map((srv) => {
-                        const checked = skillAttachedServerIds.includes(srv.id);
-                        return (
-                          <div
-                            key={srv.id}
-                            className="space-y-1.5 rounded-md border border-zinc-200 bg-white p-2.5"
-                          >
-                            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-900">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={(e) => {
-                                  if (e.target.checked) {
-                                    setSkillAttachedServerIds((prev) => [...prev, srv.id]);
-                                  } else {
-                                    setSkillAttachedServerIds((prev) =>
-                                      prev.filter((id) => id !== srv.id),
-                                    );
-                                  }
-                                }}
-                                className="rounded border-zinc-300 text-indigo-600"
-                              />
-                              <span>{srv.name}</span>
-                            </label>
-                            {checked && (
-                              <input
-                                type="text"
-                                value={skillAttachedToolsMap[srv.id] || ""}
-                                onChange={(e) =>
-                                  setSkillAttachedToolsMap((prev) => ({
-                                    ...prev,
-                                    [srv.id]: e.target.value,
-                                  }))
-                                }
-                                placeholder="Optional specific tool names (comma-separated, blank = whole MCP)"
-                                className="w-full rounded border border-zinc-200 px-2 py-1 text-[11px] text-zinc-800 focus:border-indigo-500 focus:outline-none"
-                              />
-                            )}
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="flex justify-end gap-2 border-t border-zinc-200 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setIsSkillModalOpen(false)}
-                  className="rounded-lg border border-zinc-200 px-3.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
-                >
-                  {skillFormId ? "Save Skill" : "Create Skill"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <SkillModal
+          skillFormId={skillFormId}
+          skillName={skillName}
+          setSkillName={setSkillName}
+          skillDescription={skillDescription}
+          setSkillDescription={setSkillDescription}
+          skillInstructions={skillInstructions}
+          setSkillInstructions={setSkillInstructions}
+          skillTier={skillTier}
+          setSkillTier={setSkillTier}
+          skillAttachmentMode={skillAttachmentMode}
+          setSkillAttachmentMode={setSkillAttachmentMode}
+          skillAttachedServerIds={skillAttachedServerIds}
+          setSkillAttachedServerIds={setSkillAttachedServerIds}
+          skillAttachedToolsMap={skillAttachedToolsMap}
+          setSkillAttachedToolsMap={setSkillAttachedToolsMap}
+          skillFormError={skillFormError}
+          servers={servers}
+          onClose={() => setIsSkillModalOpen(false)}
+          onSubmit={handleSaveSkill}
+        />
       )}
 
       {isExportOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-2xl rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
-              <h3 className="text-base font-semibold text-zinc-900">Import / Export mcp.json</h3>
-              <button
-                type="button"
-                onClick={() => setIsExportOpen(false)}
-                className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-5">
-              <div>
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-zinc-700">
-                    Export Connected MCPs (Cursor / Claude Desktop format)
-                  </span>
-                  <div className="flex items-center gap-3">
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-zinc-600">
-                      <input
-                        type="checkbox"
-                        checked={includeSecretsInExport}
-                        onChange={(e) => setIncludeSecretsInExport(e.target.checked)}
-                        className="rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
-                      />
-                      Include secrets
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(
-                          buildMcpJsonExport(true, includeSecretsInExport),
-                        );
-                        setCopiedFlag(true);
-                        setTimeout(() => setCopiedFlag(false), 1800);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs text-zinc-700 hover:bg-zinc-50"
-                    >
-                      <Copy className="h-3 w-3" />
-                      {copiedFlag ? "Copied!" : "Copy Connected"}
-                    </button>
-                  </div>
-                </div>
-                <pre className="max-h-44 overflow-auto rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-mono text-[11px] text-zinc-800">
-                  {buildMcpJsonExport(true, includeSecretsInExport)}
-                </pre>
-              </div>
-
-              <div className="border-t border-zinc-200 pt-4">
-                <label
-                  htmlFor="import-mcp-json"
-                  className="mb-2 block text-xs font-medium text-zinc-700"
-                >
-                  Import from mcp.json
-                </label>
-                <textarea
-                  id="import-mcp-json"
-                  rows={5}
-                  value={importText}
-                  onChange={(e) => setImportText(e.target.value)}
-                  placeholder='{"mcpServers": {"my-mcp": {"url": "https://..."}}}'
-                  className="w-full rounded-lg border border-zinc-200 bg-white p-3 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                />
-                <div className="mt-3 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={handleImportMcpJson}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
-                  >
-                    <Upload className="h-3.5 w-3.5" />
-                    Import Servers
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <ImportExportModal
+          exportedJson={exportedMcpJson}
+          includeSecretsInExport={includeSecretsInExport}
+          setIncludeSecretsInExport={setIncludeSecretsInExport}
+          copiedFlag={copiedFlag}
+          copyError={copyError}
+          onCopy={async () => {
+            setCopyError(null);
+            try {
+              await navigator.clipboard.writeText(exportedMcpJson);
+              setCopiedFlag(true);
+              if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+              copyTimerRef.current = setTimeout(() => setCopiedFlag(false), 1800);
+            } catch {
+              setCopyError("Clipboard copy failed. Please copy the JSON manually.");
+            }
+          }}
+          importText={importText}
+          setImportText={(v) => {
+            setImportText(v);
+            if (importError) setImportError(null);
+          }}
+          importError={importError}
+          onImport={handleImportMcpJson}
+          onClose={() => setIsExportOpen(false)}
+        />
       )}
     </div>
   );

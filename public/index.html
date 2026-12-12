@@ -22,10 +22,12 @@
     :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
     body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     pre { scrollbar-width: thin; scrollbar-color: #d4d4d8 transparent; }
+    dialog:modal { overscroll-behavior: contain; }
+    dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   </style>
 </head>
 <body class="min-h-screen bg-white text-zinc-900 antialiased">
-  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-indigo-600 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-zinc-900 focus:shadow-md">Skip to main content</a>
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-indigo-600 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-md">Skip to main content</a>
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-6 border-b border-zinc-200">
       <div>
@@ -44,16 +46,16 @@
           </a>
         </div>
         <a href="/yantra/pricing" class="px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-700 text-sm font-medium transition">Pricing</a>
-        <button type="button" onclick="openModal()" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-zinc-900_KEEP text-sm font-medium transition">
+        <button type="button" data-action="open-modal" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition">
           + Add MCP Server
         </button>
-        <button type="button" onclick="toggleJsonPanel()" class="px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-100 border border-zinc-300 text-zinc-800 text-sm font-medium transition">
+        <button type="button" data-action="toggle-json" class="px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-100 border border-zinc-300 text-zinc-800 text-sm font-medium transition">
           Import / Export mcp.json
         </button>
       </div>
     </header>
 
-    <main id="main-content">
+    <main id="main-content" tabindex="-1">
     <section class="mt-6 rounded-xl bg-white border border-zinc-200 p-4 sm:p-5">
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
@@ -65,7 +67,7 @@
         </div>
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           <code id="gatewayUrl" class="px-3 py-2 rounded-lg bg-zinc-50 border border-zinc-200 text-xs sm:text-sm text-indigo-600 font-mono select-all">/yantra/mcp</code>
-          <button type="button" onclick="copyGatewayUrl(this)" class="px-3.5 py-2 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-xs font-medium text-zinc-900 transition whitespace-nowrap">
+          <button type="button" data-action="copy-gateway-url" class="px-3.5 py-2 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-xs font-medium text-zinc-900 transition whitespace-nowrap">
             Copy URL
           </button>
         </div>
@@ -75,20 +77,20 @@
     <section id="jsonPanel" class="hidden mt-6 rounded-xl bg-white border border-zinc-200 p-5">
       <div class="flex items-center justify-between mb-3">
         <h3 class="text-sm font-semibold text-zinc-900">mcp.json Configuration</h3>
-        <button type="button" onclick="toggleJsonPanel()" class="text-xs text-zinc-600 hover:text-zinc-900">Close</button>
+        <button type="button" data-action="toggle-json" class="text-xs text-zinc-600 hover:text-zinc-900">Close</button>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <div class="flex items-center justify-between mb-1.5">
             <span class="text-xs text-zinc-600">Exported Config</span>
-            <button type="button" onclick="copyExportJson(this)" class="text-xs text-indigo-600 hover:text-indigo-600">Copy JSON</button>
+            <button type="button" data-action="copy-export-json" class="text-xs text-indigo-600 hover:text-indigo-600">Copy JSON</button>
           </div>
           <pre id="exportJsonBox" class="h-44 overflow-auto rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-xs text-zinc-700 font-mono"></pre>
         </div>
         <div>
           <div class="flex items-center justify-between mb-1.5">
             <span class="text-xs text-zinc-600">Paste mcp.json to Import</span>
-            <button type="button" onclick="importMcpJson()" class="text-xs text-emerald-700 hover:text-emerald-700 font-medium">Import Servers</button>
+            <button type="button" data-action="import-mcp-json" class="text-xs text-emerald-700 hover:text-emerald-700 font-medium">Import Servers</button>
           </div>
           <textarea id="importJsonBox" placeholder='{"mcpServers": {"bluesky": {"url": "https://bluesky.bot/api/mcp"}}}' class="w-full h-44 rounded-lg bg-zinc-50 border border-zinc-200 p-3 text-xs text-zinc-800 font-mono focus:outline-none focus:border-indigo-500"></textarea>
         </div>
@@ -116,7 +118,7 @@
               <p id="inspMeta" class="text-xs text-zinc-600 font-mono mt-0.5 break-all"></p>
             </div>
             <div class="flex items-center gap-2">
-              <button type="button" id="inspConnectBtn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-medium text-zinc-900_KEEP">Connect</button>
+              <button type="button" id="inspConnectBtn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-medium text-white">Connect</button>
               <button type="button" id="inspDeleteBtn" class="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-red-50 hover:text-red-700 text-xs font-medium text-zinc-700">Remove</button>
             </div>
           </div>
@@ -134,7 +136,7 @@
                 <span class="text-xs text-zinc-600">Selected Tool:</span>
                 <span id="runToolName" class="ml-1.5 text-sm font-mono font-semibold text-indigo-600"></span>
               </div>
-              <button type="button" onclick="executeSelectedTool()" id="runToolBtn" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-zinc-900_KEEP">
+              <button type="button" data-action="execute-tool" id="runToolBtn" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white">
                 Run Tool
               </button>
             </div>
@@ -161,7 +163,7 @@
         <input
           id="catalogSearchInput"
           type="text"
-          oninput="setCatalogSearch(this.value)"
+          aria-label="Search MCP integration catalog"
           placeholder="Search MCPs (e.g. supabase, vercel, github, exa)..."
           class="w-full sm:w-72 rounded-lg bg-white border border-zinc-300 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-500 focus:outline-none focus:border-indigo-500"
         />
@@ -172,12 +174,11 @@
     </main>
   </div>
 
-  <div id="serverModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-    <div class="w-full max-w-md rounded-xl bg-white border border-zinc-200 p-6 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-semibold text-zinc-900">Add MCP Server</h3>
-        <button type="button" onclick="closeModal()" class="text-zinc-600 hover:text-zinc-900 text-sm">✕</button>
-      </div>
+  <dialog id="serverModal" closedby="any" aria-labelledby="serverModalTitle" class="m-auto w-full max-w-md rounded-xl bg-white border border-zinc-200 p-6 space-y-4 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm">
+    <div class="flex items-center justify-between">
+      <h3 id="serverModalTitle" class="text-base font-semibold text-zinc-900">Add MCP Server</h3>
+      <button type="button" data-action="close-modal" aria-label="Close modal" class="inline-flex min-h-6 min-w-6 items-center justify-center rounded text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 text-sm">✕</button>
+    </div>
       <div class="space-y-3">
         <div>
           <label for="fName" class="block text-xs text-zinc-600 mb-1">Server Name</label>
@@ -197,7 +198,7 @@
           </div>
           <div>
             <label for="fAuthType" class="block text-xs text-zinc-600 mb-1">Authentication</label>
-            <select id="fAuthType" onchange="toggleBearerInput()" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm text-zinc-900">
+            <select id="fAuthType" class="w-full rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm text-zinc-900">
               <option value="none">None</option>
               <option value="bearer">Bearer Token</option>
             </select>
@@ -221,11 +222,10 @@
         </div>
       </div>
       <div class="flex justify-end gap-2 pt-2">
-        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg bg-zinc-100 text-xs font-medium text-zinc-700">Cancel</button>
-        <button type="button" onclick="saveServer()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-zinc-900">Save &amp; Connect</button>
+        <button type="button" data-action="close-modal" class="px-4 py-2 rounded-lg bg-zinc-100 text-xs font-medium text-zinc-700">Cancel</button>
+        <button type="button" data-action="save-server" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white">Save &amp; Connect</button>
       </div>
-    </div>
-  </div>
+  </dialog>
 
   <script>
     const API_BASE = window.location.pathname.startsWith('/yantra') ? '/yantra/api/mcp' : '/api/mcp';
@@ -338,7 +338,7 @@
     function render() {
       document.getElementById('serverCount').textContent = String(servers.length);
       const listEl = document.getElementById('serversList');
-      listEl.innerHTML = '';
+      listEl.replaceChildren();
 
       for (const s of servers) {
         const isSelected = s.id === selectedServerId;
@@ -363,7 +363,7 @@
           </div>
           <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-zinc-200 text-xs text-zinc-600">
             <span>${(s.tools || []).length} tools</span>
-            <button type="button" onclick="event.stopPropagation(); toggleConnection('${s.id}')" class="text-indigo-600 hover:text-indigo-600 font-medium">
+            <button type="button" data-toggle-server="${s.id}" class="text-indigo-600 hover:text-indigo-600 font-medium">
               ${s.status === 'connected' ? 'Disconnect' : 'Connect'}
             </button>
           </div>
@@ -419,7 +419,7 @@
       const tools = s.tools || [];
       document.getElementById('toolCount').textContent = String(tools.length);
       const toolsGrid = document.getElementById('toolsGrid');
-      toolsGrid.innerHTML = '';
+      toolsGrid.replaceChildren();
 
       for (const t of tools) {
         const active = selectedTool && selectedTool.name === t.name;
@@ -463,7 +463,7 @@
       renderInspector();
     }
 
-    async function _toggleConnection(id) {
+    async function toggleConnection(id) {
       const s = servers.find(x => x.id === id);
       if (!s) return;
       if (s.status === 'connected') {
@@ -512,7 +512,7 @@
       render();
     }
 
-    async function _executeSelectedTool() {
+    async function executeSelectedTool() {
       const s = servers.find(x => x.id === selectedServerId);
       if (!s || !selectedTool) return;
       const outEl = document.getElementById('runToolOutput');
@@ -541,7 +541,7 @@
       }
     }
 
-    function _setCatalogSearch(val) {
+    function setCatalogSearch(val) {
       catalogSearchQuery = String(val || '').trim().toLowerCase();
       renderCatalog();
     }
@@ -554,11 +554,12 @@
     function renderCatalog() {
       const catsEl = document.getElementById('catalogCategories');
       const categories = ['All', ...Array.from(new Set(CATALOG.map(c => c.category)))];
-      catsEl.innerHTML = '';
+      catsEl.replaceChildren();
       for (const cat of categories) {
         const active = selectedCatalogCategory === cat;
         const btn = document.createElement('button');
-        btn.className = `px-3 py-1 rounded-full text-xs font-medium border transition ${active ? 'bg-indigo-600 border-indigo-500 text-zinc-900' : 'bg-white border-zinc-200 text-zinc-600 hover:text-zinc-900'}`;
+        btn.type = 'button';
+        btn.className = `px-3 py-1 rounded-full text-xs font-medium border transition ${active ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-zinc-200 text-zinc-600 hover:text-zinc-900'}`;
         btn.textContent = cat;
         btn.onclick = () => setCatalogCategory(cat);
         catsEl.appendChild(btn);
@@ -576,7 +577,7 @@
 
       document.getElementById('catalogCount').textContent = String(filtered.length);
       const grid = document.getElementById('catalogGrid');
-      grid.innerHTML = '';
+      grid.replaceChildren();
       if (!filtered.length) {
         grid.innerHTML = '<div class="col-span-full rounded-xl bg-zinc-50 border border-zinc-200 p-6 text-center text-xs text-zinc-600">No matching MCP templates found.</div>';
         return;
@@ -594,7 +595,7 @@
           </div>
           <div class="flex items-center justify-between pt-2 border-t border-zinc-200">
             <code class="text-[11px] text-zinc-500 truncate max-w-[190px]">${escapeHtml(item.defaultUrl)}</code>
-            <button type="button" onclick="openModalWithTemplate('${item.slug}')" class="text-xs font-medium text-indigo-600 hover:text-indigo-600">Use Template →</button>
+            <button type="button" data-use-template="${item.slug}" class="text-xs font-medium text-indigo-600 hover:text-indigo-600">Use Template →</button>
           </div>
         `;
         grid.appendChild(card);
@@ -608,10 +609,10 @@
       document.getElementById('fAuthType').value = 'none';
       document.getElementById('fBearer').value = ''; document.getElementById('fClientId').value = ''; document.getElementById('fClientSecret').value = '';
       toggleBearerInput();
-      document.getElementById('serverModal').classList.remove('hidden');
+      document.getElementById('serverModal').showModal();
     }
 
-    function _openModalWithTemplate(slug) {
+    function openModalWithTemplate(slug) {
       const tpl = CATALOG.find(x => x.slug === slug);
       if (!tpl) return openModal();
       document.getElementById('fName').value = tpl.name;
@@ -620,11 +621,22 @@
       document.getElementById('fAuthType').value = tpl.authType;
       document.getElementById('fBearer').value = ''; document.getElementById('fClientId').value = ''; document.getElementById('fClientSecret').value = '';
       toggleBearerInput();
-      document.getElementById('serverModal').classList.remove('hidden');
+      document.getElementById('serverModal').showModal();
     }
 
     function closeModal() {
-      document.getElementById('serverModal').classList.add('hidden');
+      document.getElementById('serverModal').close();
+    }
+
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const dlg = document.getElementById('serverModal');
+      let pressedOutside = false;
+      const isOutside = (e) => {
+        const r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      dlg.addEventListener('pointerdown', (e) => { pressedOutside = isOutside(e); });
+      dlg.addEventListener('pointerup', (e) => { if (pressedOutside && isOutside(e)) dlg.close(); });
     }
 
     function toggleBearerInput() {
@@ -632,10 +644,15 @@
       document.getElementById('fBearerWrap').classList.toggle('hidden', v !== 'bearer');
     }
 
-    async function _saveServer() {
+    async function saveServer() {
       const name = document.getElementById('fName').value.trim() || 'MCP Server';
       const url = document.getElementById('fUrl').value.trim();
-      if (!url) return alert('Please enter a valid MCP endpoint URL.');
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('Invalid protocol');
+      } catch {
+        return alert('Please enter a valid http:// or https:// MCP endpoint URL.');
+      }
       const newSrv = {
         id: `srv-${Date.now()}`,
         name,
@@ -670,19 +687,27 @@
       document.getElementById('exportJsonBox').textContent = buildExportJson();
     }
 
-    function _copyGatewayUrl(btn) {
-      navigator.clipboard.writeText(document.getElementById('gatewayUrl').textContent.trim());
-      btn.textContent = 'Copied!';
+    async function copyGatewayUrl(btn) {
+      try {
+        await navigator.clipboard.writeText(document.getElementById('gatewayUrl').textContent.trim());
+        btn.textContent = 'Copied!';
+      } catch {
+        btn.textContent = 'Copy failed';
+      }
       setTimeout(() => (btn.textContent = 'Copy URL'), 1500);
     }
 
-    function _copyExportJson(btn) {
-      navigator.clipboard.writeText(document.getElementById('exportJsonBox').textContent);
-      btn.textContent = 'Copied!';
+    async function copyExportJson(btn) {
+      try {
+        await navigator.clipboard.writeText(document.getElementById('exportJsonBox').textContent);
+        btn.textContent = 'Copied!';
+      } catch {
+        btn.textContent = 'Copy failed';
+      }
       setTimeout(() => (btn.textContent = 'Copy JSON'), 1500);
     }
 
-    function _importMcpJson() {
+    function importMcpJson() {
       try {
         const parsed = JSON.parse(document.getElementById('importJsonBox').value);
         if (!parsed.mcpServers || typeof parsed.mcpServers !== 'object') {
@@ -690,6 +715,12 @@
         }
         for (const [k, v] of Object.entries(parsed.mcpServers)) {
           if (v && typeof v.url === 'string') {
+            try {
+              const u = new URL(v.url);
+              if (u.protocol !== 'http:' && u.protocol !== 'https:') continue;
+            } catch {
+              continue;
+            }
             servers.push({
               id: `srv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
               name: k,
@@ -729,7 +760,7 @@
         : 'yantra_mcp_servers_v1';
     }
 
-    async function _logoutGoogle() {
+    async function logoutGoogle() {
       await fetch('/yantra/api/oauth/logout', { method: 'POST', credentials: 'same-origin' });
       window.location.reload();
     }
@@ -773,13 +804,13 @@
             : '';
           const avatarHtml = data.user.picture
             ? `<img src="${escapeHtml(data.user.picture)}" alt="" class="w-6 h-6 rounded-full border border-zinc-300" referrerpolicy="no-referrer" />`
-            : `<span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-zinc-900">${escapeHtml((data.user.name || 'G')[0].toUpperCase())}</span>`;
+            : `<span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">${escapeHtml((data.user.name || 'G')[0].toUpperCase())}</span>`;
           authArea.innerHTML = `
             <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-zinc-300 text-xs text-zinc-800">
               ${avatarHtml}
               <span class="max-w-[150px] truncate" title="${escapeHtml(data.user.email)}">${escapeHtml(data.user.email || data.user.name)}</span>
               ${syncBadge}
-              <button type="button" onclick="logoutGoogle()" class="ml-1 text-zinc-600 hover:text-zinc-900 underline">Sign out</button>
+              <button type="button" data-action="logout-google" class="ml-1 text-zinc-600 hover:text-zinc-900 underline">Sign out</button>
             </div>
           `;
           const userKey = getStorageKey();
@@ -789,6 +820,36 @@
         }
       } catch {}
     }
+
+    document.getElementById('catalogSearchInput').addEventListener('input', (e) => {
+      setCatalogSearch(e.target.value);
+    });
+    document.getElementById('fAuthType').addEventListener('change', toggleBearerInput);
+    document.addEventListener('click', (e) => {
+      const toggleBtn = e.target.closest('[data-toggle-server]');
+      if (toggleBtn) {
+        e.stopPropagation();
+        toggleConnection(toggleBtn.getAttribute('data-toggle-server'));
+        return;
+      }
+      const tplBtn = e.target.closest('[data-use-template]');
+      if (tplBtn) {
+        openModalWithTemplate(tplBtn.getAttribute('data-use-template'));
+        return;
+      }
+      const actionBtn = e.target.closest('[data-action]');
+      if (!actionBtn) return;
+      const action = actionBtn.getAttribute('data-action');
+      if (action === 'open-modal') openModal();
+      else if (action === 'close-modal') closeModal();
+      else if (action === 'toggle-json') toggleJsonPanel();
+      else if (action === 'copy-gateway-url') copyGatewayUrl(actionBtn);
+      else if (action === 'copy-export-json') copyExportJson(actionBtn);
+      else if (action === 'import-mcp-json') importMcpJson();
+      else if (action === 'execute-tool') executeSelectedTool();
+      else if (action === 'save-server') saveServer();
+      else if (action === 'logout-google') logoutGoogle();
+    });
 
     (async () => {
       await initGoogleAuth();

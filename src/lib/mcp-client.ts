@@ -173,15 +173,12 @@ async function sendJsonRpc<T = unknown>(
     body.params = params;
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 25000);
-
   try {
     const response = await safeFetch(opts.url, {
       method: "POST",
       headers: buildHeaders(opts),
       body: JSON.stringify(body),
-      signal: controller.signal,
+      signal: AbortSignal.timeout(25000),
     });
 
     const newSessionId =
@@ -228,8 +225,11 @@ async function sendJsonRpc<T = unknown>(
       data: (rpc.result ?? null) as T | null,
       sessionId: newSessionId,
     };
-  } finally {
-    clearTimeout(timeout);
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "TimeoutError") {
+      throw new Error("MCP request timed out after 25000ms", { cause: err });
+    }
+    throw err;
   }
 }
 
@@ -277,13 +277,13 @@ async function withLegacySseSession<T>(
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   const pending = new Map<string, SsePendingWaiter>();
-  let endpointResolve: ((url: string) => void) | null = null;
-  let endpointReject: ((err: Error) => void) | null = null;
-
-  const endpointPromise = new Promise<string>((resolve, reject) => {
-    endpointResolve = resolve;
-    endpointReject = reject;
-  });
+  const {
+    promise: endpointPromise,
+    resolve: rawEndpointResolve,
+    reject: rawEndpointReject,
+  } = Promise.withResolvers<string>();
+  let endpointResolve: ((url: string) => void) | null = rawEndpointResolve;
+  let endpointReject: ((err: Error) => void) | null = rawEndpointReject;
 
   let buffer = "";
   let currentEvent = "message";

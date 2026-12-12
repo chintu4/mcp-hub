@@ -48,22 +48,28 @@
     outline-offset: 2px;
   }
 
-  :where(button):active:not(:disabled) {
-    scale: 0.98;
-  }
-
   :where(input, textarea, select):not([type="range"]):user-invalid {
     border-color: hsl(var(--destructive));
   }
 
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :where(button):active:not(:disabled) {
+      scale: 0.98;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.01ms;
-      animation-iteration-count: 1;
-      transition-duration: 0.01ms;
-      scroll-behavior: auto;
+    .animate-spin {
+      animation: none;
     }
   }
 }

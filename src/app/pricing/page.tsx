@@ -49,7 +49,7 @@ export default function PricingPage() {
         </div>
       </header>
 
-      <main id="main-content" className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
           <Badge variant="secondary" className="border-indigo-200 bg-indigo-50 text-indigo-700">
             Simple, Transparent Pricing
