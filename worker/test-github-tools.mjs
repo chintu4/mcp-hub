@@ -1842,6 +1842,122 @@ async function runTests() {
     assert.ok(html.includes("requests accepted immediately"));
   }
 
+  // 18. POST /yantra/api/feedback auto-discovers Google Form fields and submits silently without exposing Google Forms
+  {
+    let capturedFormUrl = "";
+    let capturedParams = null;
+    const mockFormData = [
+      null,
+      [
+        null,
+        [
+          [
+            101,
+            "Feedback Type",
+            null,
+            2,
+            [
+              [
+                111111,
+                [
+                  ["Suggestion", null, null, null, 0],
+                  ["Error", null, null, null, 0],
+                  ["Something else", null, null, null, 0],
+                ],
+                1,
+              ],
+            ],
+          ],
+          [102, "Details", null, 1, [[222222, null, 1]]],
+          [103, "Reply Email", null, 0, [[333333, null, 0]]],
+        ],
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        "yantra-feedback",
+        null,
+        [null, null, null, null, null, null, 1],
+      ],
+    ];
+    const mockViewformHtml = `<!doctype html><html><body><form><input type="hidden" name="fvv" value="1"><input type="hidden" name="fbzx" value="99887766"><input type="hidden" name="pageHistory" value="0"></form><script>var FB_PUBLIC_LOAD_DATA_ = ${JSON.stringify(mockFormData)};</script></body></html>`;
+
+    const { workerExport } = loadWorkerHarness({
+      fetchImpl: async (url, init) => {
+        const u = String(url);
+        if (u.endsWith("/viewform")) {
+          return new Response(mockViewformHtml, {
+            status: 200,
+            headers: { "Content-Type": "text/html" },
+          });
+        }
+        if (u.endsWith("/formResponse")) {
+          capturedFormUrl = u;
+          capturedParams = new URLSearchParams(String(init?.body || ""));
+          return new Response("<html>Your response has been recorded.</html>", { status: 200 });
+        }
+        throw new Error(`Unexpected fetch URL: ${u}`);
+      },
+    });
+
+    const badRes = await workerExport.fetch(
+      new Request("https://vidhak.com/yantra/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category: "error", message: " " }),
+      }),
+      { GOOGLE_CLIENT_SECRET: "test-secret" },
+    );
+    assert.equal(badRes.status, 400);
+
+    const okRes = await workerExport.fetch(
+      new Request("https://vidhak.com/yantra/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category: "error",
+          message: "Pipedream tool timed out on connect",
+          email: "founder@vidhak.com",
+          pageUrl: "/yantra",
+        }),
+      }),
+      { GOOGLE_CLIENT_SECRET: "test-secret" },
+    );
+    assert.equal(okRes.status, 200);
+    const okData = await okRes.json();
+    assert.equal(okData.ok, true);
+    assert.equal(
+      capturedFormUrl,
+      "https://docs.google.com/forms/d/e/1FAIpQLSfHije8-xu1qOv_Ew8QWLfcCaVJESOJuo2bM2GUBWBNz--7Bg/formResponse",
+    );
+    assert.equal(capturedParams.get("entry.111111"), "Error");
+    assert.ok(capturedParams.get("entry.222222").includes("Pipedream tool timed out on connect"));
+    assert.equal(capturedParams.get("entry.333333"), "founder@vidhak.com");
+    assert.equal(capturedParams.get("fbzx"), "99887766");
+
+    // Empty form returns 503 FORM_NO_FIELDS without leaking "Google" in the user-facing error
+    const emptyFormHtml =
+      '<!doctype html><html><body><script>var FB_PUBLIC_LOAD_DATA_ = [null,[null,null,null,null,null,null,null,null,"yantra-feedback",null,[null,null,null,null,null,null,1]]];</script></body></html>';
+    const emptyHarness = loadWorkerHarness({
+      fetchImpl: async () =>
+        new Response(emptyFormHtml, { status: 200, headers: { "Content-Type": "text/html" } }),
+    });
+    const emptyRes = await emptyHarness.workerExport.fetch(
+      new Request("https://vidhak.com/yantra/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category: "suggestion", message: "Add webhook retries" }),
+      }),
+      { GOOGLE_CLIENT_SECRET: "test-secret" },
+    );
+    assert.equal(emptyRes.status, 503);
+    const emptyBody = await emptyRes.json();
+    assert.equal(emptyBody.code, "FORM_NO_FIELDS");
+    assert.equal(/google/i.test(emptyBody.error), false);
+  }
+
   console.log("All worker/test-github-tools.mjs tests passed.");
 }
 

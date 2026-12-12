@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Download,
   Layers,
+  MessageCircle,
   Play,
   Plug,
   Plus,
@@ -52,6 +53,7 @@ const SkillModal = dynamic(() => import("@/components/hub/SkillModal"), { ssr: f
 const ImportExportModal = dynamic(() => import("@/components/hub/ImportExportModal"), {
   ssr: false,
 });
+const FeedbackModal = dynamic(() => import("@/components/hub/FeedbackModal"), { ssr: false });
 
 const STORAGE_KEY = "mcp_hub_servers_v1";
 const SKILLS_STORAGE_KEY = "mcp_hub_skills_v1";
@@ -122,6 +124,7 @@ export default function McpHubPage() {
   const [formError, setFormError] = useState<string | null>(null);
 
   const [isExportOpen, setIsExportOpen] = useState(false);
+  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [importText, setImportText] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
   const [copiedFlag, setCopiedFlag] = useState(false);
@@ -1392,6 +1395,22 @@ export default function McpHubPage() {
               type="button"
               variant="outline"
               size="sm"
+              onClick={() => setIsFeedbackOpen(true)}
+              className="gap-1.5 border-zinc-200 text-xs text-zinc-700 hover:border-indigo-300 hover:text-indigo-700"
+              aria-label="Feedback (Responds within 1 hour)"
+            >
+              <MessageCircle className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+              <span>Feedback</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 ring-1 ring-emerald-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                Responds within 1 hour
+              </span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
               onClick={() => {
                 setImportError(null);
                 setCopyError(null);
@@ -2257,6 +2276,15 @@ export default function McpHubPage() {
           importError={importError}
           onImport={handleImportMcpJson}
           onClose={() => setIsExportOpen(false)}
+        />
+      )}
+
+      {isFeedbackOpen && (
+        <FeedbackModal
+          apiBase={getApiBase()}
+          defaultEmail={authState?.user?.email}
+          userName={authState?.user?.name}
+          onClose={() => setIsFeedbackOpen(false)}
         />
       )}
     </div>
