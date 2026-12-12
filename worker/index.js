@@ -407,6 +407,18 @@ const MCP_CATALOG = [
     authHint: "Protect tunnel with Bearer token or custom header",
   },
   {
+    slug: "blogger-mcp",
+    name: "Google Blogger MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description:
+      "[Official / Built-in] Manage Google Blogger blogs and posts (list, create, update, publish) via one-click Google OAuth in Yantra.",
+    defaultUrl: "https://blogger.googleapis.com/v3",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Connect via Google OAuth in Yantra (/api/oauth/blogger/login)",
+  },
+  {
     slug: "razorpay-mcp",
     name: "Razorpay MCP",
     category: "Payments",
@@ -845,6 +857,98 @@ const TELEGRAM_TOOLS = [
   },
 ];
 
+const BLOGGER_TOOLS = [
+  {
+    name: "blogger_connect_link",
+    description:
+      "Check Google Blogger connection status and return the one-click Yantra Google OAuth URL to connect or reauthorize Blogger.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        reauthorize: {
+          type: "boolean",
+          description: "Set true to force a fresh Google OAuth consent link",
+        },
+        returnTo: {
+          type: "string",
+          description: "Optional /yantra return path after OAuth (default /yantra)",
+        },
+      },
+    },
+  },
+  {
+    name: "blogger_list_blogs",
+    description: "List Google Blogger blogs owned by the authenticated user.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        token: { type: "string", description: "Optional Google OAuth access token" },
+      },
+    },
+  },
+  {
+    name: "blogger_list_posts",
+    description: "List posts for a Google Blogger blog (published, draft, or scheduled).",
+    inputSchema: {
+      type: "object",
+      required: ["blogId"],
+      properties: {
+        token: { type: "string", description: "Optional Google OAuth access token" },
+        blogId: { type: "string", description: "Blogger blog ID (from blogger_list_blogs)" },
+        status: {
+          type: "string",
+          description: "Optional post status filter: live, draft, or scheduled",
+        },
+        maxResults: { type: "number", description: "Max posts to return (1-50, default 10)" },
+        pageToken: { type: "string", description: "Optional pagination token" },
+      },
+    },
+  },
+  {
+    name: "blogger_create_post",
+    description: "Create a new post or draft on a Google Blogger blog.",
+    inputSchema: {
+      type: "object",
+      required: ["blogId", "title", "content"],
+      properties: {
+        token: { type: "string", description: "Optional Google OAuth access token" },
+        blogId: { type: "string", description: "Blogger blog ID" },
+        title: { type: "string", description: "Post title" },
+        content: { type: "string", description: "Post HTML content" },
+        labels: {
+          type: "array",
+          items: { type: "string" },
+          description: "Optional array of post labels/tags",
+        },
+        isDraft: {
+          type: "boolean",
+          description: "Set true to save as draft instead of publishing immediately",
+        },
+      },
+    },
+  },
+  {
+    name: "blogger_update_post",
+    description: "Patch an existing Google Blogger post (title, HTML content, or labels).",
+    inputSchema: {
+      type: "object",
+      required: ["blogId", "postId"],
+      properties: {
+        token: { type: "string", description: "Optional Google OAuth access token" },
+        blogId: { type: "string", description: "Blogger blog ID" },
+        postId: { type: "string", description: "Blogger post ID" },
+        title: { type: "string", description: "Updated post title" },
+        content: { type: "string", description: "Updated post HTML content" },
+        labels: {
+          type: "array",
+          items: { type: "string" },
+          description: "Updated array of labels/tags",
+        },
+      },
+    },
+  },
+];
+
 const HUB_TOOLS = [
   {
     name: "hub_search_registry",
@@ -913,6 +1017,7 @@ const HUB_TOOLS = [
   },
   ...GITHUB_TOOLS,
   ...TELEGRAM_TOOLS,
+  ...BLOGGER_TOOLS,
 ];
 
 function toBase64Utf8(str) {
@@ -948,12 +1053,27 @@ function getAggregatorMeta(slug, url = "") {
   return { isAggregator: false, providerSetupUrl: "" };
 }
 
+function getBloggerConnectInfo(env, returnTo = "/yantra") {
+  const origin = (env?.YANTRA_BASE_ORIGIN || "https://vidhak.com/yantra").replace(/\/+$/, "");
+  const rawReturn = String(returnTo || "/yantra").trim();
+  const safeReturn = rawReturn.startsWith("/yantra") ? rawReturn : "/yantra";
+  const oauthConfigured = Boolean(
+    (env?.GOOGLE_CLIENT_ID || "").trim() && (env?.GOOGLE_CLIENT_SECRET || "").trim(),
+  );
+  const connectUrl = oauthConfigured
+    ? `${origin}/api/oauth/blogger/login?return_to=${encodeURIComponent(safeReturn)}`
+    : origin;
+  return { oauthConfigured, connectUrl, portalUrl: origin };
+}
+
 function buildServiceConnectUrl(env, meta = {}) {
   const {
     portalUrl,
     connectUrl: ghConnectUrl,
     oauthConfigured,
   } = getGithubConnectInfo(env, meta.returnTo || "/yantra");
+  const { connectUrl: bloggerConnectUrl, oauthConfigured: bloggerOauthConfigured } =
+    getBloggerConnectInfo(env, meta.returnTo || "/yantra");
   const slug = String(meta.slug || "").trim();
   if (
     (slug === "github-remote-mcp" || slug === "github-mcp" || slug === "github") &&
@@ -963,6 +1083,12 @@ function buildServiceConnectUrl(env, meta = {}) {
       return `${ghConnectUrl}${ghConnectUrl.includes("?") ? "&" : "?"}reauthorize=1`;
     }
     return ghConnectUrl;
+  }
+  if ((slug === "blogger-mcp" || slug === "blogger") && bloggerOauthConfigured) {
+    if (meta.reauthorize) {
+      return `${bloggerConnectUrl}${bloggerConnectUrl.includes("?") ? "&" : "?"}reauthorize=1`;
+    }
+    return bloggerConnectUrl;
   }
   const qs = new URLSearchParams();
   if (slug) qs.set("slug", slug);
@@ -1051,6 +1177,187 @@ async function executeTelegramTool(toolName, args, env, userSub) {
     return callTelegramApi(token, "getChat", { chat_id: String(args.chatId) });
   }
   throw new Error(`Unknown Telegram tool: ${toolName}`);
+}
+
+async function resolveBloggerAuth(explicitToken, env, userSub) {
+  const direct = String(explicitToken || "").trim();
+  if (direct) return { token: direct, refreshToken: "", savedServer: null };
+  if (userSub && getTidbConfig(env).enabled) {
+    try {
+      const saved = await listUserSavedMcps(env, userSub);
+      const bSrv = saved.find(
+        (s) =>
+          s.slug === "blogger-mcp" ||
+          s.slug?.includes("blogger") ||
+          s.url?.includes("blogger.googleapis.com"),
+      );
+      if (bSrv?.bearerToken?.trim() || bSrv?.refreshToken?.trim()) {
+        return {
+          token: (bSrv.bearerToken || "").trim(),
+          refreshToken: (bSrv.refreshToken || "").trim(),
+          savedServer: bSrv,
+        };
+      }
+    } catch {}
+  }
+  return { token: (env?.BLOGGER_ACCESS_TOKEN || "").trim(), refreshToken: "", savedServer: null };
+}
+
+async function refreshBloggerAccessToken(refreshToken, env) {
+  const clientId = (env?.GOOGLE_CLIENT_ID || "").trim();
+  const clientSecret = (env?.GOOGLE_CLIENT_SECRET || "").trim();
+  if (!refreshToken || !clientId || !clientSecret) return "";
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+      grant_type: "refresh_token",
+    }),
+  });
+  if (!res.ok) return "";
+  const data = await res.json().catch(() => ({}));
+  return String(data.access_token || "").trim();
+}
+
+async function callBloggerApi(auth, method, apiPath, jsonBody, env, userSub) {
+  const doFetch = async (accessToken) => {
+    const headers = { Accept: "application/json", Authorization: `Bearer ${accessToken}` };
+    const init = { method, headers };
+    if (jsonBody !== undefined && method !== "GET") {
+      headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(jsonBody);
+    }
+    return fetch(`https://blogger.googleapis.com/v3${apiPath}`, init);
+  };
+
+  let token = auth.token;
+  if (!token && auth.refreshToken) {
+    token = await refreshBloggerAccessToken(auth.refreshToken, env);
+  }
+  if (!token) throw new Error("Google Blogger is not connected");
+
+  let res = await doFetch(token);
+  if (res.status === 401 && auth.refreshToken) {
+    const refreshed = await refreshBloggerAccessToken(auth.refreshToken, env);
+    if (refreshed) {
+      token = refreshed;
+      if (auth.savedServer && userSub && getTidbConfig(env).enabled) {
+        await upsertUserSavedMcp(
+          env,
+          { sub: userSub, email: "" },
+          { ...auth.savedServer, bearerToken: refreshed, refreshToken: auth.refreshToken },
+        ).catch(() => {});
+      }
+      res = await doFetch(token);
+    }
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = data?.error?.message || `HTTP ${res.status}`;
+    throw new Error(`Blogger API ${res.status}: ${msg}`);
+  }
+  return data;
+}
+
+async function executeBloggerTool(toolName, args, env, userSub) {
+  const { connectUrl, oauthConfigured, portalUrl } = getBloggerConnectInfo(
+    env,
+    args.returnTo || "/yantra",
+  );
+  const reauthorizeUrl = oauthConfigured
+    ? `${connectUrl}${connectUrl.includes("?") ? "&" : "?"}reauthorize=1`
+    : portalUrl;
+  const auth = await resolveBloggerAuth(args.token, env, userSub);
+  const connected = Boolean(auth.token || auth.refreshToken);
+
+  if (toolName === "blogger_connect_link") {
+    const isReauth = Boolean(args.reauthorize);
+    return {
+      connected,
+      reauthorize: isReauth,
+      oauthConfigured,
+      connectUrl,
+      reauthorizeUrl,
+      portalUrl,
+      message: isReauth
+        ? `Open this link to reauthorize Google Blogger: ${reauthorizeUrl}`
+        : connected
+          ? `Google Blogger is already connected. To switch accounts or refresh permissions, open: ${reauthorizeUrl}`
+          : `Google Blogger is not connected yet. Open this link to connect your Blogger account: ${connectUrl}`,
+    };
+  }
+
+  if (!connected) {
+    throw new Error(
+      `Google Blogger is not connected.\nNext step: Call \`blogger_connect_link\` or open ${connectUrl} to authorize your Google Blogger account, then retry.`,
+    );
+  }
+
+  try {
+    if (toolName === "blogger_list_blogs") {
+      return await callBloggerApi(auth, "GET", "/users/self/blogs", undefined, env, userSub);
+    }
+    if (toolName === "blogger_list_posts") {
+      if (!args.blogId) throw new Error("blogId is required");
+      const qs = new URLSearchParams();
+      if (args.status) qs.set("status", String(args.status));
+      qs.set("maxResults", String(Math.min(Math.max(Number(args.maxResults) || 10, 1), 50)));
+      if (args.pageToken) qs.set("pageToken", String(args.pageToken));
+      return await callBloggerApi(
+        auth,
+        "GET",
+        `/blogs/${encodeURIComponent(String(args.blogId))}/posts?${qs.toString()}`,
+        undefined,
+        env,
+        userSub,
+      );
+    }
+    if (toolName === "blogger_create_post") {
+      if (!args.blogId || !args.title || !args.content) {
+        throw new Error("blogId, title, and content are required");
+      }
+      const qs = args.isDraft ? "?isDraft=true" : "";
+      const body = { title: String(args.title), content: String(args.content) };
+      if (Array.isArray(args.labels) && args.labels.length > 0) {
+        body.labels = args.labels.map(String);
+      }
+      return await callBloggerApi(
+        auth,
+        "POST",
+        `/blogs/${encodeURIComponent(String(args.blogId))}/posts${qs}`,
+        body,
+        env,
+        userSub,
+      );
+    }
+    if (toolName === "blogger_update_post") {
+      if (!args.blogId || !args.postId) throw new Error("blogId and postId are required");
+      const body = {};
+      if (args.title !== undefined) body.title = String(args.title);
+      if (args.content !== undefined) body.content = String(args.content);
+      if (Array.isArray(args.labels)) body.labels = args.labels.map(String);
+      return await callBloggerApi(
+        auth,
+        "PATCH",
+        `/blogs/${encodeURIComponent(String(args.blogId))}/posts/${encodeURIComponent(String(args.postId))}`,
+        body,
+        env,
+        userSub,
+      );
+    }
+    throw new Error(`Unknown Blogger tool: ${toolName}`);
+  } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    if (/Blogger API (401|403)/.test(rawMsg)) {
+      throw new Error(
+        `${rawMsg}\nNext step: Open ${reauthorizeUrl} to reauthorize Google Blogger permissions, then retry.`,
+      );
+    }
+    throw err;
+  }
 }
 
 function formatGithubToolError(err, hasToken, env, toolName = "") {
@@ -2133,6 +2440,7 @@ async function listUserSavedMcps(env, userSub) {
       transport: row.transport || "streamable-http",
       authType: row.auth_type || "none",
       bearerToken: creds.bearerToken || "",
+      refreshToken: creds.refreshToken || "",
       clientId: creds.clientId || "",
       clientSecret: creds.clientSecret || "",
       customHeaders: creds.customHeaders || undefined,
@@ -2166,6 +2474,7 @@ async function upsertUserSavedMcp(env, user, srv) {
   const { encryptedSecret, iv } = await encryptSecretJson(
     {
       bearerToken: srv.bearerToken || "",
+      refreshToken: srv.refreshToken || "",
       clientId: srv.clientId || "",
       clientSecret: srv.clientSecret || "",
       customHeaders: srv.customHeaders || null,
@@ -3523,6 +3832,21 @@ async function handleMcpServer(request, env) {
         }
       }
 
+      if (toolName.startsWith("blogger_")) {
+        try {
+          const bResult = await executeBloggerTool(toolName, args, env, authCtx.userSub);
+          return jsonRpcSuccess(id, {
+            content: [{ type: "text", text: JSON.stringify(bResult, null, 2) }],
+          });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          return jsonRpcSuccess(id, {
+            content: [{ type: "text", text: msg }],
+            isError: true,
+          });
+        }
+      }
+
       if (toolName.startsWith("github_")) {
         const resolvedToken = await resolveGithubToken(args.token, env, authCtx.userSub);
         try {
@@ -4122,6 +4446,139 @@ export default {
             email: statePayload.userEmail || "",
             name: statePayload.userEmail || "Google User",
             picture: "",
+            exp: Date.now() + 7 * 86400000,
+          },
+          secret,
+        );
+        headers.append("Set-Cookie", makeSessionCookie(refreshedSession, 604800));
+      }
+      return new Response(null, { status: 302, headers });
+    }
+
+    if (subPath === "/api/oauth/blogger/login") {
+      if (!googleConfigured) {
+        return jsonResponse(
+          {
+            error: "google_oauth_not_configured",
+            error_description:
+              "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on vidhak-yantra-proxy.",
+          },
+          500,
+        );
+      }
+      const sessionUser = await getAuthenticatedUser(request, env);
+      const rawReturnTo = url.searchParams.get("return_to") || "/yantra";
+      const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra";
+      const state = await signPayload(
+        {
+          type: "blogger_oauth_state",
+          returnTo,
+          userSub: sessionUser?.sub || "",
+          userEmail: sessionUser?.email || "",
+          nonce: crypto.randomUUID(),
+          exp: Date.now() + 10 * 60 * 1000,
+        },
+        secret,
+      );
+      const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+      authUrl.searchParams.set("client_id", googleClientId);
+      authUrl.searchParams.set("redirect_uri", `${baseOrigin}/api/oauth/blogger/callback`);
+      authUrl.searchParams.set("response_type", "code");
+      authUrl.searchParams.set("scope", "openid email profile https://www.googleapis.com/auth/blogger");
+      authUrl.searchParams.set("access_type", "offline");
+      authUrl.searchParams.set("prompt", "consent select_account");
+      authUrl.searchParams.set("state", state);
+      return Response.redirect(authUrl.toString(), 302);
+    }
+
+    if (subPath === "/api/oauth/blogger/callback") {
+      if (!googleConfigured) {
+        return jsonResponse({ error: "google_oauth_not_configured" }, 500);
+      }
+      const oauthError = url.searchParams.get("error");
+      if (oauthError) {
+        return Response.redirect(
+          `${baseOrigin}?blogger_error=${encodeURIComponent(oauthError)}`,
+          302,
+        );
+      }
+      const code = url.searchParams.get("code") || "";
+      const stateToken = url.searchParams.get("state") || "";
+      const statePayload = stateToken ? await verifyPayload(stateToken, secret) : null;
+      if (!code || !statePayload || statePayload.type !== "blogger_oauth_state") {
+        return Response.redirect(`${baseOrigin}?blogger_error=invalid_state`, 302);
+      }
+
+      const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code,
+          client_id: googleClientId,
+          client_secret: googleClientSecret,
+          redirect_uri: `${baseOrigin}/api/oauth/blogger/callback`,
+          grant_type: "authorization_code",
+        }),
+      });
+      if (!tokenRes.ok) {
+        return Response.redirect(`${baseOrigin}?blogger_error=token_exchange_failed`, 302);
+      }
+      const tokenData = await tokenRes.json().catch(() => ({}));
+      const accessToken = String(tokenData.access_token || "").trim();
+      let refreshToken = String(tokenData.refresh_token || "").trim();
+      if (!accessToken) {
+        return Response.redirect(`${baseOrigin}?blogger_error=missing_access_token`, 302);
+      }
+
+      let profile = {};
+      try {
+        const userRes = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (userRes.ok) profile = await userRes.json();
+      } catch {}
+
+      const sessionUser = await getAuthenticatedUser(request, env);
+      const effectiveUser = sessionUser?.sub
+        ? sessionUser
+        : statePayload.userSub
+          ? { sub: statePayload.userSub, email: statePayload.userEmail || profile.email || "" }
+          : { sub: profile.sub || `blogger_${Date.now()}`, email: profile.email || "" };
+
+      const bloggerLabel = profile.email || effectiveUser.email || "Google Account";
+      if (getTidbConfig(env).enabled) {
+        try {
+          if (!refreshToken) {
+            const existing = await listUserSavedMcps(env, effectiveUser.sub);
+            const prev = existing.find((s) => s.slug === "blogger-mcp");
+            if (prev?.refreshToken) refreshToken = prev.refreshToken;
+          }
+          await upsertUserSavedMcp(env, effectiveUser, {
+            id: `srv-blogger-oauth-${effectiveUser.sub}`,
+            slug: "blogger-mcp",
+            name: `Google Blogger (${bloggerLabel})`,
+            url: "https://blogger.googleapis.com/v3",
+            transport: "streamable-http",
+            authType: "bearer",
+            bearerToken: accessToken,
+            refreshToken,
+          });
+        } catch (err) {
+          console.error("Failed to persist Blogger OAuth connection to TiDB:", err);
+        }
+      }
+
+      const headers = new Headers({
+        Location: `${baseOrigin}?blogger_connected=${encodeURIComponent(bloggerLabel)}`,
+      });
+      if (!sessionUser?.sub && effectiveUser.sub) {
+        const refreshedSession = await signPayload(
+          {
+            type: "user_session",
+            sub: effectiveUser.sub,
+            email: effectiveUser.email || "",
+            name: profile.name || effectiveUser.email || "Google User",
+            picture: profile.picture || "",
             exp: Date.now() + 7 * 86400000,
           },
           secret,

@@ -550,6 +550,17 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     authType: "none",
     authHint: "Protect tunnel with Bearer token or custom header",
   },
+  {
+    slug: "blogger-mcp",
+    name: "Google Blogger MCP",
+    category: "Productivity",
+    description:
+      "[Official / Built-in] Manage Google Blogger blogs and posts (list, create, update, publish) via one-click Google OAuth in Yantra.",
+    defaultUrl: "https://blogger.googleapis.com/v3",
+    transport: "streamable-http",
+    authType: "bearer",
+    authHint: "Connect via Google OAuth in Yantra (/api/oauth/blogger/login)",
+  },
 
   // AI & Search
   {
