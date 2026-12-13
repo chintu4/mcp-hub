@@ -57,8 +57,6 @@ const CATEGORY_KEYWORDS: Record<FeedbackCategory, string[]> = {
   other: ["something else", "other", "general", "question", "misc"],
 };
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export function normalizeFeedbackCategory(raw: unknown): FeedbackCategory | null {
   const val = String(raw || "")
     .trim()
@@ -271,6 +269,26 @@ export function buildGoogleFormPayload(
     usedEntryIds.add(typeField.entryId);
   }
 
+  const userNameField = meta.fields.find(
+    (f) =>
+      !usedEntryIds.has(f.entryId) &&
+      f.itemType === 0 &&
+      /^(user\s*name|name|user)$/i.test(f.title.trim()),
+  );
+  if (userNameField) {
+    usedEntryIds.add(userNameField.entryId);
+  }
+
+  const pageUrlField = meta.fields.find(
+    (f) =>
+      !usedEntryIds.has(f.entryId) &&
+      f.itemType === 0 &&
+      /^(page(\s*url)?|url|path|route)$/i.test(f.title.trim()),
+  );
+  if (pageUrlField) {
+    usedEntryIds.add(pageUrlField.entryId);
+  }
+
   const textFields = meta.fields.filter(
     (f) => !usedEntryIds.has(f.entryId) && (f.itemType === 1 || f.itemType === 0),
   );
@@ -317,6 +335,16 @@ export function buildGoogleFormPayload(
     params.set("emailAddress", trimmedEmail);
   }
 
+  if (userNameField && input.userName) {
+    params.set(`entry.${userNameField.entryId}`, input.userName);
+    mappedFieldCount += 1;
+  }
+
+  if (pageUrlField && input.pageUrl) {
+    params.set(`entry.${pageUrlField.entryId}`, input.pageUrl);
+    mappedFieldCount += 1;
+  }
+
   if (messageField) {
     const parts: string[] = [];
     if (!typeField) {
@@ -328,10 +356,10 @@ export function buildGoogleFormPayload(
     if (!emailField && meta.emailCollectionType !== 3 && trimmedEmail) {
       extraMeta.push(`Email: ${trimmedEmail}`);
     }
-    if (input.userName) {
+    if (!userNameField && input.userName) {
       extraMeta.push(`User: ${input.userName}`);
     }
-    if (input.pageUrl) {
+    if (!pageUrlField && input.pageUrl) {
       extraMeta.push(`Page: ${input.pageUrl}`);
     }
     if (extraMeta.length > 0) {
@@ -371,24 +399,14 @@ export function validateFeedbackInput(
   if (message.length > 5000) {
     return { ok: false, error: "Feedback message must be 5,000 characters or fewer." };
   }
-  const email = String(body.email || "").trim();
-  if (email && (email.length > 254 || !EMAIL_RE.test(email))) {
-    return { ok: false, error: "Please enter a valid email address or leave it blank." };
-  }
-  const pageUrl = String(body.pageUrl || "")
-    .trim()
-    .slice(0, 500);
-  const userName = String(body.userName || "")
-    .trim()
-    .slice(0, 120);
+  const rawPageUrl = String(body.pageUrl || "").trim();
+  const pageUrl = rawPageUrl.startsWith("/") ? rawPageUrl.slice(0, 500) : "";
   return {
     ok: true,
     data: {
       category,
       message,
-      email: email || undefined,
       pageUrl: pageUrl || undefined,
-      userName: userName || undefined,
     },
   };
 }

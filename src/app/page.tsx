@@ -2282,8 +2282,7 @@ export default function McpHubPage() {
       {isFeedbackOpen && (
         <FeedbackModal
           apiBase={getApiBase()}
-          defaultEmail={authState?.user?.email}
-          userName={authState?.user?.name}
+          accountEmail={authState?.user?.email}
           onClose={() => setIsFeedbackOpen(false)}
         />
       )}

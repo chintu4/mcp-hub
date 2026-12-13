@@ -9,8 +9,7 @@ import type { FeedbackCategory } from "@/lib/feedback-form";
 
 export interface FeedbackModalProps {
   apiBase: string;
-  defaultEmail?: string;
-  userName?: string;
+  accountEmail?: string;
   onClose: () => void;
 }
 
@@ -48,15 +47,9 @@ const FEEDBACK_OPTIONS: Array<{
  * Native in-app feedback dialog for collecting suggestions, errors, or general notes.
  * Submits silently to `${apiBase}/feedback` without exposing the underlying intake form.
  */
-export default function FeedbackModal({
-  apiBase,
-  defaultEmail,
-  userName,
-  onClose,
-}: FeedbackModalProps) {
+export default function FeedbackModal({ apiBase, accountEmail, onClose }: FeedbackModalProps) {
   const [category, setCategory] = useState<FeedbackCategory>("suggestion");
   const [message, setMessage] = useState("");
-  const [email, setEmail] = useState(defaultEmail || "");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -80,8 +73,6 @@ export default function FeedbackModal({
         body: JSON.stringify({
           category,
           message: trimmedMessage,
-          email: email.trim() || undefined,
-          userName: userName || undefined,
           pageUrl: typeof window !== "undefined" ? window.location.pathname : undefined,
         }),
       });
@@ -216,21 +207,10 @@ export default function FeedbackModal({
             />
           </div>
 
-          <div>
-            <label
-              htmlFor="feedback-email-input"
-              className="mb-1 block text-xs font-medium text-zinc-700"
-            >
-              Reply email <span className="font-normal text-zinc-400">(optional)</span>
-            </label>
-            <input
-              id="feedback-email-input"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@company.com"
-              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none"
-            />
+          <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-600">
+            {accountEmail
+              ? `Reply email (automatic): ${accountEmail}`
+              : "Sign in with Google if you want your reply email attached automatically."}
           </div>
 
           <div className="flex justify-end gap-2 border-t border-zinc-200 pt-4">

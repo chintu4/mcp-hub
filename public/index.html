@@ -723,9 +723,8 @@ hub_load_skill_sh({
         <label for="fbMessage" class="mb-1 block text-xs font-medium text-zinc-700">Details</label>
         <textarea id="fbMessage" rows="4" required placeholder="Share an improvement, missing MCP integration, or workflow idea..." class="w-full rounded-lg border border-zinc-200 bg-white p-2.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none"></textarea>
       </div>
-      <div>
-        <label for="fbEmail" class="mb-1 block text-xs font-medium text-zinc-700">Reply email <span class="font-normal text-zinc-400">(optional)</span></label>
-        <input id="fbEmail" type="email" placeholder="you@company.com" class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none" />
+      <div id="fbEmailInfo" class="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-600">
+        Reply email is attached automatically from your signed-in account.
       </div>
       <div class="flex justify-end gap-2 border-t border-zinc-200 pt-4">
         <button type="button" data-action="close-feedback-modal" class="rounded-lg border border-zinc-200 px-3.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">Cancel</button>
@@ -2098,26 +2097,32 @@ hub_load_skill_sh({
       const msgEl = document.getElementById('fbMessage');
       if (msgEl) msgEl.placeholder = FB_PLACEHOLDERS[selectedFeedbackCategory];
     }
+    function updateFeedbackEmailDisplay() {
+      const infoEl = document.getElementById('fbEmailInfo');
+      if (!infoEl) return;
+      if (currentUser?.email) {
+        infoEl.textContent = `Reply email (automatic): ${currentUser.email}`;
+      } else {
+        infoEl.textContent = 'Sign in with Google if you want your reply email attached automatically.';
+      }
+    }
     function resetFeedbackForm() {
       const formEl = document.getElementById('feedbackForm');
       const successEl = document.getElementById('fbSuccessView');
       const errEl = document.getElementById('fbError');
       const msgEl = document.getElementById('fbMessage');
-      const emailEl = document.getElementById('fbEmail');
       if (errEl) {
         errEl.textContent = '';
         errEl.classList.add('hidden');
       }
       if (msgEl) msgEl.value = '';
-      if (emailEl && !emailEl.value && currentUser?.email) emailEl.value = currentUser.email;
+      updateFeedbackEmailDisplay();
       setFeedbackCategory('suggestion');
       successEl?.classList.add('hidden');
       formEl?.classList.remove('hidden');
     }
     function openFeedbackModal() {
       resetFeedbackForm();
-      const emailEl = document.getElementById('fbEmail');
-      if (emailEl && currentUser?.email) emailEl.value = currentUser.email;
       document.getElementById('feedbackModal')?.showModal();
       document.getElementById('fbMessage')?.focus();
     }
@@ -2128,7 +2133,6 @@ hub_load_skill_sh({
       e.preventDefault();
       const errEl = document.getElementById('fbError');
       const msgEl = document.getElementById('fbMessage');
-      const emailEl = document.getElementById('fbEmail');
       const submitBtn = document.getElementById('fbSubmitBtn');
       const message = String(msgEl?.value || '').trim();
       if (message.length < 2) {
@@ -2153,8 +2157,6 @@ hub_load_skill_sh({
           body: JSON.stringify({
             category: selectedFeedbackCategory,
             message,
-            email: String(emailEl?.value || '').trim() || undefined,
-            userName: currentUser?.name || undefined,
             pageUrl: window.location.pathname
           })
         });

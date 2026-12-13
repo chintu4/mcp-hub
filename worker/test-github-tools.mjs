@@ -8,7 +8,7 @@ const source = fs.readFileSync(workerPath, "utf8");
 function loadWorkerHarness({ fetchImpl }) {
   const transformed =
     source.replace(/^export default\s*\{/m, "const workerExport = {") +
-    "\nreturn { executeGithubTool, handleMcpServer, workerExport };";
+    "\nreturn { executeGithubTool, handleMcpServer, workerExport, signPayload, getSigningSecret };";
 
   const sandbox = {
     console,
@@ -1884,7 +1884,7 @@ async function runTests() {
     ];
     const mockViewformHtml = `<!doctype html><html><body><form><input type="hidden" name="fvv" value="1"><input type="hidden" name="fbzx" value="99887766"><input type="hidden" name="pageHistory" value="0"></form><script>var FB_PUBLIC_LOAD_DATA_ = ${JSON.stringify(mockFormData)};</script></body></html>`;
 
-    const { workerExport } = loadWorkerHarness({
+    const { workerExport, signPayload, getSigningSecret } = loadWorkerHarness({
       fetchImpl: async (url, init) => {
         const u = String(url);
         if (u.endsWith("/viewform")) {
@@ -1902,28 +1902,46 @@ async function runTests() {
       },
     });
 
+    const fbEnv = { GOOGLE_CLIENT_SECRET: "test-secret" };
+    const fbSecret = await getSigningSecret(fbEnv);
+    const fbSession = await signPayload(
+      {
+        type: "user_session",
+        sub: "u-fb",
+        email: "founder@vidhak.com",
+        name: "Founder",
+        exp: Date.now() + 60000,
+      },
+      fbSecret,
+    );
+
     const badRes = await workerExport.fetch(
       new Request("https://vidhak.com/yantra/api/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ category: "error", message: " " }),
       }),
-      { GOOGLE_CLIENT_SECRET: "test-secret" },
+      fbEnv,
     );
     assert.equal(badRes.status, 400);
 
+    // Client-supplied email/userName must be ignored in favor of the signed session user
     const okRes = await workerExport.fetch(
       new Request("https://vidhak.com/yantra/api/feedback", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: `yantra_session=${encodeURIComponent(fbSession)}`,
+        },
         body: JSON.stringify({
           category: "error",
           message: "Pipedream tool timed out on connect",
-          email: "founder@vidhak.com",
+          email: "spoofed@attacker.invalid",
+          userName: "Attacker",
           pageUrl: "/yantra",
         }),
       }),
-      { GOOGLE_CLIENT_SECRET: "test-secret" },
+      fbEnv,
     );
     assert.equal(okRes.status, 200);
     const okData = await okRes.json();
@@ -1934,8 +1952,28 @@ async function runTests() {
     );
     assert.equal(capturedParams.get("entry.111111"), "Error");
     assert.ok(capturedParams.get("entry.222222").includes("Pipedream tool timed out on connect"));
+    assert.ok(capturedParams.get("entry.222222").includes("User: Founder"));
+    assert.equal(capturedParams.get("entry.222222").includes("Attacker"), false);
     assert.equal(capturedParams.get("entry.333333"), "founder@vidhak.com");
     assert.equal(capturedParams.get("fbzx"), "99887766");
+
+    // Unauthenticated submission ignores client-supplied email too
+    capturedParams = null;
+    const unauthRes = await workerExport.fetch(
+      new Request("https://vidhak.com/yantra/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category: "suggestion",
+          message: "Anonymous feedback",
+          email: "spoofed@attacker.invalid",
+          pageUrl: "/yantra",
+        }),
+      }),
+      fbEnv,
+    );
+    assert.equal(unauthRes.status, 200);
+    assert.equal(capturedParams.get("entry.333333"), null);
 
     // Empty form returns 503 FORM_NO_FIELDS without leaking "Google" in the user-facing error
     const emptyFormHtml =
@@ -1957,52 +1995,7 @@ async function runTests() {
     assert.equal(emptyBody.code, "FORM_NO_FIELDS");
     assert.equal(/google/i.test(emptyBody.error), false);
 
-    // When TiDB is configured, feedback persists to user_feedback and succeeds even if Google Form has no fields
-    const feedbackQueries = [];
-    const tidbFallbackHarness = loadWorkerHarness({
-      fetchImpl: async (url, init) => {
-        const u = String(url);
-        if (u.includes("/v1beta/sql")) {
-          const parsed = JSON.parse(String(init?.body || "{}"));
-          feedbackQueries.push(parsed.query || "");
-          return new Response(JSON.stringify({ types: [], rows: [], rowsAffected: 1 }), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
-        return new Response(emptyFormHtml, {
-          status: 200,
-          headers: { "Content-Type": "text/html" },
-        });
-      },
-    });
-    const tidbOkRes = await tidbFallbackHarness.workerExport.fetch(
-      new Request("https://vidhak.com/yantra/api/feedback", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          category: "suggestion",
-          message: "it is good",
-          email: "founder@vidhak.com",
-          pageUrl: "/yantra",
-        }),
-      }),
-      { GOOGLE_CLIENT_SECRET: "test-secret", TIDB_PASSWORD: "tidb-test-password" },
-    );
-    assert.equal(tidbOkRes.status, 200);
-    const tidbOkBody = await tidbOkRes.json();
-    assert.equal(tidbOkBody.ok, true);
-    assert.ok(feedbackQueries.some((q) => /CREATE TABLE IF NOT EXISTS .*user_feedback/i.test(q)));
-    assert.ok(
-      feedbackQueries.some(
-        (q) =>
-          /INSERT INTO .*user_feedback/i.test(q) &&
-          q.includes("it is good") &&
-          q.includes("FORM_NO_FIELDS"),
-      ),
-    );
-
-    // Landing page header must not render the feedback button; Hub header keeps it
+    // Landing page header must not render the feedback button; Hub header keeps it and has no editable email input
     const indexHtml = fs.readFileSync(
       path.resolve(import.meta.dirname, "..", "public", "index.html"),
       "utf8",
@@ -2011,6 +2004,7 @@ async function runTests() {
     const hubSection = indexHtml.split('<div id="hubApp"')[1] || "";
     assert.equal(landingSection.includes("open-feedback-modal"), false);
     assert.equal(hubSection.includes("open-feedback-modal"), true);
+    assert.equal(indexHtml.includes('id="fbEmail"'), false);
   }
 
   console.log("All worker/test-github-tools.mjs tests passed.");

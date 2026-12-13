@@ -4457,22 +4457,6 @@ async function ensureTidbSchema(env) {
     )`,
     dbIdent,
   );
-  await execTidbSql(
-    env,
-    `CREATE TABLE IF NOT EXISTS \`${dbIdent}\`.user_feedback (
-      id VARCHAR(128) PRIMARY KEY,
-      user_sub VARCHAR(128) NOT NULL DEFAULT '',
-      user_name VARCHAR(128) NOT NULL DEFAULT '',
-      email VARCHAR(255) NOT NULL DEFAULT '',
-      category VARCHAR(32) NOT NULL,
-      message MEDIUMTEXT NOT NULL,
-      page_url VARCHAR(512) NOT NULL DEFAULT '',
-      google_form_status VARCHAR(64) NOT NULL DEFAULT '',
-      created_at BIGINT NOT NULL,
-      INDEX idx_user_feedback_created (created_at)
-    )`,
-    dbIdent,
-  );
   tidbSchemaReady = true;
   return true;
 }
@@ -7763,26 +7747,6 @@ function normalizeWorkerEntryName(raw) {
   return trimmed.startsWith("entry.") ? trimmed : `entry.${trimmed}`;
 }
 
-async function saveUserFeedbackInTidb(
-  env,
-  { userSub, userName, email, category, message, pageUrl, googleFormStatus },
-) {
-  const cfg = getTidbConfig(env);
-  if (!cfg.enabled) return null;
-  await ensureTidbSchema(env);
-  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
-  const id = `fb_${crypto.randomUUID()}`;
-  const now = Date.now();
-  await execTidbSql(
-    env,
-    `INSERT INTO \`${dbIdent}\`.user_feedback
-      (id, user_sub, user_name, email, category, message, page_url, google_form_status, created_at)
-     VALUES (${sqlVal(id)}, ${sqlVal(userSub || "")}, ${sqlVal(userName || "")}, ${sqlVal(email || "")}, ${sqlVal(category)}, ${sqlVal(message)}, ${sqlVal(pageUrl || "")}, ${sqlVal(googleFormStatus || "")}, ${now})`,
-    dbIdent,
-  );
-  return { id, createdAt: now };
-}
-
 async function submitWorkerFeedbackToGoogleForm(
   { category, message, rawEmail, pageUrl, userName },
   env,
@@ -7887,6 +7851,22 @@ async function submitWorkerFeedbackToGoogleForm(
       choiceFields[0];
     if (typeField) usedEntryIds.add(typeField.entryId);
 
+    const userNameField = meta.fields.find(
+      (f) =>
+        !usedEntryIds.has(f.entryId) &&
+        f.itemType === 0 &&
+        /^(user\s*name|name|user)$/i.test(f.title.trim()),
+    );
+    if (userNameField) usedEntryIds.add(userNameField.entryId);
+
+    const pageUrlField = meta.fields.find(
+      (f) =>
+        !usedEntryIds.has(f.entryId) &&
+        f.itemType === 0 &&
+        /^(page(\s*url)?|url|path|route)$/i.test(f.title.trim()),
+    );
+    if (pageUrlField) usedEntryIds.add(pageUrlField.entryId);
+
     const textFields = meta.fields.filter(
       (f) => !usedEntryIds.has(f.entryId) && (f.itemType === 1 || f.itemType === 0),
     );
@@ -7930,6 +7910,14 @@ async function submitWorkerFeedbackToGoogleForm(
       }
       params.set("emailAddress", rawEmail);
     }
+    if (userNameField && userName) {
+      params.set(`entry.${userNameField.entryId}`, userName);
+      mappedFieldCount += 1;
+    }
+    if (pageUrlField && pageUrl) {
+      params.set(`entry.${pageUrlField.entryId}`, pageUrl);
+      mappedFieldCount += 1;
+    }
     if (messageField) {
       const parts = [];
       if (!typeField) parts.push(`[${categoryLabel}]`);
@@ -7938,8 +7926,8 @@ async function submitWorkerFeedbackToGoogleForm(
       if (!emailField && meta.emailCollectionType !== 3 && rawEmail) {
         extraMeta.push(`Email: ${rawEmail}`);
       }
-      if (userName) extraMeta.push(`User: ${userName}`);
-      if (pageUrl) extraMeta.push(`Page: ${pageUrl}`);
+      if (!userNameField && userName) extraMeta.push(`User: ${userName}`);
+      if (!pageUrlField && pageUrl) extraMeta.push(`Page: ${pageUrl}`);
       if (extraMeta.length > 0) parts.push(`\n---\n${extraMeta.join(" | ")}`);
       params.set(`entry.${messageField.entryId}`, parts.join("\n"));
       mappedFieldCount += 1;
@@ -8027,17 +8015,22 @@ async function handleApiFeedback(request, env) {
   }
 
   const sessionUser = await getAuthenticatedUser(request, env).catch(() => null);
-  const rawEmail = String(body.email || sessionUser?.email || "").trim();
-  if (rawEmail && (rawEmail.length > 254 || !FEEDBACK_EMAIL_RE.test(rawEmail))) {
-    return jsonResponse(
-      { ok: false, error: "Please enter a valid email address or leave it blank." },
-      400,
-    );
+  const candidateEmail = String(sessionUser?.email || "").trim();
+  const rawEmail =
+    candidateEmail && candidateEmail.length <= 254 && FEEDBACK_EMAIL_RE.test(candidateEmail)
+      ? candidateEmail
+      : "";
+  const rawPageCandidate = String(body.pageUrl || "").trim();
+  let pageUrl = rawPageCandidate.startsWith("/") ? rawPageCandidate.slice(0, 500) : "";
+  if (!pageUrl) {
+    try {
+      const ref = request.headers.get("Referer");
+      if (ref) pageUrl = new URL(ref).pathname.slice(0, 500);
+    } catch {
+      pageUrl = "";
+    }
   }
-  const pageUrl = String(body.pageUrl || "")
-    .trim()
-    .slice(0, 500);
-  const userName = String(body.userName || sessionUser?.name || "")
+  const userName = String(sessionUser?.name || "")
     .trim()
     .slice(0, 120);
 
@@ -8045,32 +8038,7 @@ async function handleApiFeedback(request, env) {
     { category, message, rawEmail, pageUrl, userName },
     env,
   );
-  if (!formResult.ok && formResult.status === 400) {
-    return jsonResponse(
-      { ok: false, code: formResult.code, error: formResult.error },
-      formResult.status,
-    );
-  }
-
-  let savedToDb = false;
-  if (getTidbConfig(env).enabled) {
-    try {
-      const saved = await saveUserFeedbackInTidb(env, {
-        userSub: sessionUser?.sub || "",
-        userName,
-        email: rawEmail,
-        category,
-        message,
-        pageUrl,
-        googleFormStatus: formResult.ok ? "submitted" : formResult.code || "failed",
-      });
-      savedToDb = Boolean(saved?.id);
-    } catch {
-      savedToDb = false;
-    }
-  }
-
-  if (!formResult.ok && !savedToDb) {
+  if (!formResult.ok) {
     return jsonResponse(
       { ok: false, code: formResult.code, error: formResult.error },
       formResult.status,
