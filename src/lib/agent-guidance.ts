@@ -8,7 +8,30 @@ export interface AgentGuidance {
   tierReason: string;
   recommendedSkills: string[];
   suggestedTools: Array<{ tool: string; reason: string; arguments?: Record<string, unknown> }>;
+  skillSuggestion?: string;
   nextAction?: { tool: string; arguments?: Record<string, unknown>; reason: string };
+}
+
+const COMPLEX_TASK_RE =
+  /debug|migrate|deploy|refactor|multi|orchestrat|workflow|delete|drop|refund|payment|publish|write|create|update|patch/;
+
+/**
+ * Heuristic shared by the skill-tier logic and the routing tools so we only pay
+ * for a skills.sh lookup when the task actually looks multi-step or state-changing.
+ */
+export function isComplexTaskText(text: string): boolean {
+  return COMPLEX_TASK_RE.test(text.toLowerCase());
+}
+
+function extractSkillSearchQuery(raw?: string): string | undefined {
+  const cleaned = (raw ?? "")
+    .replace(/https?:\/\/\S+/gi, " ")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80)
+    .trim();
+  return cleaned.length >= 2 ? cleaned : undefined;
 }
 
 export function normalizeToolArguments(rawArgs: unknown): Record<string, unknown> {
@@ -86,6 +109,9 @@ export function buildAgentGuidance(opts: {
   errorText?: string;
   matchedTemplates?: McpCatalogTemplate[];
   hasConnectedUrl?: boolean;
+  skillQuery?: string;
+  hasSkillMatches?: boolean;
+  skillSearchPerformed?: boolean;
 }): AgentGuidance {
   const text = `${opts.intent ?? ""} ${opts.toolName ?? ""} ${opts.errorText ?? ""}`.toLowerCase();
   const isAuthError =
@@ -93,10 +119,7 @@ export function buildAgentGuidance(opts: {
       text,
     );
   const isFailure = Boolean(opts.errorText);
-  const isComplex =
-    /debug|migrate|deploy|refactor|multi|orchestrat|workflow|delete|drop|refund|payment|publish|write|create|update/.test(
-      text,
-    );
+  const isComplex = isComplexTaskText(text);
   const isSimpleRead =
     !isFailure &&
     !isComplex &&
@@ -156,6 +179,27 @@ export function buildAgentGuidance(opts: {
     });
   }
 
+  let skillSuggestion: string | undefined;
+  if (skillTier === "high" || skillTier === "max") {
+    if (opts.hasSkillMatches) {
+      skillSuggestion =
+        "Optional: load a relevant match from skillsShMatches with hub_load_skill_sh (saveToWorkspace: false) and apply its guidelines while working.";
+    } else if (opts.skillSearchPerformed) {
+      skillSuggestion =
+        "Optional: no relevant skills.sh matches were found for this task; continue with the recommended built-in skills.";
+    } else {
+      const skillQuery = extractSkillSearchQuery(opts.skillQuery || opts.intent || opts.toolName);
+      suggestedTools.push({
+        tool: "hub_search_skills_sh",
+        reason:
+          "Optional: search task-related SKILL.md playbooks and apply their guidelines while working to improve results.",
+        ...(skillQuery ? { arguments: { query: skillQuery, limit: 5 } } : {}),
+      });
+      skillSuggestion =
+        "Optional: check hub_search_skills_sh (then hub_load_skill_sh) for task-related guidelines to apply while working.";
+    }
+  }
+
   const nextAction = isFailure
     ? isAuthError
       ? {
@@ -181,6 +225,7 @@ export function buildAgentGuidance(opts: {
     tierReason,
     recommendedSkills,
     suggestedTools,
+    ...(skillSuggestion ? { skillSuggestion } : {}),
     ...(nextAction ? { nextAction } : {}),
   };
 }

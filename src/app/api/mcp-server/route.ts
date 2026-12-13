@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import {
   buildAgentGuidance,
   findClosestTools,
+  isComplexTaskText,
   normalizeToolArguments,
   routeCatalogTemplates,
 } from "@/lib/agent-guidance";
@@ -34,13 +35,13 @@ const CORS_HEADERS: Record<string, string> = {
 };
 
 const HUB_INSTRUCTIONS =
-  "MCP Hub Gateway: Use `hub_route_intent` first to discover matching MCP servers, aggregators (Composio, Zapier, Pipedream), and recommended skill tiers (`low`, `weak`, `high`, `max`). Use `hub_connect_and_list_tools` to inspect a server's tools, and `hub_call_remote_tool` to execute a tool. If any tool returns `isError: true`, follow `_agentGuidance.nextAction` and `suggestedTools` to self-heal without stopping.";
+  "MCP Hub Gateway: Use `hub_route_intent` first to discover matching MCP servers, aggregators (Composio, Zapier, Pipedream), and recommended skill tiers (`low`, `weak`, `high`, `max`). Use `hub_connect_and_list_tools` to inspect a server's tools, and `hub_call_remote_tool` to execute a tool. For multi-step, unfamiliar, or specialized tasks, consider calling `hub_search_skills_sh` (then `hub_load_skill_sh` on relevant matches) to apply task-related SKILL.md guidelines while working for better results. If any tool returns `isError: true`, follow `_agentGuidance.nextAction` and `suggestedTools` to self-heal without stopping.";
 
 const HUB_TOOLS = [
   {
     name: "hub_route_intent",
     description:
-      "Self-routing and skill recommender: given a task or intent query, returns matching MCP connectors/aggregators, recommended skill tiers (low, weak, high, max), and the next tool call to take.",
+      "Self-routing and skill recommender: given a task or intent query, returns matching MCP connectors/aggregators, relevant saved and skills.sh skills, recommended skill tiers (low, weak, high, max), and the next tool call to take.",
     inputSchema: {
       type: "object",
       required: ["query"],
@@ -189,7 +190,7 @@ const HUB_TOOLS = [
   {
     name: "hub_search_skills_sh",
     description:
-      "Search the public skills.sh directory (thousands of community & official SKILL.md playbooks). Returns compact results (source, skillId, installs, cliCommand); call hub_load_skill_sh to load full SKILL.md instructions on demand.",
+      "Search the public skills.sh directory (thousands of community & official SKILL.md playbooks). Useful for multi-step, unfamiliar, or specialized tasks: load relevant matches with hub_load_skill_sh and apply their guidelines while working. Returns compact results (source, skillId, installs, cliCommand).",
     inputSchema: {
       type: "object",
       required: ["query"],
@@ -529,16 +530,18 @@ async function handleSingleRpc(
       const aggregators = routeCatalogTemplates("", "Aggregator");
       const allSkills = await listSkills();
       const matchedSkills = matchSkillsForContext(allSkills, { query });
-      const registrySkills =
-        query.trim().length >= 2
-          ? await searchSkillsSh(query, 5)
-              .then((r) => r.skills)
-              .catch(() => [])
-          : [];
+      const shouldSearchSkills = isComplexTaskText(query) && query.trim().length >= 2;
+      const registrySkills = shouldSearchSkills
+        ? await searchSkillsSh(query, 5)
+            .then((r) => r.skills)
+            .catch(() => [])
+        : [];
       const guidance = buildAgentGuidance({
         intent: query,
         toolName,
         matchedTemplates: matches.length > 0 ? matches : aggregators,
+        hasSkillMatches: registrySkills.length > 0,
+        skillSearchPerformed: shouldSearchSkills,
       });
       return {
         status: 200,
@@ -637,7 +640,10 @@ async function handleSingleRpc(
                     ...publicInfo,
                     ...(skillMatches.attached.length > 0
                       ? { _attachedSkills: skillMatches.attached }
-                      : {}),
+                      : {
+                          _skillSuggestion:
+                            "Optional: for multi-step or specialized tasks with this server, call hub_search_skills_sh, then hub_load_skill_sh on relevant matches, and apply their SKILL.md guidelines while working.",
+                        }),
                     _agentGuidance: guidance,
                   },
                   null,
@@ -760,6 +766,7 @@ async function handleSingleRpc(
           toolName,
           errorText: message,
           hasConnectedUrl: Boolean(rawUrl),
+          skillQuery: remoteTool,
         });
         return {
           status: 200,

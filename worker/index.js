@@ -2016,7 +2016,7 @@ const HUB_TOOLS = [
   {
     name: "hub_search_skills_sh",
     description:
-      "Search the public skills.sh directory (thousands of community & official SKILL.md playbooks). Returns compact results (source, skillId, installs, cliCommand); call hub_load_skill_sh to load full SKILL.md instructions on demand.",
+      "Search the public skills.sh directory (thousands of community & official SKILL.md playbooks). Useful for multi-step, unfamiliar, or specialized tasks: load relevant matches with hub_load_skill_sh and apply their guidelines while working. Returns compact results (source, skillId, installs, cliCommand).",
     inputSchema: {
       type: "object",
       required: ["query"],
@@ -2057,7 +2057,7 @@ const HUB_TOOLS = [
   {
     name: "hub_route_tool",
     description:
-      "Self-routing and skill recommender: searches saved tools, built-in tools (GitHub, Telegram, Blogger), catalog connectors, and aggregators (Composio, Zapier, Pipedream), recommends skill tiers (low, weak, high, max), and optionally executes the best matched tool.",
+      "Self-routing and skill recommender: searches saved tools, built-in tools (GitHub, Telegram, Blogger), catalog connectors, aggregators (Composio, Zapier, Pipedream), and relevant saved/skills.sh skills, recommends skill tiers (low, weak, high, max), and optionally executes the best matched tool.",
     inputSchema: {
       type: "object",
       required: ["query"],
@@ -3480,19 +3480,38 @@ function findClosestWorkerTools(requestedName, availableTools, limit = 3) {
     .map((x) => ({ name: x.tool.name, description: x.tool.description || "" }));
 }
 
+const COMPLEX_TASK_RE =
+  /debug|migrate|deploy|refactor|multi|orchestrat|workflow|delete|drop|refund|payment|publish|write|create|update|patch/;
+
+// Keep in sync with isComplexTaskText in src/lib/agent-guidance.ts.
+function isComplexTaskText(text) {
+  return COMPLEX_TASK_RE.test(String(text || "").toLowerCase());
+}
+
+function extractWorkerSkillSearchQuery(raw = "") {
+  const cleaned = String(raw || "")
+    .replace(/https?:\/\/\S+/gi, " ")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80)
+    .trim();
+  return cleaned.length >= 2 ? cleaned : "";
+}
+
 function buildWorkerAgentGuidance({
   intent = "",
   toolName = "",
   errorText = "",
   matchedCatalog = [],
+  skillQuery = "",
+  hasSkillMatches = false,
+  skillSearchPerformed = false,
 }) {
   const text = `${intent} ${toolName} ${errorText}`.toLowerCase();
   const isAuth = isAuthFailureText(text);
   const isErr = Boolean(errorText);
-  const isComplex =
-    /debug|migrate|deploy|refactor|multi|orchestrat|workflow|delete|drop|refund|payment|publish|write|create|update|patch/.test(
-      text,
-    );
+  const isComplex = isComplexTaskText(text);
   const isRead =
     !isErr && !isComplex && /list|get|search|read|catalog|ping|inspect|discover|status/.test(text);
 
@@ -3532,7 +3551,33 @@ function buildWorkerAgentGuidance({
       arguments: { query: intent || toolName },
     });
   }
-  return { skillTier, tierReason, recommendedSkills, suggestedTools };
+  let skillSuggestion;
+  if (skillTier === "high" || skillTier === "max") {
+    if (hasSkillMatches) {
+      skillSuggestion =
+        "Optional: load a relevant match from skillsShMatches with hub_load_skill_sh (saveToWorkspace: false) and apply its guidelines while working.";
+    } else if (skillSearchPerformed) {
+      skillSuggestion =
+        "Optional: no relevant skills.sh matches were found for this task; continue with the recommended built-in skills.";
+    } else {
+      const resolvedQuery = extractWorkerSkillSearchQuery(skillQuery || intent || toolName);
+      suggestedTools.push({
+        tool: "hub_search_skills_sh",
+        reason:
+          "Optional: search task-related SKILL.md playbooks and apply their guidelines while working to improve results.",
+        ...(resolvedQuery ? { arguments: { query: resolvedQuery, limit: 5 } } : {}),
+      });
+      skillSuggestion =
+        "Optional: check hub_search_skills_sh (then hub_load_skill_sh) for task-related guidelines to apply while working.";
+    }
+  }
+  return {
+    skillTier,
+    tierReason,
+    recommendedSkills,
+    suggestedTools,
+    ...(skillSuggestion ? { skillSuggestion } : {}),
+  };
 }
 
 function enrichRemoteToolResult(resData, serviceMeta, env, toolName) {
@@ -5845,7 +5890,7 @@ async function handleMcpServer(request, env) {
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "vidhak-yantra-mcp-hub", version: "0.1.0" },
           instructions:
-            "Vidhak Yantra MCP Hub: Start with `hub_route_tool` or `hub_search_tools` to locate saved tools, built-in connectors, or aggregators (Composio, Zapier, Pipedream) along with recommended skill tiers (`low`, `weak`, `high`, `max`). If any tool returns `isError: true`, follow `Next step:` or `_agentGuidance` to self-heal without stopping.",
+            "Vidhak Yantra MCP Hub: Start with `hub_route_tool` or `hub_search_tools` to locate saved tools, built-in connectors, or aggregators (Composio, Zapier, Pipedream) along with recommended skill tiers (`low`, `weak`, `high`, `max`). For multi-step, unfamiliar, or specialized tasks, consider calling `hub_search_skills_sh` (then `hub_load_skill_sh` on relevant matches) to apply task-related SKILL.md guidelines while working for better results. If any tool returns `isError: true`, follow `Next step:` or `_agentGuidance` to self-heal without stopping.",
         },
         { "Mcp-Session-Id": sessionId },
       );
@@ -6191,12 +6236,30 @@ async function handleMcpServer(request, env) {
               defaultUrl: a.defaultUrl,
               authHint: a.authHint,
             }));
+            const routeArgs = normalizeWorkerToolArgs(args.arguments);
+            const shouldSearchSkills = isComplexTaskText(query) && query.length >= 2;
+            const [savedSkills, registrySkills] = await Promise.all([
+              authCtx.userSub && getTidbConfig(env).enabled
+                ? listUserSkillsInTidb(env, authCtx.userSub)
+                    .then((allSkills) => {
+                      const matched = matchWorkerSkillsForContext(allSkills, { query });
+                      return [...matched.attached, ...matched.independent];
+                    })
+                    .catch(() => [])
+                : Promise.resolve([]),
+              shouldSearchSkills
+                ? searchSkillsShInWorker(query, 5, env)
+                    .then((r) => r.skills || [])
+                    .catch(() => [])
+                : Promise.resolve([]),
+            ]);
             const guidance = buildWorkerAgentGuidance({
               intent: query,
               toolName,
               matchedCatalog: catalogMatches.length > 0 ? catalogMatches : aggregators,
+              hasSkillMatches: registrySkills.length > 0,
+              skillSearchPerformed: shouldSearchSkills,
             });
-            const routeArgs = normalizeWorkerToolArgs(args.arguments);
             if (args.execute === true && savedMatches.length === 1 && authCtx.userSub) {
               const target = savedMatches[0];
               const saved = await listUserSavedMcps(env, authCtx.userSub);
@@ -6232,12 +6295,6 @@ async function handleMcpServer(request, env) {
                 });
               }
             }
-            let savedSkills = [];
-            if (authCtx.userSub && getTidbConfig(env).enabled) {
-              const allSkills = await listUserSkillsInTidb(env, authCtx.userSub).catch(() => []);
-              const matched = matchWorkerSkillsForContext(allSkills, { query });
-              savedSkills = [...matched.attached, ...matched.independent];
-            }
             return jsonRpcSuccess(id, {
               content: [
                 {
@@ -6250,6 +6307,7 @@ async function handleMcpServer(request, env) {
                       catalogMatches,
                       aggregatorFallbacks: aggregators,
                       matchedSkills: savedSkills,
+                      skillsShMatches: registrySkills,
                       _agentGuidance: guidance,
                     },
                     null,
@@ -6299,6 +6357,10 @@ async function handleMcpServer(request, env) {
               const allSkills = await listUserSkillsInTidb(env, authCtx.userSub).catch(() => []);
               attachedSkills = matchWorkerSkillsForContext(allSkills, { url }).attached;
             }
+            const guidance = buildWorkerAgentGuidance({
+              intent: info?.serverInfo?.name || url,
+              toolName,
+            });
             return jsonRpcSuccess(id, {
               content: [
                 {
@@ -6306,7 +6368,13 @@ async function handleMcpServer(request, env) {
                   text: JSON.stringify(
                     {
                       ...info,
-                      ...(attachedSkills.length > 0 ? { _attachedSkills: attachedSkills } : {}),
+                      ...(attachedSkills.length > 0
+                        ? { _attachedSkills: attachedSkills }
+                        : {
+                            _skillSuggestion:
+                              "Optional: for multi-step or specialized tasks with this server, call hub_search_skills_sh, then hub_load_skill_sh on relevant matches, and apply their SKILL.md guidelines while working.",
+                          }),
+                      _agentGuidance: guidance,
                     },
                     null,
                     2,
@@ -7084,6 +7152,7 @@ async function handleMcpServer(request, env) {
                 intent: `${remoteTool} ${match.name || ""}`,
                 toolName,
                 errorText: errMsg,
+                skillQuery: remoteTool,
               });
               const payloadText =
                 closestTools.length > 0
