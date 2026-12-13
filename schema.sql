@@ -29,3 +29,16 @@ CREATE TABLE IF NOT EXISTS `yantra_hub`.`user_agent_skills` (
   `updated_at` BIGINT NOT NULL,
   INDEX `idx_user_skills_sub` (`user_sub`)
 );
+
+CREATE TABLE IF NOT EXISTS `yantra_hub`.`user_feedback` (
+  `id` VARCHAR(128) PRIMARY KEY,
+  `user_sub` VARCHAR(128) NOT NULL DEFAULT '',
+  `user_name` VARCHAR(128) NOT NULL DEFAULT '',
+  `email` VARCHAR(255) NOT NULL DEFAULT '',
+  `category` VARCHAR(32) NOT NULL,
+  `message` MEDIUMTEXT NOT NULL,
+  `page_url` VARCHAR(512) NOT NULL DEFAULT '',
+  `google_form_status` VARCHAR(64) NOT NULL DEFAULT '',
+  `created_at` BIGINT NOT NULL,
+  INDEX `idx_user_feedback_created` (`created_at`)
+);

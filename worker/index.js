@@ -4457,6 +4457,22 @@ async function ensureTidbSchema(env) {
     )`,
     dbIdent,
   );
+  await execTidbSql(
+    env,
+    `CREATE TABLE IF NOT EXISTS \`${dbIdent}\`.user_feedback (
+      id VARCHAR(128) PRIMARY KEY,
+      user_sub VARCHAR(128) NOT NULL DEFAULT '',
+      user_name VARCHAR(128) NOT NULL DEFAULT '',
+      email VARCHAR(255) NOT NULL DEFAULT '',
+      category VARCHAR(32) NOT NULL,
+      message MEDIUMTEXT NOT NULL,
+      page_url VARCHAR(512) NOT NULL DEFAULT '',
+      google_form_status VARCHAR(64) NOT NULL DEFAULT '',
+      created_at BIGINT NOT NULL,
+      INDEX idx_user_feedback_created (created_at)
+    )`,
+    dbIdent,
+  );
   tidbSchemaReady = true;
   return true;
 }
@@ -7747,56 +7763,30 @@ function normalizeWorkerEntryName(raw) {
   return trimmed.startsWith("entry.") ? trimmed : `entry.${trimmed}`;
 }
 
-async function handleApiFeedback(request, env) {
-  if (request.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: CORS_HEADERS });
-  }
-  if (request.method !== "POST") {
-    return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
-  }
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse({ ok: false, error: "Invalid JSON payload." }, 400);
-  }
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return jsonResponse({ ok: false, error: "Invalid request payload." }, 400);
-  }
+async function saveUserFeedbackInTidb(
+  env,
+  { userSub, userName, email, category, message, pageUrl, googleFormStatus },
+) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled) return null;
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  const id = `fb_${crypto.randomUUID()}`;
+  const now = Date.now();
+  await execTidbSql(
+    env,
+    `INSERT INTO \`${dbIdent}\`.user_feedback
+      (id, user_sub, user_name, email, category, message, page_url, google_form_status, created_at)
+     VALUES (${sqlVal(id)}, ${sqlVal(userSub || "")}, ${sqlVal(userName || "")}, ${sqlVal(email || "")}, ${sqlVal(category)}, ${sqlVal(message)}, ${sqlVal(pageUrl || "")}, ${sqlVal(googleFormStatus || "")}, ${now})`,
+    dbIdent,
+  );
+  return { id, createdAt: now };
+}
 
-  const category = normalizeFeedbackCategory(body.category ?? "suggestion");
-  if (!category) {
-    return jsonResponse({ ok: false, error: "Please select a valid feedback category." }, 400);
-  }
-  const message = String(body.message || "").trim();
-  if (message.length < 2) {
-    return jsonResponse(
-      { ok: false, error: "Please enter a brief message before submitting." },
-      400,
-    );
-  }
-  if (message.length > 5000) {
-    return jsonResponse(
-      { ok: false, error: "Feedback message must be 5,000 characters or fewer." },
-      400,
-    );
-  }
-
-  const sessionUser = await getAuthenticatedUser(request, env).catch(() => null);
-  const rawEmail = String(body.email || sessionUser?.email || "").trim();
-  if (rawEmail && (rawEmail.length > 254 || !FEEDBACK_EMAIL_RE.test(rawEmail))) {
-    return jsonResponse(
-      { ok: false, error: "Please enter a valid email address or leave it blank." },
-      400,
-    );
-  }
-  const pageUrl = String(body.pageUrl || "")
-    .trim()
-    .slice(0, 500);
-  const userName = String(body.userName || sessionUser?.name || "")
-    .trim()
-    .slice(0, 120);
-
+async function submitWorkerFeedbackToGoogleForm(
+  { category, message, rawEmail, pageUrl, userName },
+  env,
+) {
   const { viewformUrl, formResponseUrl } = resolveWorkerFeedbackFormUrls(env?.FEEDBACK_FORM_URL);
   const overrideTypeEntry = normalizeWorkerEntryName(env?.FEEDBACK_FORM_TYPE_ENTRY);
   const overrideMessageEntry = normalizeWorkerEntryName(env?.FEEDBACK_FORM_MESSAGE_ENTRY);
@@ -7808,35 +7798,29 @@ async function handleApiFeedback(request, env) {
     try {
       viewRes = await fetch(viewformUrl, { method: "GET", headers: { Accept: "text/html" } });
     } catch {
-      return jsonResponse(
-        {
-          ok: false,
-          code: "FORM_FETCH_FAILED",
-          error: "Unable to reach the feedback service right now. Please try again shortly.",
-        },
-        502,
-      );
+      return {
+        ok: false,
+        status: 502,
+        code: "FORM_FETCH_FAILED",
+        error: "Unable to reach the feedback service right now. Please try again shortly.",
+      };
     }
     if (!viewRes.ok) {
-      return jsonResponse(
-        {
-          ok: false,
-          code: "FORM_FETCH_FAILED",
-          error: "Unable to reach the feedback service right now. Please try again shortly.",
-        },
-        502,
-      );
+      return {
+        ok: false,
+        status: 502,
+        code: "FORM_FETCH_FAILED",
+        error: "Unable to reach the feedback service right now. Please try again shortly.",
+      };
     }
     meta = parseWorkerGoogleFormHtml(await viewRes.text());
     if (meta.fields.length === 0) {
-      return jsonResponse(
-        {
-          ok: false,
-          code: "FORM_NO_FIELDS",
-          error: "Feedback intake is currently being finalized. Please try again shortly.",
-        },
-        503,
-      );
+      return {
+        ok: false,
+        status: 503,
+        code: "FORM_NO_FIELDS",
+        error: "Feedback intake is currently being finalized. Please try again shortly.",
+      };
     }
   }
 
@@ -7866,14 +7850,12 @@ async function handleApiFeedback(request, env) {
     }
     if (meta.emailCollectionType === 3) {
       if (!rawEmail) {
-        return jsonResponse(
-          {
-            ok: false,
-            code: "EMAIL_REQUIRED",
-            error: "Please enter a reply email address so we can respond within 1 hour.",
-          },
-          400,
-        );
+        return {
+          ok: false,
+          status: 400,
+          code: "EMAIL_REQUIRED",
+          error: "Please enter a reply email address so we can respond within 1 hour.",
+        };
       }
       params.set("emailAddress", rawEmail);
     }
@@ -7939,14 +7921,12 @@ async function handleApiFeedback(request, env) {
     }
     if (meta.emailCollectionType === 3) {
       if (!rawEmail) {
-        return jsonResponse(
-          {
-            ok: false,
-            code: "EMAIL_REQUIRED",
-            error: "Please enter a reply email address so we can respond within 1 hour.",
-          },
-          400,
-        );
+        return {
+          ok: false,
+          status: 400,
+          code: "EMAIL_REQUIRED",
+          error: "Please enter a reply email address so we can respond within 1 hour.",
+        };
       }
       params.set("emailAddress", rawEmail);
     }
@@ -7976,14 +7956,12 @@ async function handleApiFeedback(request, env) {
   }
 
   if (mappedFieldCount === 0) {
-    return jsonResponse(
-      {
-        ok: false,
-        code: "FORM_UNMAPPED_FIELDS",
-        error: "Feedback intake is currently being finalized. Please try again shortly.",
-      },
-      503,
-    );
+    return {
+      ok: false,
+      status: 503,
+      code: "FORM_UNMAPPED_FIELDS",
+      error: "Feedback intake is currently being finalized. Please try again shortly.",
+    };
   }
 
   let submitRes;
@@ -7994,23 +7972,108 @@ async function handleApiFeedback(request, env) {
       body: params.toString(),
     });
   } catch {
-    return jsonResponse(
-      {
-        ok: false,
-        code: "FORM_SUBMIT_FAILED",
-        error: "Unable to send feedback right now. Please try again shortly.",
-      },
-      502,
-    );
+    return {
+      ok: false,
+      status: 502,
+      code: "FORM_SUBMIT_FAILED",
+      error: "Unable to send feedback right now. Please try again shortly.",
+    };
   }
   if (!submitRes.ok) {
+    return {
+      ok: false,
+      status: 502,
+      code: "FORM_SUBMIT_REJECTED",
+      error: "Unable to record your feedback right now. Please try again shortly.",
+    };
+  }
+
+  return { ok: true, status: 200 };
+}
+
+async function handleApiFeedback(request, env) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ ok: false, error: "Invalid JSON payload." }, 400);
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return jsonResponse({ ok: false, error: "Invalid request payload." }, 400);
+  }
+
+  const category = normalizeFeedbackCategory(body.category ?? "suggestion");
+  if (!category) {
+    return jsonResponse({ ok: false, error: "Please select a valid feedback category." }, 400);
+  }
+  const message = String(body.message || "").trim();
+  if (message.length < 2) {
     return jsonResponse(
-      {
-        ok: false,
-        code: "FORM_SUBMIT_REJECTED",
-        error: "Unable to record your feedback right now. Please try again shortly.",
-      },
-      502,
+      { ok: false, error: "Please enter a brief message before submitting." },
+      400,
+    );
+  }
+  if (message.length > 5000) {
+    return jsonResponse(
+      { ok: false, error: "Feedback message must be 5,000 characters or fewer." },
+      400,
+    );
+  }
+
+  const sessionUser = await getAuthenticatedUser(request, env).catch(() => null);
+  const rawEmail = String(body.email || sessionUser?.email || "").trim();
+  if (rawEmail && (rawEmail.length > 254 || !FEEDBACK_EMAIL_RE.test(rawEmail))) {
+    return jsonResponse(
+      { ok: false, error: "Please enter a valid email address or leave it blank." },
+      400,
+    );
+  }
+  const pageUrl = String(body.pageUrl || "")
+    .trim()
+    .slice(0, 500);
+  const userName = String(body.userName || sessionUser?.name || "")
+    .trim()
+    .slice(0, 120);
+
+  const formResult = await submitWorkerFeedbackToGoogleForm(
+    { category, message, rawEmail, pageUrl, userName },
+    env,
+  );
+  if (!formResult.ok && formResult.status === 400) {
+    return jsonResponse(
+      { ok: false, code: formResult.code, error: formResult.error },
+      formResult.status,
+    );
+  }
+
+  let savedToDb = false;
+  if (getTidbConfig(env).enabled) {
+    try {
+      const saved = await saveUserFeedbackInTidb(env, {
+        userSub: sessionUser?.sub || "",
+        userName,
+        email: rawEmail,
+        category,
+        message,
+        pageUrl,
+        googleFormStatus: formResult.ok ? "submitted" : formResult.code || "failed",
+      });
+      savedToDb = Boolean(saved?.id);
+    } catch {
+      savedToDb = false;
+    }
+  }
+
+  if (!formResult.ok && !savedToDb) {
+    return jsonResponse(
+      { ok: false, code: formResult.code, error: formResult.error },
+      formResult.status,
     );
   }
 
