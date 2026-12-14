@@ -3665,29 +3665,183 @@ function formatHubToolError(err, toolName, args, env, authCtx, serviceMeta = nul
   return rawMsg;
 }
 
-async function resolveGithubToken(explicitToken, env, userSub) {
-  const direct = String(explicitToken || "").trim();
-  if (direct) return direct;
-  if (userSub && getTidbConfig(env).enabled) {
-    try {
-      const saved = await listUserSavedMcps(env, userSub);
-      const ghSrv = saved.find(
-        (s) =>
-          s.slug?.includes("github") ||
-          s.name?.toLowerCase().includes("github") ||
-          s.url?.includes("github"),
-      );
-      if (ghSrv?.bearerToken?.trim()) {
-        return ghSrv.bearerToken.trim();
-      }
-    } catch {
-      // ignore saved GitHub lookup failure and fall back to env
-    }
-  }
-  return (env?.GITHUB_TOKEN || env?.GITHUB_OAUTH_TOKEN || "").trim();
+const githubRefreshInFlight = new Map();
+
+function isGithubSavedMcp(server) {
+  return Boolean(
+    server &&
+      (String(server.slug || "").toLowerCase().includes("github") ||
+        String(server.name || "").toLowerCase().includes("github") ||
+        String(server.url || "").toLowerCase().includes("github")),
+  );
 }
 
-async function callGithubRest(token, method, apiPath, jsonBody) {
+function isGithubOAuthSavedMcp(server) {
+  return Boolean(
+    server &&
+      (String(server.slug || "").toLowerCase() === "github-mcp" ||
+        String(server.id || "").toLowerCase().startsWith("srv-github-oauth-")),
+  );
+}
+
+function getGithubTokenExpiry(value) {
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds > 0 ? Date.now() + seconds * 1000 : null;
+}
+
+async function refreshGithubSavedMcp(env, user, server, force = false) {
+  const refreshToken = String(server?.refreshToken || "").trim();
+  if (!isGithubOAuthSavedMcp(server) || !refreshToken) return server;
+
+  const expiresAt = Number(server.tokenExpiresAt || 0);
+  if (
+    !force &&
+    server.bearerToken &&
+    (!expiresAt || expiresAt > Date.now() + 5 * 60 * 1000)
+  ) {
+    return server;
+  }
+
+  const connectionKey = `${user.sub}:${server.id}`;
+  const existingRefresh = githubRefreshInFlight.get(connectionKey);
+  if (existingRefresh) return existingRefresh;
+
+  const refreshPromise = (async () => {
+    const clientId = (env?.GITHUB_OAUTH_CLIENT_ID || env?.GITHUB_CLIENT_ID || "").trim();
+    const clientSecret = (
+      env?.GITHUB_OAUTH_CLIENT_SECRET ||
+      env?.GITHUB_CLIENT_SECRET ||
+      ""
+    ).trim();
+    if (!clientId || !clientSecret) {
+      throw new Error(
+        "GitHub token refresh is not configured. Reconnect GitHub with github_reauthorize_link.",
+      );
+    }
+
+    const response = await fetch("https://github.com/login/oauth/access_token", {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": "vidhak-yantra-mcp-hub",
+      },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+      }),
+    });
+    const tokenData = await response.json().catch(() => ({}));
+    const accessToken = String(tokenData.access_token || "").trim();
+    const rotatedRefreshToken = String(tokenData.refresh_token || "").trim();
+    if (!response.ok || tokenData.error || !accessToken || !rotatedRefreshToken) {
+      const detail = String(
+        tokenData.error_description || tokenData.error || response.statusText || "refresh rejected",
+      ).slice(0, 200);
+      try {
+        const latest = await listUserSavedMcps(env, user.sub);
+        const updated = latest.find((saved) => saved.id === server.id);
+        if (
+          updated?.bearerToken &&
+          updated.refreshToken &&
+          updated.refreshToken !== refreshToken
+        ) {
+          return updated;
+        }
+      } catch {
+        // Keep the original refresh error when a concurrent refresh cannot be read back.
+      }
+      throw new Error(
+        `GitHub token refresh failed (${detail}). Reconnect GitHub with github_reauthorize_link.`,
+      );
+    }
+
+    const updatedServer = {
+      ...server,
+      bearerToken: accessToken,
+      refreshToken: rotatedRefreshToken,
+      tokenExpiresAt: getGithubTokenExpiry(tokenData.expires_in),
+      refreshTokenExpiresAt: getGithubTokenExpiry(tokenData.refresh_token_expires_in),
+    };
+    await upsertUserSavedMcp(env, user, updatedServer);
+    return updatedServer;
+  })();
+
+  githubRefreshInFlight.set(connectionKey, refreshPromise);
+  try {
+    return await refreshPromise;
+  } finally {
+    if (githubRefreshInFlight.get(connectionKey) === refreshPromise) {
+      githubRefreshInFlight.delete(connectionKey);
+    }
+  }
+}
+
+async function withGithubSavedMcp(env, userSub, server, operation) {
+  const user = { sub: userSub, email: "" };
+  let currentServer = await refreshGithubSavedMcp(env, user, server);
+  try {
+    return {
+      server: currentServer,
+      result: await operation(currentServer),
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err || "");
+    if (
+      !isGithubOAuthSavedMcp(currentServer) ||
+      !currentServer?.refreshToken ||
+      !/\b401\b/.test(message)
+    ) {
+      throw err;
+    }
+    currentServer = await refreshGithubSavedMcp(env, user, currentServer, true);
+    return {
+      server: currentServer,
+      result: await operation(currentServer),
+    };
+  }
+}
+
+async function resolveGithubAuth(explicitToken, env, userSub) {
+  const direct = String(explicitToken || "").trim();
+  if (direct) return { token: direct, server: null };
+  if (userSub && getTidbConfig(env).enabled) {
+    let saved = [];
+    try {
+      saved = await listUserSavedMcps(env, userSub);
+    } catch {
+      // Ignore saved GitHub lookup failure and fall back to the configured environment token.
+    }
+    const ghSrv =
+      saved.find(
+        (server) =>
+          isGithubOAuthSavedMcp(server) &&
+          (String(server.refreshToken || "").trim() ||
+            (String(server.bearerToken || "").trim() &&
+              (!server.tokenExpiresAt || Number(server.tokenExpiresAt) > Date.now()))),
+      ) ||
+      saved.find(
+        (server) => isGithubSavedMcp(server) && String(server.bearerToken || "").trim(),
+      );
+    if (ghSrv) {
+      const freshServer = await refreshGithubSavedMcp(
+        env,
+        { sub: userSub, email: "" },
+        ghSrv,
+      );
+      return { token: String(freshServer.bearerToken || "").trim(), server: freshServer };
+    }
+  }
+  return { token: (env?.GITHUB_TOKEN || env?.GITHUB_OAUTH_TOKEN || "").trim(), server: null };
+}
+
+async function resolveGithubToken(explicitToken, env, userSub) {
+  return (await resolveGithubAuth(explicitToken, env, userSub)).token;
+}
+
+async function callGithubRestWithAuthRetry(token, method, apiPath, jsonBody, refreshOnUnauthorized) {
   const cleanPath = apiPath.startsWith("/") ? apiPath : `/${apiPath}`;
   const url = `https://api.github.com${cleanPath}`;
   const headers = {
@@ -3695,16 +3849,28 @@ async function callGithubRest(token, method, apiPath, jsonBody) {
     "User-Agent": "vidhak-yantra-mcp-hub",
     "X-GitHub-Api-Version": "2022-11-28",
   };
-  if (token) {
-    headers.Authorization =
-      token.startsWith("Bearer ") || token.startsWith("token ") ? token : `Bearer ${token}`;
-  }
-  const init = { method: (method || "GET").toUpperCase(), headers };
+  const init = { method: (method || "GET").toUpperCase() };
   if (jsonBody !== undefined && init.method !== "GET" && init.method !== "HEAD") {
     headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(jsonBody);
   }
-  const res = await fetch(url, init);
+  const request = (accessToken) => {
+    const requestHeaders = new Headers(headers);
+    if (accessToken) {
+      requestHeaders.set(
+        "Authorization",
+        accessToken.startsWith("Bearer ") || accessToken.startsWith("token ")
+          ? accessToken
+          : `Bearer ${accessToken}`,
+      );
+    }
+    return fetch(url, { ...init, headers: requestHeaders });
+  };
+  let res = await request(token);
+  if (res.status === 401 && refreshOnUnauthorized) {
+    const refreshedToken = await refreshOnUnauthorized();
+    if (refreshedToken) res = await request(refreshedToken);
+  }
   const ct = res.headers.get("content-type") || "";
   if (res.status === 204) {
     return { ok: true, status: 204, data: { status: "no_content" } };
@@ -3726,7 +3892,30 @@ async function callGithubRest(token, method, apiPath, jsonBody) {
 }
 
 async function executeGithubTool(toolName, args, env, userSub) {
-  const token = await resolveGithubToken(args.token, env, userSub);
+  const auth =
+    toolName === "github_reauthorize_link"
+      ? { token: "", server: null }
+      : await resolveGithubAuth(args.token, env, userSub);
+  let token = auth.token;
+  const refreshGithubToken = async () => {
+    if (!userSub || !auth.server?.refreshToken) return "";
+    auth.server = await refreshGithubSavedMcp(
+      env,
+      { sub: userSub, email: "" },
+      auth.server,
+      true,
+    );
+    token = String(auth.server.bearerToken || "").trim();
+    return token;
+  };
+  const callGithubRest = (_requestToken, method, path, body) =>
+    callGithubRestWithAuthRetry(
+      token,
+      method,
+      path,
+      body,
+      auth.server?.refreshToken ? refreshGithubToken : null,
+    );
   const owner = String(args.owner || "").trim();
   const repo = String(args.repo || "").trim();
 
@@ -4822,6 +5011,8 @@ async function listUserSavedMcps(env, userSub) {
       authType: row.auth_type || "none",
       bearerToken: creds.bearerToken || "",
       refreshToken: creds.refreshToken || "",
+      tokenExpiresAt: creds.tokenExpiresAt || null,
+      refreshTokenExpiresAt: creds.refreshTokenExpiresAt || null,
       clientId: creds.clientId || "",
       clientSecret: creds.clientSecret || "",
       customHeaders: creds.customHeaders || undefined,
@@ -4856,6 +5047,8 @@ async function upsertUserSavedMcp(env, user, srv) {
     {
       bearerToken: srv.bearerToken || "",
       refreshToken: srv.refreshToken || "",
+      tokenExpiresAt: srv.tokenExpiresAt || null,
+      refreshTokenExpiresAt: srv.refreshTokenExpiresAt || null,
       clientId: srv.clientId || "",
       clientSecret: srv.clientSecret || "",
       customHeaders: srv.customHeaders || null,
@@ -5065,6 +5258,9 @@ function buildRemoteHeaders(opts, extraHeaders = {}) {
   if (opts.sessionId) {
     headers["Mcp-Session-Id"] = opts.sessionId;
   }
+  if (opts.protocolVersion) {
+    headers["MCP-Protocol-Version"] = opts.protocolVersion;
+  }
   if (opts.authType === "bearer" && opts.bearerToken && opts.bearerToken.trim()) {
     applyWorkerBearerAuthHeader(headers, opts.url, opts.bearerToken);
   } else if (opts.authType === "custom-headers" && opts.customHeaders) {
@@ -5270,7 +5466,12 @@ async function sendRemoteJsonRpc(opts, method, params, isNotification = false) {
     );
     const reqInit = {
       method: "POST",
-      headers: buildRemoteHeaders({ ...opts, url: targetUrl }),
+      headers: buildRemoteHeaders({
+        ...opts,
+        url: targetUrl,
+        protocolVersion:
+          method === "initialize" ? undefined : opts.protocolVersion || PROTOCOL_VERSION,
+      }),
       body: JSON.stringify(body),
       signal: controller.signal,
     };
@@ -5430,13 +5631,15 @@ function isBuiltinToolName(toolName) {
 }
 
 async function executeBuiltinToolByName(toolName, args, env, userSub, fallbackToken = "") {
+  if (toolName.startsWith("github_")) {
+    return executeGithubTool(toolName, args || {}, env, userSub);
+  }
   const token = String(fallbackToken || "").trim();
   const withToken =
     token && !args?.token && !toolName.startsWith("unsplash_") && !toolName.startsWith("wikimedia_")
       ? { ...(args || {}), token }
       : args || {};
 
-  if (toolName.startsWith("github_")) return executeGithubTool(toolName, withToken, env, userSub);
   if (toolName.startsWith("telegram_"))
     return executeTelegramTool(toolName, withToken, env, userSub);
   if (toolName.startsWith("blogger_")) return executeBloggerTool(toolName, withToken, env, userSub);
@@ -5541,11 +5744,12 @@ async function connectRemoteMcp(opts) {
     capabilities: { roots: { listChanged: false }, sampling: {} },
     clientInfo: { name: "vidhak-yantra-mcp-hub", version: "0.1.0" },
   });
-  const sessionOpts = { ...opts, sessionId: initRes.sessionId };
+  const protocolVersion = initRes.data?.protocolVersion || PROTOCOL_VERSION;
+  const sessionOpts = { ...opts, sessionId: initRes.sessionId, protocolVersion };
   await sendRemoteJsonRpc(sessionOpts, "notifications/initialized", {}, true).catch(() => null);
 
   const [toolsRes, resourcesRes, promptsRes] = await Promise.all([
-    sendRemoteJsonRpc(sessionOpts, "tools/list", {}).catch(() => ({ data: { tools: [] } })),
+    sendRemoteJsonRpc(sessionOpts, "tools/list", {}),
     sendRemoteJsonRpc(sessionOpts, "resources/list", {}).catch(() => ({ data: { resources: [] } })),
     sendRemoteJsonRpc(sessionOpts, "prompts/list", {}).catch(() => ({ data: { prompts: [] } })),
   ]);
@@ -5574,26 +5778,30 @@ async function initRemoteMcpSession(opts) {
     clientInfo: { name: "vidhak-yantra-mcp-hub", version: "0.1.0" },
   });
   const sessionId = initRes.sessionId || "";
+  const protocolVersion = initRes.data?.protocolVersion || PROTOCOL_VERSION;
   if (sessionId) {
     await sendRemoteJsonRpc(
-      { ...cleanOpts, sessionId },
+      { ...cleanOpts, sessionId, protocolVersion },
       "notifications/initialized",
       {},
       true,
     ).catch(() => null);
   }
-  return sessionId;
+  return { sessionId, protocolVersion };
 }
 
 async function callRemoteMcpToolWithSession(opts, toolName, args, onSessionUpdate) {
   let activeSessionId = String(opts.sessionId || "").trim();
+  let protocolVersion = opts.protocolVersion || PROTOCOL_VERSION;
   if (!activeSessionId) {
-    activeSessionId = await initRemoteMcpSession(opts);
+    const initialized = await initRemoteMcpSession(opts);
+    activeSessionId = initialized.sessionId;
+    protocolVersion = initialized.protocolVersion;
     if (activeSessionId && onSessionUpdate) await onSessionUpdate(activeSessionId);
   }
   try {
     const res = await sendRemoteJsonRpc(
-      { ...opts, sessionId: activeSessionId || undefined },
+      { ...opts, sessionId: activeSessionId || undefined, protocolVersion },
       "tools/call",
       {
         name: toolName,
@@ -5606,12 +5814,13 @@ async function callRemoteMcpToolWithSession(opts, toolName, args, onSessionUpdat
     return res.data;
   } catch (err) {
     if (!isSessionExpiredError(err)) throw err;
-    const freshSessionId = await initRemoteMcpSession(opts);
+    const { sessionId: freshSessionId, protocolVersion: freshProtocolVersion } =
+      await initRemoteMcpSession(opts);
     if (onSessionUpdate && freshSessionId !== activeSessionId) {
       await onSessionUpdate(freshSessionId);
     }
     const retryRes = await sendRemoteJsonRpc(
-      { ...opts, sessionId: freshSessionId || undefined },
+      { ...opts, sessionId: freshSessionId || undefined, protocolVersion: freshProtocolVersion },
       "tools/call",
       {
         name: toolName,
@@ -6265,17 +6474,30 @@ async function handleMcpServer(request, env) {
               const saved = await listUserSavedMcps(env, authCtx.userSub);
               const match = saved.find((s) => s.id === target.serverId);
               if (match) {
-                const rawRes = await callRemoteMcpToolWithSession(
-                  {
-                    url: match.url,
-                    transport: match.transport,
-                    authType: match.authType,
-                    bearerToken: match.bearerToken,
-                    customHeaders: match.customHeaders,
-                    sessionId: match.sessionId || undefined,
-                  },
-                  target.toolName,
-                  routeArgs,
+                const { result: rawRes } = await withGithubSavedMcp(
+                  env,
+                  authCtx.userSub,
+                  match,
+                  (current) =>
+                    callRemoteMcpToolWithSession(
+                      {
+                        url: current.url,
+                        transport: current.transport,
+                        authType: current.authType,
+                        bearerToken: current.bearerToken,
+                        customHeaders: current.customHeaders,
+                        sessionId: current.sessionId || undefined,
+                      },
+                      target.toolName,
+                      routeArgs,
+                      async (nextSessionId) => {
+                        await upsertUserSavedMcp(
+                          env,
+                          { sub: authCtx.userSub, email: "" },
+                          { ...current, sessionId: nextSessionId },
+                        ).catch(() => {});
+                      },
+                    ),
                 );
                 return jsonRpcSuccess(id, {
                   content: [
@@ -6454,28 +6676,34 @@ async function handleMcpServer(request, env) {
             const saved = await listUserSavedMcps(env, authCtx.userSub);
             const match = saved.find((s) => s.id === targetKey || s.slug === targetKey);
             if (!match) throw new Error(`Saved server not found: ${targetKey}`);
-            const info = await connectSavedOrRemoteMcp(
-              {
-                url: match.url,
-                transport: match.transport,
-                authType: match.authType,
-                bearerToken: match.bearerToken,
-                customHeaders: match.customHeaders,
-              },
-              match,
+            const { server: activeServer, result: info } = await withGithubSavedMcp(
               env,
+              authCtx.userSub,
+              match,
+              (current) =>
+                connectSavedOrRemoteMcp(
+                  {
+                    url: current.url,
+                    transport: current.transport,
+                    authType: current.authType,
+                    bearerToken: current.bearerToken,
+                    customHeaders: current.customHeaders,
+                  },
+                  current,
+                  env,
+                ),
             );
-            if (info.sessionId && info.sessionId !== match.sessionId) {
+            if (info.sessionId && info.sessionId !== activeServer.sessionId) {
               await upsertUserSavedMcp(
                 env,
                 { sub: authCtx.userSub, email: "" },
-                { ...match, sessionId: info.sessionId },
+                { ...activeServer, sessionId: info.sessionId },
               ).catch(() => {});
             }
             const indexedCount = await syncServerToolsToTidb(
               env,
               authCtx.userSub,
-              match,
+              activeServer,
               info.tools || [],
             );
             return jsonRpcSuccess(id, {
@@ -6484,8 +6712,8 @@ async function handleMcpServer(request, env) {
                   type: "text",
                   text: JSON.stringify(
                     {
-                      serverId: match.id,
-                      name: match.name,
+                      serverId: activeServer.id,
+                      name: activeServer.name,
                       indexedTools: indexedCount,
                       sampleTools: (info.tools || []).slice(0, 10).map((t) => t.name),
                     },
@@ -7084,25 +7312,29 @@ async function handleMcpServer(request, env) {
                     authCtx.userSub,
                     match.bearerToken,
                   )
-                : await callRemoteMcpToolWithSession(
-                    {
-                      url: match.url,
-                      transport: match.transport,
-                      authType: match.authType,
-                      bearerToken: match.bearerToken,
-                      customHeaders: match.customHeaders,
-                      sessionId: match.sessionId || undefined,
-                    },
-                    remoteTool,
-                    remoteArgs,
-                    async (nextSessionId) => {
-                      await upsertUserSavedMcp(
-                        env,
-                        { sub: authCtx.userSub, email: "" },
-                        { ...match, sessionId: nextSessionId },
-                      ).catch(() => {});
-                    },
-                  );
+                : (
+                    await withGithubSavedMcp(env, authCtx.userSub, match, (current) =>
+                      callRemoteMcpToolWithSession(
+                        {
+                          url: current.url,
+                          transport: current.transport,
+                          authType: current.authType,
+                          bearerToken: current.bearerToken,
+                          customHeaders: current.customHeaders,
+                          sessionId: current.sessionId || undefined,
+                        },
+                        remoteTool,
+                        remoteArgs,
+                        async (nextSessionId) => {
+                          await upsertUserSavedMcp(
+                            env,
+                            { sub: authCtx.userSub, email: "" },
+                            { ...current, sessionId: nextSessionId },
+                          ).catch(() => {});
+                        },
+                      ),
+                    )
+                  ).result;
               const res = enrichRemoteToolResult(rawRes, svcMeta, env, toolName);
               const allSkills = await listUserSkillsInTidb(env, authCtx.userSub).catch(() => []);
               const skillMatches = matchWorkerSkillsForContext(allSkills, {
@@ -7272,8 +7504,11 @@ async function handleMcpServer(request, env) {
       }
 
       if (toolName.startsWith("github_")) {
-        const resolvedToken = await resolveGithubToken(args.token, env, authCtx.userSub);
+        let resolvedToken = "";
         try {
+          if (toolName !== "github_reauthorize_link") {
+            resolvedToken = await resolveGithubToken(args.token, env, authCtx.userSub);
+          }
           const ghResult = await executeGithubTool(toolName, args, env, authCtx.userSub);
           return jsonRpcSuccess(id, {
             content: [{ type: "text", text: JSON.stringify(ghResult, null, 2) }],
@@ -7585,15 +7820,40 @@ async function handleApiMcp(request, env) {
         name: body.name,
         url: safeUrl,
       };
-      const result = await connectSavedOrRemoteMcp(opts, serverMeta, env);
+      let activeServer = savedMatch;
+      let result;
       if (sessionUser?.sub && savedMatch && getTidbConfig(env).enabled) {
-        if (result.sessionId && result.sessionId !== savedMatch.sessionId) {
+        const refreshed = await withGithubSavedMcp(
+          env,
+          sessionUser.sub,
+          savedMatch,
+          (current) =>
+            connectSavedOrRemoteMcp(
+              {
+                ...opts,
+                bearerToken: String(
+                  isGithubOAuthSavedMcp(current) && current.refreshToken
+                    ? current.bearerToken || ""
+                    : opts.bearerToken || current.bearerToken || "",
+                ).trim(),
+              },
+              current,
+              env,
+            ),
+        );
+        activeServer = refreshed.server;
+        result = refreshed.result;
+      } else {
+        result = await connectSavedOrRemoteMcp(opts, serverMeta, env);
+      }
+      if (sessionUser?.sub && activeServer && getTidbConfig(env).enabled) {
+        if (result.sessionId && result.sessionId !== activeServer.sessionId) {
           await upsertUserSavedMcp(env, sessionUser, {
-            ...savedMatch,
+            ...activeServer,
             sessionId: result.sessionId,
           }).catch(() => {});
         }
-        await syncServerToolsToTidb(env, sessionUser.sub, savedMatch, result.tools || []).catch(
+        await syncServerToolsToTidb(env, sessionUser.sub, activeServer, result.tools || []).catch(
           () => {},
         );
       }
@@ -7610,15 +7870,45 @@ async function handleApiMcp(request, env) {
         return jsonResponse({ ok: false, error: "toolName is required for call-tool" }, 400);
       }
       const toolName = String(body.toolName).trim();
-      const result = isBuiltinToolName(toolName)
-        ? await executeBuiltinToolByName(
+      let result;
+      if (isBuiltinToolName(toolName)) {
+        result = await executeBuiltinToolByName(
             toolName,
             body.toolArgs ?? {},
             env,
             sessionUser?.sub || "",
             opts.bearerToken,
-          )
-        : await callRemoteMcpToolWithSession(opts, toolName, body.toolArgs ?? {});
+          );
+      } else if (sessionUser?.sub && savedMatch && getTidbConfig(env).enabled) {
+        const refreshed = await withGithubSavedMcp(
+          env,
+          sessionUser.sub,
+          savedMatch,
+          (current) =>
+            callRemoteMcpToolWithSession(
+              {
+                ...opts,
+                bearerToken: String(
+                  isGithubOAuthSavedMcp(current) && current.refreshToken
+                    ? current.bearerToken || ""
+                    : opts.bearerToken || current.bearerToken || "",
+                ).trim(),
+              },
+              toolName,
+              body.toolArgs ?? {},
+              async (nextSessionId) => {
+                await upsertUserSavedMcp(
+                  env,
+                  sessionUser,
+                  { ...current, sessionId: nextSessionId },
+                ).catch(() => {});
+              },
+            ),
+        );
+        result = refreshed.result;
+      } else {
+        result = await callRemoteMcpToolWithSession(opts, toolName, body.toolArgs ?? {});
+      }
       return jsonResponse({ ok: true, result });
     }
     return jsonResponse({ ok: false, error: `Unsupported action: ${String(body.action)}` }, 400);
@@ -8077,10 +8367,24 @@ export default {
       }
       try {
         if (request.method === "GET") {
-          const [servers, toolsByServer] = await Promise.all([
+          const [storedServers, toolsByServer] = await Promise.all([
             listUserSavedMcps(env, user.sub),
             listUserToolsByServer(env, user.sub).catch(() => new Map()),
           ]);
+          const servers = await Promise.all(
+            storedServers.map(async (server) => {
+              if (!isGithubSavedMcp(server)) return server;
+              try {
+                return await refreshGithubSavedMcp(env, user, server);
+              } catch (err) {
+                return {
+                  ...server,
+                  githubRefreshError:
+                    err instanceof Error ? err.message : "GitHub token refresh failed.",
+                };
+              }
+            }),
+          );
           const sanitizedServers = servers.map(
             ({
               id: sid,
@@ -8095,6 +8399,8 @@ export default {
               resources,
               prompts,
               synced,
+              tokenExpiresAt,
+              githubRefreshError,
             }) => {
               const indexedTools = toolsByServer.get(sid) || [];
               const builtin = getBuiltinConnectorInfo({ id: sid, slug, url });
@@ -8110,9 +8416,15 @@ export default {
                     ? builtin.tools
                     : [];
               const effectiveStatus =
-                indexedTools.length > 0 || (builtin && (hasCredentials || authType === "none"))
-                  ? "connected"
-                  : "disconnected";
+                (githubRefreshError && (!bearerToken || Number(tokenExpiresAt || 0) <= Date.now())) ||
+                (builtin &&
+                  Number(tokenExpiresAt || 0) > 0 &&
+                  Number(tokenExpiresAt) <= Date.now() &&
+                  !String(refreshToken || "").trim())
+                  ? "error"
+                  : indexedTools.length > 0 || (builtin && (hasCredentials || authType === "none"))
+                    ? "connected"
+                    : "disconnected";
               return {
                 id: sid,
                 slug,
@@ -8122,6 +8434,12 @@ export default {
                 authType,
                 hasCredentials,
                 status: effectiveStatus,
+                lastError:
+                  githubRefreshError ||
+                  (effectiveStatus === "error"
+                    ? "GitHub access token expired. Reconnect GitHub."
+                    : undefined),
+                tokenExpiresAt: tokenExpiresAt || null,
                 tools: effectiveTools,
                 resources,
                 prompts,
@@ -8577,6 +8895,21 @@ export default {
       const sessionUser = await getAuthenticatedUser(request, env);
       const rawReturnTo = url.searchParams.get("return_to") || "/yantra";
       const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra";
+      if (!sessionUser?.sub) {
+        if (!googleConfigured) {
+          return jsonResponse(
+            {
+              error: "yantra_signin_required",
+              error_description: "Sign in to Yantra before connecting GitHub.",
+            },
+            401,
+          );
+        }
+        const resumeGithubLogin = `/yantra/api/oauth/github/login?return_to=${encodeURIComponent(returnTo)}`;
+        const googleLoginUrl = new URL(`${baseOrigin}/api/oauth/google/login`);
+        googleLoginUrl.searchParams.set("return_to", resumeGithubLogin);
+        return Response.redirect(googleLoginUrl.toString(), 302);
+      }
       const state = await signPayload(
         {
           type: "github_oauth_state",
@@ -8591,7 +8924,7 @@ export default {
       const ghAuthUrl = new URL("https://github.com/login/oauth/authorize");
       ghAuthUrl.searchParams.set("client_id", ghClientId);
       ghAuthUrl.searchParams.set("redirect_uri", `${baseOrigin}/api/oauth/github/callback`);
-      ghAuthUrl.searchParams.set("scope", "repo workflow read:user");
+      ghAuthUrl.searchParams.set("scope", "repo workflow read:user offline_access");
       ghAuthUrl.searchParams.set("state", state);
       return Response.redirect(ghAuthUrl.toString(), 302);
     }
@@ -8615,6 +8948,17 @@ export default {
       const statePayload = stateToken ? await verifyPayload(stateToken, secret) : null;
       if (!code || !statePayload || statePayload.type !== "github_oauth_state") {
         return Response.redirect(`${baseOrigin}?gh_error=invalid_state`, 302);
+      }
+      const githubUserSub = String(statePayload.userSub || "").trim();
+      if (!githubUserSub) {
+        return Response.redirect(`${baseOrigin}?gh_error=yantra_signin_required`, 302);
+      }
+      const sessionUser = await getAuthenticatedUser(request, env);
+      if (sessionUser?.sub && sessionUser.sub !== githubUserSub) {
+        return Response.redirect(`${baseOrigin}?gh_error=yantra_account_changed`, 302);
+      }
+      if (!getTidbConfig(env).enabled) {
+        return Response.redirect(`${baseOrigin}?gh_error=storage_unavailable`, 302);
       }
 
       const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
@@ -8641,7 +8985,6 @@ export default {
       }
 
       let ghLogin = "github-user";
-      let ghId = "";
       try {
         const ghUserRes = await fetch("https://api.github.com/user", {
           headers: {
@@ -8653,55 +8996,56 @@ export default {
         if (ghUserRes.ok) {
           const ghProfile = await ghUserRes.json();
           ghLogin = ghProfile.login || ghLogin;
-          ghId = String(ghProfile.id || "");
         }
       } catch {
         // ignore optional GitHub profile fetch error
       }
 
-      const sessionUser = await getAuthenticatedUser(request, env);
       const effectiveUser = sessionUser?.sub
         ? sessionUser
-        : statePayload.userSub
-          ? { sub: statePayload.userSub, email: statePayload.userEmail || "" }
-          : { sub: `gh_${ghId || ghLogin}`, email: "" };
-
-      if (getTidbConfig(env).enabled) {
-        try {
-          const ghSrv = {
-            id: `srv-github-oauth-${effectiveUser.sub}`,
-            slug: "github-mcp",
-            name: `GitHub (@${ghLogin})`,
-            url: "https://api.githubcopilot.com/mcp/",
-            transport: "streamable-http",
-            authType: "bearer",
-            bearerToken: ghAccessToken,
-          };
-          await upsertUserSavedMcp(env, effectiveUser, ghSrv);
-          const info = await connectSavedOrRemoteMcp(
-            {
-              url: ghSrv.url,
-              transport: ghSrv.transport,
-              authType: ghSrv.authType,
-              bearerToken: ghAccessToken,
-            },
-            ghSrv,
-            env,
-          ).catch(() => ({ tools: GITHUB_TOOLS }));
-          await syncServerToolsToTidb(
-            env,
-            effectiveUser.sub,
-            ghSrv,
-            info.tools?.length ? info.tools : GITHUB_TOOLS,
-          ).catch(() => {});
-        } catch (err) {
-          console.error("Failed to persist GitHub OAuth connection to TiDB:", err);
-        }
+        : { sub: githubUserSub, email: statePayload.userEmail || "" };
+      const ghSrv = {
+        id: `srv-github-oauth-${effectiveUser.sub}`,
+        slug: "github-mcp",
+        name: `GitHub (@${ghLogin})`,
+        url: "https://api.githubcopilot.com/mcp/",
+        transport: "streamable-http",
+        authType: "bearer",
+        bearerToken: ghAccessToken,
+        refreshToken: String(tokenJson.refresh_token || "").trim(),
+        tokenExpiresAt: getGithubTokenExpiry(tokenJson.expires_in),
+        refreshTokenExpiresAt: getGithubTokenExpiry(tokenJson.refresh_token_expires_in),
+      };
+      try {
+        await upsertUserSavedMcp(env, effectiveUser, ghSrv);
+      } catch (err) {
+        console.error("Failed to persist GitHub OAuth connection to TiDB:", err);
+        return Response.redirect(`${baseOrigin}?gh_error=connection_save_failed`, 302);
       }
 
-      const headers = new Headers({
-        Location: `${baseOrigin}?gh_connected=${encodeURIComponent(ghLogin)}`,
-      });
+      const info = await connectSavedOrRemoteMcp(
+        {
+          url: ghSrv.url,
+          transport: ghSrv.transport,
+          authType: ghSrv.authType,
+          bearerToken: ghAccessToken,
+        },
+        ghSrv,
+        env,
+      ).catch(() => ({ tools: GITHUB_TOOLS }));
+      await syncServerToolsToTidb(
+        env,
+        effectiveUser.sub,
+        ghSrv,
+        info.tools?.length ? info.tools : GITHUB_TOOLS,
+      ).catch(() => {});
+
+      const returnTo = String(statePayload.returnTo || "/yantra").startsWith("/yantra")
+        ? String(statePayload.returnTo || "/yantra")
+        : "/yantra";
+      const destination = new URL(returnTo, url.origin);
+      destination.searchParams.set("gh_connected", ghLogin);
+      const headers = new Headers({ Location: destination.toString() });
       if (!sessionUser?.sub && statePayload.userSub) {
         const refreshedSession = await signPayload(
           {

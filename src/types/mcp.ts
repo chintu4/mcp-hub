@@ -36,6 +36,7 @@ export interface McpServerInfo {
 
 export interface McpServerConfig {
   id: string;
+  slug?: string;
   name: string;
   description?: string;
   category?: string;
@@ -44,6 +45,9 @@ export interface McpServerConfig {
   authType: McpAuthType;
   bearerToken?: string;
   customHeaders?: Record<string, string>;
+  cloudManaged?: boolean;
+  hasCredentials?: boolean;
+  tokenExpiresAt?: number | null;
   status: McpConnectionStatus;
   sessionId?: string;
   serverInfo?: McpServerInfo;

@@ -13,6 +13,7 @@ interface McpActionBody {
   url: string;
   transport?: "streamable-http" | "sse";
   authType?: "none" | "bearer" | "custom-headers";
+  protocolVersion?: string;
   bearerToken?: string;
   customHeaders?: Record<string, string>;
   sessionId?: string;
@@ -58,6 +59,7 @@ export async function POST(req: NextRequest) {
       url: safeUrl.toString(),
       transport: body.transport ?? "streamable-http",
       authType: body.authType ?? "none",
+      protocolVersion: body.protocolVersion,
       bearerToken: body.bearerToken,
       customHeaders: body.customHeaders,
       sessionId: body.sessionId,

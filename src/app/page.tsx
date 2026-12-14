@@ -183,7 +183,102 @@ export default function McpHubPage() {
     [orgs, activeOrgId],
   );
 
-  const loadWorkspaceContext = useCallback(async () => {
+  const loadPersonalServers = useCallback(
+    async (dbConfigured: boolean, preferredGithubLogin?: string) => {
+      let localServers: McpServerConfig[] = [];
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? (JSON.parse(raw) as McpServerConfig[]) : [];
+        localServers = Array.isArray(parsed) ? migrateLegacyServerUrls(parsed) : [];
+      } catch {
+        localServers = [];
+      }
+
+      if (!dbConfigured) {
+        setServers(localServers);
+        setSelectedServerId((current) =>
+          current && localServers.some((server) => server.id === current)
+            ? current
+            : localServers[0]?.id ?? null,
+        );
+        return;
+      }
+
+      try {
+        const response = await fetch(`${getApiBase()}/servers`, { cache: "no-store" });
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || `Failed to load saved MCP servers (${response.status}).`);
+        }
+        const data = await response.json();
+        const cloudServers = Array.isArray(data.servers)
+          ? (data.servers as Array<Record<string, unknown>>).map((server) => {
+              const template = MCP_CATALOG.find((item) => item.slug === String(server.slug || ""));
+              return {
+                ...server,
+                id: String(server.id || ""),
+                name: String(server.name || "MCP Server"),
+                description: String(server.description || template?.description || ""),
+                category: String(server.category || template?.category || "Developer"),
+                url: String(server.url || ""),
+                transport: server.transport === "sse" ? "sse" : "streamable-http",
+                authType:
+                  server.authType === "bearer" || server.authType === "custom-headers"
+                    ? server.authType
+                    : "none",
+                bearerToken: undefined,
+                customHeaders: undefined,
+                hasCredentials: Boolean(server.hasCredentials),
+                cloudManaged: true,
+                status:
+                  server.status === "connected" || server.status === "error"
+                    ? server.status
+                    : "disconnected",
+                tools: Array.isArray(server.tools) ? server.tools : [],
+                resources: Array.isArray(server.resources) ? server.resources : [],
+                prompts: Array.isArray(server.prompts) ? server.prompts : [],
+                lastError: typeof server.lastError === "string" ? server.lastError : undefined,
+                tokenExpiresAt:
+                  typeof server.tokenExpiresAt === "number" ? server.tokenExpiresAt : null,
+              } as McpServerConfig;
+            })
+          : [];
+        const cloudIds = new Set(cloudServers.map((server) => server.id));
+        const mergedServers = [
+          ...cloudServers,
+          ...localServers.filter((server) => !cloudIds.has(server.id)),
+        ];
+        setServers(mergedServers);
+        setWorkspaceError(null);
+        setSelectedServerId((current) => {
+          if (preferredGithubLogin) {
+            const githubServer = cloudServers.find(
+              (server) =>
+                server.slug === "github-mcp" ||
+                server.name.toLowerCase().includes(preferredGithubLogin.toLowerCase()),
+            );
+            if (githubServer) return githubServer.id;
+          }
+          return current && mergedServers.some((server) => server.id === current)
+            ? current
+            : mergedServers[0]?.id ?? null;
+        });
+      } catch (err) {
+        setServers(localServers);
+        setSelectedServerId((current) =>
+          current && localServers.some((server) => server.id === current)
+            ? current
+            : localServers[0]?.id ?? null,
+        );
+        setWorkspaceError(
+          err instanceof Error ? err.message : "Failed to load saved MCP servers from Yantra.",
+        );
+      }
+    },
+    [],
+  );
+
+  const loadWorkspaceContext = useCallback(async (preferredGithubLogin?: string) => {
     const api = getApiBase();
     let isAuthenticated = false;
     try {
@@ -199,6 +294,7 @@ export default function McpHubPage() {
             if (Array.isArray(orgData.orgs)) setOrgs(orgData.orgs);
           }
         }
+        await loadPersonalServers(Boolean(meData.authenticated && meData.dbConfigured), preferredGithubLogin);
       }
     } catch {
       // ignore if worker auth endpoints are unavailable
@@ -216,7 +312,7 @@ export default function McpHubPage() {
     } finally {
       setAuthChecked(true);
     }
-  }, []);
+  }, [loadPersonalServers]);
 
   const loadSettingsAndLogs = useCallback(
     async (orgIdOverride?: string) => {
@@ -284,11 +380,37 @@ export default function McpHubPage() {
   );
 
   useEffect(() => {
+    let ghUserForSelection: string | undefined;
+    let githubErrorMessage: string | null = null;
     try {
       const params = new URLSearchParams(window.location.search);
       const ghUser = params.get("gh_connected");
+      ghUserForSelection = ghUser || undefined;
       if (ghUser) {
-        setConnectedBanner(`GitHub (@${ghUser}) connected to Vidhak Yantra.`);
+        setConnectedBanner(`GitHub (@${ghUser}) connected and saved to Vidhak Yantra.`);
+      }
+      const githubError = params.get("gh_error");
+      if (githubError) {
+        const messages: Record<string, string> = {
+          invalid_state: "GitHub connection could not be verified. Start the connection again.",
+          yantra_signin_required: "Sign in to Yantra before connecting GitHub.",
+          yantra_account_changed: "The Yantra account changed during GitHub sign-in. Retry the connection.",
+          storage_unavailable: "GitHub was not connected because Yantra cloud storage is unavailable.",
+          connection_save_failed: "GitHub authorized successfully, but Yantra could not save the connection.",
+          token_exchange_failed: "GitHub authorization could not be completed. Retry the connection.",
+          missing_access_token: "GitHub did not return an access token. Retry the connection.",
+        };
+        githubErrorMessage = messages[githubError] || `GitHub connection failed (${githubError}).`;
+      }
+      if (ghUser || githubError) {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete("gh_connected");
+        cleanUrl.searchParams.delete("gh_error");
+        window.history.replaceState(
+          {},
+          "",
+          `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`,
+        );
       }
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
@@ -311,7 +433,9 @@ export default function McpHubPage() {
     } finally {
       setHydrated(true);
     }
-    loadWorkspaceContext();
+    void loadWorkspaceContext(ghUserForSelection).finally(() => {
+      if (githubErrorMessage) setWorkspaceError(githubErrorMessage);
+    });
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
@@ -320,7 +444,10 @@ export default function McpHubPage() {
   useEffect(() => {
     if (!hydrated || activeOrgId) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(servers));
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(servers.filter((server) => !server.cloudManaged)),
+      );
     } catch {
       // ignore quota errors
     }
@@ -481,15 +608,7 @@ export default function McpHubPage() {
     setSelectedTool(null);
     setToolOutput(null);
     if (!nextOrgId) {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        const parsed = raw ? (JSON.parse(raw) as McpServerConfig[]) : [];
-        const migrated = Array.isArray(parsed) ? migrateLegacyServerUrls(parsed) : [];
-        setServers(migrated);
-        setSelectedServerId(migrated[0]?.id ?? null);
-      } catch {
-        setServers([]);
-      }
+      await loadPersonalServers(Boolean(authState?.authenticated && authState.dbConfigured));
       return;
     }
     try {
@@ -502,7 +621,10 @@ export default function McpHubPage() {
       }
       const data = await res.json();
       const orgServers = Array.isArray(data.servers)
-        ? migrateLegacyServerUrls(data.servers as McpServerConfig[])
+        ? migrateLegacyServerUrls(data.servers as McpServerConfig[]).map((server) => ({
+            ...server,
+            cloudManaged: true,
+          }))
         : [];
       setWorkspaceError(null);
       setServers(orgServers);
@@ -675,6 +797,7 @@ export default function McpHubPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "connect",
+          serverId: server.cloudManaged ? server.id : undefined,
           url: server.url,
           transport: server.transport,
           authType: server.authType,
@@ -723,6 +846,7 @@ export default function McpHubPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "disconnect",
+          serverId: server.cloudManaged ? server.id : undefined,
           url: server.url,
           transport: server.transport,
           authType: server.authType,
@@ -750,14 +874,13 @@ export default function McpHubPage() {
   }
 
   async function handleDeleteServer(id: string) {
-    if (activeOrgId) {
+    const targetServer = servers.find((server) => server.id === id);
+    if (activeOrgId || targetServer?.cloudManaged) {
       try {
-        const res = await fetch(
-          `${getApiBase()}/servers?orgId=${encodeURIComponent(activeOrgId)}&id=${encodeURIComponent(id)}`,
-          {
-            method: "DELETE",
-          },
-        );
+        const query = activeOrgId
+          ? `?orgId=${encodeURIComponent(activeOrgId)}&id=${encodeURIComponent(id)}`
+          : `?id=${encodeURIComponent(id)}`;
+        const res = await fetch(`${getApiBase()}/servers${query}`, { method: "DELETE" });
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
           setWorkspaceError(errData.error || "Failed to delete MCP server from workspace.");
@@ -805,9 +928,11 @@ export default function McpHubPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "call-tool",
+          serverId: selectedServer.cloudManaged ? selectedServer.id : undefined,
           url: selectedServer.url,
           transport: selectedServer.transport,
           authType: selectedServer.authType,
+          protocolVersion: selectedServer.serverInfo?.protocolVersion,
           bearerToken: selectedServer.bearerToken,
           customHeaders: selectedServer.customHeaders,
           sessionId: selectedServer.sessionId,
@@ -1523,7 +1648,7 @@ export default function McpHubPage() {
                 onClick={() => handleOneClickTemplateConnect("deepwiki-mcp")}
                 className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
               >
-                <Plug className="h-3 w-3" aria-hidden="true" />+ GitHub Docs
+                <Plug className="h-3 w-3" aria-hidden="true" />+ DeepWiki Docs
               </button>
               <button
                 type="button"
@@ -1670,14 +1795,16 @@ export default function McpHubPage() {
                         </div>
 
                         <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(server)}
-                            aria-label={`Edit ${server.name}`}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-                          >
-                            <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
+                          {!server.cloudManaged && (
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(server)}
+                              aria-label={`Edit ${server.name}`}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                            >
+                              <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleDeleteServer(server.id)}

@@ -23,6 +23,7 @@ export interface McpRequestOptions {
   url: string;
   transport: McpTransport;
   authType: McpAuthType;
+  protocolVersion?: string;
   bearerToken?: string;
   customHeaders?: Record<string, string>;
   sessionId?: string;
@@ -133,6 +134,9 @@ function buildHeaders(
 
   if (opts.sessionId) {
     headers["Mcp-Session-Id"] = opts.sessionId;
+  }
+  if (opts.protocolVersion) {
+    headers["MCP-Protocol-Version"] = opts.protocolVersion;
   }
 
   if (opts.authType === "bearer" && opts.bearerToken?.trim()) {
@@ -272,7 +276,11 @@ async function sendJsonRpc<T = unknown>(
       opts.url,
       {
         method: "POST",
-        headers: buildHeaders(opts),
+        headers: buildHeaders(
+          method === "initialize"
+            ? opts
+            : { ...opts, protocolVersion: opts.protocolVersion || PROTOCOL_VERSION },
+        ),
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(25000),
       },
@@ -347,6 +355,7 @@ async function withLegacySseSession<T>(
 ): Promise<T> {
   const controller = new AbortController();
   const handshakeTimer = setTimeout(() => controller.abort(), 25000);
+  let negotiatedProtocolVersion = PROTOCOL_VERSION;
   const sseHeaders = buildHeaders(opts, {
     Accept: "text/event-stream",
     "Cache-Control": "no-cache",
@@ -489,9 +498,13 @@ async function withLegacySseSession<T>(
         });
       }
 
+      const requestOpts =
+        method === "initialize"
+          ? opts
+          : { ...opts, protocolVersion: negotiatedProtocolVersion };
       const postRes = await safeFetch(safeEndpoint, {
         method: "POST",
-        headers: buildHeaders(opts),
+        headers: buildHeaders(requestOpts),
         body: JSON.stringify(body),
         signal: controller.signal,
       });
@@ -534,7 +547,15 @@ async function withLegacySseSession<T>(
           if (directRpc.error) {
             throw new Error(`MCP Error ${directRpc.error.code}: ${directRpc.error.message}`);
           }
-          return (directRpc.result ?? null) as R | null;
+          const result = (directRpc.result ?? null) as R | null;
+          if (
+            method === "initialize" &&
+            result &&
+            typeof (result as { protocolVersion?: unknown }).protocolVersion === "string"
+          ) {
+            negotiatedProtocolVersion = (result as { protocolVersion: string }).protocolVersion;
+          }
+          return result;
         }
       }
 
@@ -542,7 +563,15 @@ async function withLegacySseSession<T>(
       if (rpc.error) {
         throw new Error(`MCP Error ${rpc.error.code}: ${rpc.error.message}`);
       }
-      return (rpc.result ?? null) as R | null;
+      const result = (rpc.result ?? null) as R | null;
+      if (
+        method === "initialize" &&
+        result &&
+        typeof (result as { protocolVersion?: unknown }).protocolVersion === "string"
+      ) {
+        negotiatedProtocolVersion = (result as { protocolVersion: string }).protocolVersion;
+      }
+      return result;
     };
 
     return await fn({ messagesUrl: safeEndpoint, request });
@@ -568,6 +597,7 @@ async function initStreamableSession(opts: McpRequestOptions): Promise<{
     sessionId?: string;
   };
   sessionId?: string;
+  protocolVersion: string;
 }> {
   const initRes = await sendJsonRpc<{
     protocolVersion?: string;
@@ -586,10 +616,10 @@ async function initStreamableSession(opts: McpRequestOptions): Promise<{
   });
 
   const sessionId = initRes.sessionId;
-  await sendJsonRpc({ ...opts, sessionId }, "notifications/initialized", {}, true).catch(
-    () => null,
-  );
-  return { initRes, sessionId };
+  const protocolVersion = initRes.data?.protocolVersion || PROTOCOL_VERSION;
+  const sessionOpts = { ...opts, sessionId, protocolVersion };
+  await sendJsonRpc(sessionOpts, "notifications/initialized", {}, true).catch(() => null);
+  return { initRes, sessionId, protocolVersion };
 }
 
 export async function connectMcpServer(opts: McpRequestOptions): Promise<{
@@ -636,7 +666,7 @@ export async function connectMcpServer(opts: McpRequestOptions): Promise<{
         await request("notifications/initialized", {}, true).catch(() => null);
 
         const [toolsData, resourcesData, promptsData] = await Promise.all([
-          request<{ tools?: McpTool[] }>("tools/list", {}).catch(() => ({ tools: [] })),
+          request<{ tools?: McpTool[] }>("tools/list", {}),
           request<{ resources?: McpResource[] }>("resources/list", {}).catch(() => ({
             resources: [],
           })),
@@ -660,13 +690,11 @@ export async function connectMcpServer(opts: McpRequestOptions): Promise<{
       });
     }
 
-    const { initRes, sessionId } = await initStreamableSession(candidateOpts);
-    const sessionOpts: McpRequestOptions = { ...candidateOpts, sessionId };
+    const { initRes, sessionId, protocolVersion } = await initStreamableSession(candidateOpts);
+    const sessionOpts: McpRequestOptions = { ...candidateOpts, sessionId, protocolVersion };
 
     const [toolsRes, resourcesRes, promptsRes] = await Promise.all([
-      sendJsonRpc<{ tools?: McpTool[] }>(sessionOpts, "tools/list", {}).catch(() => ({
-        data: { tools: [] },
-      })),
+      sendJsonRpc<{ tools?: McpTool[] }>(sessionOpts, "tools/list", {}),
       sendJsonRpc<{ resources?: McpResource[] }>(sessionOpts, "resources/list", {}).catch(() => ({
         data: { resources: [] },
       })),
@@ -762,16 +790,22 @@ export async function callMcpToolWithSession(
   }
 
   let activeSessionId = normalizedOpts.sessionId?.trim() || undefined;
+  let protocolVersion = normalizedOpts.protocolVersion || PROTOCOL_VERSION;
   if (!activeSessionId) {
     const initialized = await initStreamableSession(normalizedOpts);
     activeSessionId = initialized.sessionId;
+    protocolVersion = initialized.protocolVersion;
   }
 
   try {
-    const res = await sendJsonRpc({ ...normalizedOpts, sessionId: activeSessionId }, "tools/call", {
-      name: toolName,
-      arguments: args,
-    });
+    const res = await sendJsonRpc(
+      { ...normalizedOpts, sessionId: activeSessionId, protocolVersion },
+      "tools/call",
+      {
+        name: toolName,
+        arguments: args,
+      },
+    );
     return { data: res.data, sessionId: res.sessionId ?? activeSessionId };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err || "");
@@ -783,9 +817,10 @@ export async function callMcpToolWithSession(
       );
     if (!isSessionExpired) throw err;
 
-    const { sessionId: freshSessionId } = await initStreamableSession(normalizedOpts);
+    const { sessionId: freshSessionId, protocolVersion: freshProtocolVersion } =
+      await initStreamableSession(normalizedOpts);
     const retryRes = await sendJsonRpc(
-      { ...normalizedOpts, sessionId: freshSessionId },
+      { ...normalizedOpts, sessionId: freshSessionId, protocolVersion: freshProtocolVersion },
       "tools/call",
       {
         name: toolName,
