@@ -38,10 +38,8 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-light-background text-light-on-background font-body;
     accent-color: hsl(var(--primary));
-    font-family:
-      ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
 
   ::selection {
