@@ -6663,14 +6663,19 @@ async function handleMcpServer(request, env) {
             version: "0.1.0",
             icons: [
               {
-                src: `${origin}/logo-with-text-transparent-background.png`,
+                src: `${origin}/android-chrome-512x512.png`,
                 mimeType: "image/png",
-                sizes: ["512x534"],
+                sizes: ["512x512"],
               },
               {
-                src: `${origin}/logo-mark.png`,
+                src: `${origin}/android-chrome-192x192.png`,
                 mimeType: "image/png",
-                sizes: ["any"],
+                sizes: ["192x192"],
+              },
+              {
+                src: `${origin}/apple-touch-icon.png`,
+                mimeType: "image/png",
+                sizes: ["180x180"],
               },
             ],
           },
