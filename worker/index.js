@@ -6057,11 +6057,12 @@ async function handleMcpServer(request, env) {
   const authCtx = await getAuthContext(request, env);
   if (!authCtx.authorized) {
     const url = new URL(request.url);
+    const baseOrigin = resolveBaseOrigin(url, env);
     return jsonResponse(
       { error: "unauthorized", error_description: "Valid Bearer token required" },
       401,
       {
-        "WWW-Authenticate": `Bearer realm="mcp-hub", resource_metadata="${url.origin}/yantra/.well-known/oauth-protected-resource"`,
+        "WWW-Authenticate": `Bearer realm="mcp-hub", resource_metadata="${baseOrigin}/.well-known/oauth-protected-resource"`,
       },
     );
   }
