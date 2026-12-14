@@ -6652,7 +6652,7 @@ async function handleMcpServer(request, env) {
 
     if (method === "initialize") {
       const sessionId = request.headers.get("Mcp-Session-Id") || crypto.randomUUID();
-      const logoUrl = `${resolveBaseOrigin(new URL(request.url), env)}/logo-mark.png`;
+      const origin = resolveBaseOrigin(new URL(request.url), env);
       return jsonRpcSuccess(
         id,
         {
@@ -6663,7 +6663,12 @@ async function handleMcpServer(request, env) {
             version: "0.1.0",
             icons: [
               {
-                src: logoUrl,
+                src: `${origin}/logo-with-text-transparent-background.png`,
+                mimeType: "image/png",
+                sizes: ["512x534"],
+              },
+              {
+                src: `${origin}/logo-mark.png`,
                 mimeType: "image/png",
                 sizes: ["any"],
               },
