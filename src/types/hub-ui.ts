@@ -20,6 +20,7 @@ export interface AuthState {
   authenticated: boolean;
   dbConfigured: boolean;
   googleConfigured?: boolean;
+  googleClientId?: string;
   workerGateway?: boolean;
   user?: { sub?: string; name?: string; email?: string; picture?: string } | null;
 }
