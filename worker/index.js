@@ -3670,9 +3670,15 @@ const githubRefreshInFlight = new Map();
 function isGithubSavedMcp(server) {
   return Boolean(
     server &&
-      (String(server.slug || "").toLowerCase().includes("github") ||
-        String(server.name || "").toLowerCase().includes("github") ||
-        String(server.url || "").toLowerCase().includes("github")),
+      (String(server.slug || "")
+        .toLowerCase()
+        .includes("github") ||
+        String(server.name || "")
+          .toLowerCase()
+          .includes("github") ||
+        String(server.url || "")
+          .toLowerCase()
+          .includes("github")),
   );
 }
 
@@ -3680,7 +3686,9 @@ function isGithubOAuthSavedMcp(server) {
   return Boolean(
     server &&
       (String(server.slug || "").toLowerCase() === "github-mcp" ||
-        String(server.id || "").toLowerCase().startsWith("srv-github-oauth-")),
+        String(server.id || "")
+          .toLowerCase()
+          .startsWith("srv-github-oauth-")),
   );
 }
 
@@ -3694,11 +3702,7 @@ async function refreshGithubSavedMcp(env, user, server, force = false) {
   if (!isGithubOAuthSavedMcp(server) || !refreshToken) return server;
 
   const expiresAt = Number(server.tokenExpiresAt || 0);
-  if (
-    !force &&
-    server.bearerToken &&
-    (!expiresAt || expiresAt > Date.now() + 5 * 60 * 1000)
-  ) {
+  if (!force && server.bearerToken && (!expiresAt || expiresAt > Date.now() + 5 * 60 * 1000)) {
     return server;
   }
 
@@ -3743,11 +3747,7 @@ async function refreshGithubSavedMcp(env, user, server, force = false) {
       try {
         const latest = await listUserSavedMcps(env, user.sub);
         const updated = latest.find((saved) => saved.id === server.id);
-        if (
-          updated?.bearerToken &&
-          updated.refreshToken &&
-          updated.refreshToken !== refreshToken
-        ) {
+        if (updated?.bearerToken && updated.refreshToken && updated.refreshToken !== refreshToken) {
           return updated;
         }
       } catch {
@@ -3822,15 +3822,9 @@ async function resolveGithubAuth(explicitToken, env, userSub) {
             (String(server.bearerToken || "").trim() &&
               (!server.tokenExpiresAt || Number(server.tokenExpiresAt) > Date.now()))),
       ) ||
-      saved.find(
-        (server) => isGithubSavedMcp(server) && String(server.bearerToken || "").trim(),
-      );
+      saved.find((server) => isGithubSavedMcp(server) && String(server.bearerToken || "").trim());
     if (ghSrv) {
-      const freshServer = await refreshGithubSavedMcp(
-        env,
-        { sub: userSub, email: "" },
-        ghSrv,
-      );
+      const freshServer = await refreshGithubSavedMcp(env, { sub: userSub, email: "" }, ghSrv);
       return { token: String(freshServer.bearerToken || "").trim(), server: freshServer };
     }
   }
@@ -3841,7 +3835,13 @@ async function resolveGithubToken(explicitToken, env, userSub) {
   return (await resolveGithubAuth(explicitToken, env, userSub)).token;
 }
 
-async function callGithubRestWithAuthRetry(token, method, apiPath, jsonBody, refreshOnUnauthorized) {
+async function callGithubRestWithAuthRetry(
+  token,
+  method,
+  apiPath,
+  jsonBody,
+  refreshOnUnauthorized,
+) {
   const cleanPath = apiPath.startsWith("/") ? apiPath : `/${apiPath}`;
   const url = `https://api.github.com${cleanPath}`;
   const headers = {
@@ -3899,12 +3899,7 @@ async function executeGithubTool(toolName, args, env, userSub) {
   let token = auth.token;
   const refreshGithubToken = async () => {
     if (!userSub || !auth.server?.refreshToken) return "";
-    auth.server = await refreshGithubSavedMcp(
-      env,
-      { sub: userSub, email: "" },
-      auth.server,
-      true,
-    );
+    auth.server = await refreshGithubSavedMcp(env, { sub: userSub, email: "" }, auth.server, true);
     token = String(auth.server.bearerToken || "").trim();
     return token;
   };
@@ -7823,23 +7818,19 @@ async function handleApiMcp(request, env) {
       let activeServer = savedMatch;
       let result;
       if (sessionUser?.sub && savedMatch && getTidbConfig(env).enabled) {
-        const refreshed = await withGithubSavedMcp(
-          env,
-          sessionUser.sub,
-          savedMatch,
-          (current) =>
-            connectSavedOrRemoteMcp(
-              {
-                ...opts,
-                bearerToken: String(
-                  isGithubOAuthSavedMcp(current) && current.refreshToken
-                    ? current.bearerToken || ""
-                    : opts.bearerToken || current.bearerToken || "",
-                ).trim(),
-              },
-              current,
-              env,
-            ),
+        const refreshed = await withGithubSavedMcp(env, sessionUser.sub, savedMatch, (current) =>
+          connectSavedOrRemoteMcp(
+            {
+              ...opts,
+              bearerToken: String(
+                isGithubOAuthSavedMcp(current) && current.refreshToken
+                  ? current.bearerToken || ""
+                  : opts.bearerToken || current.bearerToken || "",
+              ).trim(),
+            },
+            current,
+            env,
+          ),
         );
         activeServer = refreshed.server;
         result = refreshed.result;
@@ -7873,37 +7864,32 @@ async function handleApiMcp(request, env) {
       let result;
       if (isBuiltinToolName(toolName)) {
         result = await executeBuiltinToolByName(
+          toolName,
+          body.toolArgs ?? {},
+          env,
+          sessionUser?.sub || "",
+          opts.bearerToken,
+        );
+      } else if (sessionUser?.sub && savedMatch && getTidbConfig(env).enabled) {
+        const refreshed = await withGithubSavedMcp(env, sessionUser.sub, savedMatch, (current) =>
+          callRemoteMcpToolWithSession(
+            {
+              ...opts,
+              bearerToken: String(
+                isGithubOAuthSavedMcp(current) && current.refreshToken
+                  ? current.bearerToken || ""
+                  : opts.bearerToken || current.bearerToken || "",
+              ).trim(),
+            },
             toolName,
             body.toolArgs ?? {},
-            env,
-            sessionUser?.sub || "",
-            opts.bearerToken,
-          );
-      } else if (sessionUser?.sub && savedMatch && getTidbConfig(env).enabled) {
-        const refreshed = await withGithubSavedMcp(
-          env,
-          sessionUser.sub,
-          savedMatch,
-          (current) =>
-            callRemoteMcpToolWithSession(
-              {
-                ...opts,
-                bearerToken: String(
-                  isGithubOAuthSavedMcp(current) && current.refreshToken
-                    ? current.bearerToken || ""
-                    : opts.bearerToken || current.bearerToken || "",
-                ).trim(),
-              },
-              toolName,
-              body.toolArgs ?? {},
-              async (nextSessionId) => {
-                await upsertUserSavedMcp(
-                  env,
-                  sessionUser,
-                  { ...current, sessionId: nextSessionId },
-                ).catch(() => {});
-              },
-            ),
+            async (nextSessionId) => {
+              await upsertUserSavedMcp(env, sessionUser, {
+                ...current,
+                sessionId: nextSessionId,
+              }).catch(() => {});
+            },
+          ),
         );
         result = refreshed.result;
       } else {
@@ -8416,7 +8402,8 @@ export default {
                     ? builtin.tools
                     : [];
               const effectiveStatus =
-                (githubRefreshError && (!bearerToken || Number(tokenExpiresAt || 0) <= Date.now())) ||
+                (githubRefreshError &&
+                  (!bearerToken || Number(tokenExpiresAt || 0) <= Date.now())) ||
                 (builtin &&
                   Number(tokenExpiresAt || 0) > 0 &&
                   Number(tokenExpiresAt) <= Date.now() &&

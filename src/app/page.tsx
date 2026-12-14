@@ -199,7 +199,7 @@ export default function McpHubPage() {
         setSelectedServerId((current) =>
           current && localServers.some((server) => server.id === current)
             ? current
-            : localServers[0]?.id ?? null,
+            : (localServers[0]?.id ?? null),
         );
         return;
       }
@@ -208,7 +208,9 @@ export default function McpHubPage() {
         const response = await fetch(`${getApiBase()}/servers`, { cache: "no-store" });
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
-          throw new Error(errorData.error || `Failed to load saved MCP servers (${response.status}).`);
+          throw new Error(
+            errorData.error || `Failed to load saved MCP servers (${response.status}).`,
+          );
         }
         const data = await response.json();
         const cloudServers = Array.isArray(data.servers)
@@ -261,14 +263,14 @@ export default function McpHubPage() {
           }
           return current && mergedServers.some((server) => server.id === current)
             ? current
-            : mergedServers[0]?.id ?? null;
+            : (mergedServers[0]?.id ?? null);
         });
       } catch (err) {
         setServers(localServers);
         setSelectedServerId((current) =>
           current && localServers.some((server) => server.id === current)
             ? current
-            : localServers[0]?.id ?? null,
+            : (localServers[0]?.id ?? null),
         );
         setWorkspaceError(
           err instanceof Error ? err.message : "Failed to load saved MCP servers from Yantra.",
@@ -278,41 +280,50 @@ export default function McpHubPage() {
     [],
   );
 
-  const loadWorkspaceContext = useCallback(async (preferredGithubLogin?: string) => {
-    const api = getApiBase();
-    let isAuthenticated = false;
-    try {
-      const meRes = await fetch(`${api}/oauth/me`, { cache: "no-store" });
-      if (meRes.ok) {
-        const meData = (await meRes.json()) as AuthState;
-        setAuthState(meData);
-        isAuthenticated = Boolean(meData.authenticated);
-        if (meData.authenticated && meData.dbConfigured) {
-          const orgRes = await fetch(`${api}/orgs`, { cache: "no-store" });
-          if (orgRes.ok) {
-            const orgData = await orgRes.json();
-            if (Array.isArray(orgData.orgs)) setOrgs(orgData.orgs);
+  const loadWorkspaceContext = useCallback(
+    async (preferredGithubLogin?: string) => {
+      const api = getApiBase();
+      let isAuthenticated = false;
+      try {
+        const meRes = await fetch(`${api}/oauth/me`, { cache: "no-store" });
+        if (meRes.ok) {
+          const meData = (await meRes.json()) as AuthState;
+          setAuthState(meData);
+          isAuthenticated = Boolean(meData.authenticated);
+          if (meData.authenticated && meData.dbConfigured) {
+            const orgRes = await fetch(`${api}/orgs`, { cache: "no-store" });
+            if (orgRes.ok) {
+              const orgData = await orgRes.json();
+              if (Array.isArray(orgData.orgs)) setOrgs(orgData.orgs);
+            }
+          }
+          await loadPersonalServers(
+            Boolean(meData.authenticated && meData.dbConfigured),
+            preferredGithubLogin,
+          );
+        }
+      } catch {
+        // ignore if worker auth endpoints are unavailable
+      }
+      try {
+        const skillsRes = await fetch(`${api}/skills`, { cache: "no-store" });
+        if (skillsRes.ok) {
+          const skillsData = await skillsRes.json();
+          if (
+            Array.isArray(skillsData.skills) &&
+            (isAuthenticated || skillsData.skills.length > 0)
+          ) {
+            setSkills(skillsData.skills as AgentSkillItem[]);
           }
         }
-        await loadPersonalServers(Boolean(meData.authenticated && meData.dbConfigured), preferredGithubLogin);
+      } catch {
+        // keep local skills if backend skills API is unavailable
+      } finally {
+        setAuthChecked(true);
       }
-    } catch {
-      // ignore if worker auth endpoints are unavailable
-    }
-    try {
-      const skillsRes = await fetch(`${api}/skills`, { cache: "no-store" });
-      if (skillsRes.ok) {
-        const skillsData = await skillsRes.json();
-        if (Array.isArray(skillsData.skills) && (isAuthenticated || skillsData.skills.length > 0)) {
-          setSkills(skillsData.skills as AgentSkillItem[]);
-        }
-      }
-    } catch {
-      // keep local skills if backend skills API is unavailable
-    } finally {
-      setAuthChecked(true);
-    }
-  }, [loadPersonalServers]);
+    },
+    [loadPersonalServers],
+  );
 
   const loadSettingsAndLogs = useCallback(
     async (orgIdOverride?: string) => {
@@ -394,10 +405,14 @@ export default function McpHubPage() {
         const messages: Record<string, string> = {
           invalid_state: "GitHub connection could not be verified. Start the connection again.",
           yantra_signin_required: "Sign in to Yantra before connecting GitHub.",
-          yantra_account_changed: "The Yantra account changed during GitHub sign-in. Retry the connection.",
-          storage_unavailable: "GitHub was not connected because Yantra cloud storage is unavailable.",
-          connection_save_failed: "GitHub authorized successfully, but Yantra could not save the connection.",
-          token_exchange_failed: "GitHub authorization could not be completed. Retry the connection.",
+          yantra_account_changed:
+            "The Yantra account changed during GitHub sign-in. Retry the connection.",
+          storage_unavailable:
+            "GitHub was not connected because Yantra cloud storage is unavailable.",
+          connection_save_failed:
+            "GitHub authorized successfully, but Yantra could not save the connection.",
+          token_exchange_failed:
+            "GitHub authorization could not be completed. Retry the connection.",
           missing_access_token: "GitHub did not return an access token. Retry the connection.",
         };
         githubErrorMessage = messages[githubError] || `GitHub connection failed (${githubError}).`;
