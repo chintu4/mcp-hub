@@ -6652,12 +6652,23 @@ async function handleMcpServer(request, env) {
 
     if (method === "initialize") {
       const sessionId = request.headers.get("Mcp-Session-Id") || crypto.randomUUID();
+      const logoUrl = `${resolveBaseOrigin(new URL(request.url), env)}/logo-mark.png`;
       return jsonRpcSuccess(
         id,
         {
           protocolVersion: PROTOCOL_VERSION,
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "vidhak-yantra-mcp-hub", version: "0.1.0" },
+          serverInfo: {
+            name: "vidhak-yantra-mcp-hub",
+            version: "0.1.0",
+            icons: [
+              {
+                src: logoUrl,
+                mimeType: "image/png",
+                sizes: ["any"],
+              },
+            ],
+          },
           instructions:
             "Vidhak Yantra MCP Hub: Start with `hub_route_tool` or `hub_search_tools` to locate saved tools, built-in connectors, or aggregators (Composio, Zapier, Pipedream) along with recommended skill tiers (`low`, `weak`, `high`, `max`). For multi-step, unfamiliar, or specialized tasks, consider calling `hub_search_skills_sh` (then `hub_load_skill_sh` on relevant matches) to apply task-related SKILL.md guidelines while working for better results. If any tool returns `isError: true`, follow `Next step:` or `_agentGuidance` to self-heal without stopping.",
         },
