@@ -9252,11 +9252,88 @@ export default {
         {
           authenticated: Boolean(user),
           googleConfigured,
+          googleClientId: googleConfigured ? googleClientId : "",
           dbConfigured: getTidbConfig(env).enabled,
           user,
         },
         200,
         { "Cache-Control": "no-store" },
+      );
+    }
+
+    if (subPath === "/api/oauth/google/onetap" && request.method === "POST") {
+      if (!googleConfigured) {
+        return jsonResponse(
+          { error: "google_oauth_not_configured", error_description: "Google OAuth is not configured." },
+          500,
+        );
+      }
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return jsonResponse({ error: "invalid_request", error_description: "Invalid JSON body." }, 400);
+      }
+      const credential = String(body?.credential || "").trim();
+      if (!credential) {
+        return jsonResponse(
+          { error: "invalid_request", error_description: "Missing Google ID token credential." },
+          400,
+        );
+      }
+      const tokenInfoUrl = new URL("https://oauth2.googleapis.com/tokeninfo");
+      tokenInfoUrl.searchParams.set("id_token", credential);
+      const verifyRes = await fetch(tokenInfoUrl.toString(), {
+        method: "GET",
+        headers: { Accept: "application/json" },
+      });
+      if (!verifyRes.ok) {
+        return jsonResponse(
+          { error: "invalid_token", error_description: "Failed to verify Google ID token." },
+          401,
+        );
+      }
+      const claims = await verifyRes.json().catch(() => null);
+      const validIssuers = new Set(["accounts.google.com", "https://accounts.google.com"]);
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (
+        !claims ||
+        claims.aud !== googleClientId ||
+        !validIssuers.has(String(claims.iss || "")) ||
+        Number(claims.exp || 0) <= nowSec ||
+        !claims.sub
+      ) {
+        return jsonResponse(
+          { error: "invalid_token", error_description: "Google ID token claims are invalid." },
+          401,
+        );
+      }
+      const sessionToken = await signPayload(
+        {
+          type: "user_session",
+          sub: String(claims.sub),
+          email: String(claims.email || ""),
+          name: String(claims.name || claims.email || "Google User"),
+          picture: String(claims.picture || ""),
+          exp: Date.now() + 7 * 86400000,
+        },
+        secret,
+      );
+      return jsonResponse(
+        {
+          ok: true,
+          user: {
+            sub: String(claims.sub),
+            email: String(claims.email || ""),
+            name: String(claims.name || claims.email || "Google User"),
+            picture: String(claims.picture || ""),
+          },
+        },
+        200,
+        {
+          "Cache-Control": "no-store",
+          "Set-Cookie": makeSessionCookie(sessionToken, 604800),
+        },
       );
     }
 
