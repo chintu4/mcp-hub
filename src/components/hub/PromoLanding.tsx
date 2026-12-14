@@ -329,7 +329,8 @@ export default function PromoLanding({ apiBase, returnToPath }: PromoLandingProp
                     >
                       {tab.label}
                     </button>
-                  ))}\n                </div>
+                  ))}
+                </div>
               </div>
 
               <div className="p-5 sm:p-6">
