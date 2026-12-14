@@ -343,6 +343,9 @@ hub_load_skill_sh({
           </a>
         </div>
         <a href="/yantra/pricing" class="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50">Pricing</a>
+        <button type="button" data-action="open-tokens-modal" class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-medium text-indigo-700 transition hover:bg-indigo-100">
+          API Tokens
+        </button>
         <button type="button" data-action="open-feedback-modal" aria-label="Feedback (Responds within 1 hour)" class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-indigo-300 hover:text-indigo-700">
           <span>Feedback</span>
           <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 ring-1 ring-emerald-200">
@@ -407,6 +410,9 @@ hub_load_skill_sh({
           <code id="gatewayUrl" class="select-all truncate rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 font-mono text-xs text-indigo-600">/yantra/mcp</code>
           <button type="button" data-action="copy-gateway-url" class="whitespace-nowrap rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-900 transition hover:bg-zinc-200">
             Copy URL
+          </button>
+          <button type="button" data-action="open-tokens-modal" class="whitespace-nowrap rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 transition hover:bg-indigo-100">
+            API Tokens &amp; agy CLI
           </button>
         </div>
       </div>
@@ -731,6 +737,58 @@ hub_load_skill_sh({
         <button type="submit" id="fbSubmitBtn" class="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-indigo-500">Send Feedback</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="tokensModal" closedby="any" aria-labelledby="tokensModalTitle" class="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-sm">
+    <div class="flex items-center justify-between border-b border-zinc-200 pb-3">
+      <div>
+        <h3 id="tokensModalTitle" class="text-base font-semibold text-zinc-900">MCP Access Tokens</h3>
+        <p class="mt-0.5 text-xs text-zinc-500">Generate or revoke personal access tokens for <code class="font-mono">agy</code> and CLI MCP clients.</p>
+      </div>
+      <button type="button" data-action="close-tokens-modal" aria-label="Close access tokens modal" class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900">✕</button>
+    </div>
+
+    <div class="mt-4 space-y-4">
+      <div class="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5">
+        <p class="text-xs font-semibold text-zinc-900">Connect with <code class="font-mono">agy</code> CLI</p>
+        <p class="mt-1 text-xs text-zinc-600">Generate a token below and run:</p>
+        <div class="mt-2 flex items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-950 px-3 py-2">
+          <code id="tokTemplateCmd" class="select-all overflow-x-auto whitespace-nowrap font-mono text-[11px] text-indigo-200">agy mcp add --header &quot;Authorization: Bearer YOUR_TOKEN&quot; yantra https://vidhak.com/yantra/mcp</code>
+          <button type="button" data-action="copy-token-template" class="shrink-0 rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-800">Copy</button>
+        </div>
+      </div>
+
+      <div id="tokensError" role="alert" class="hidden flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <span id="tokensErrorText"></span>
+        <a id="tokensSignInLink" href="/yantra/api/oauth/google/login" class="hidden rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white hover:bg-indigo-500">Sign in with Google</a>
+      </div>
+
+      <form id="createTokenForm" class="flex flex-wrap gap-2">
+        <input id="tokNameInput" type="text" maxlength="120" aria-label="Access token label" placeholder="Token label (e.g. My Laptop agy)" class="min-w-48 flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none" />
+        <button type="submit" id="tokCreateBtn" class="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500">Generate Token</button>
+      </form>
+
+      <div id="createdTokenBox" role="status" class="hidden space-y-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-950">
+        <p class="font-semibold text-emerald-900">Token generated — copy it now (shown once for security):</p>
+        <div class="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-2">
+          <code id="createdTokenValue" class="select-all break-all font-mono text-[11px] text-zinc-900"></code>
+          <button type="button" data-action="copy-created-token" class="shrink-0 rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100">Copy Token</button>
+        </div>
+        <p class="text-[11px] font-medium text-emerald-900">Run this command in your terminal:</p>
+        <div class="flex items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2">
+          <code id="createdTokenCmd" class="select-all break-all font-mono text-[11px] text-emerald-300"></code>
+          <button type="button" data-action="copy-created-command" class="shrink-0 rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-100 hover:bg-zinc-800">Copy Command</button>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-semibold text-zinc-700">Your Access Tokens (<span id="tokensActiveCount">0</span> active)</h4>
+          <button type="button" data-action="refresh-tokens" class="rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50">Refresh</button>
+        </div>
+        <div id="tokensList" class="max-h-64 space-y-2 overflow-y-auto pr-1"></div>
+      </div>
+    </div>
   </dialog>
 
   </div>
@@ -1854,6 +1912,7 @@ hub_load_skill_sh({
     wireDialogLightDismiss(document.getElementById('serverModal'));
     wireDialogLightDismiss(document.getElementById('skillModal'));
     wireDialogLightDismiss(document.getElementById('skillPreviewModal'));
+    wireDialogLightDismiss(document.getElementById('tokensModal'));
 
     const SKILLS_SH_TOPICS = ['react', 'nextjs', 'typescript', 'tailwind', 'supabase', 'mcp'];
     let skillsShResults = [];
@@ -2129,6 +2188,196 @@ hub_load_skill_sh({
     function closeFeedbackModal() {
       document.getElementById('feedbackModal')?.close();
     }
+
+    let accessTokensCache = [];
+    let createdRawTokenValue = '';
+    let createdRawTokenCmd = '';
+    function getTokenMcpEndpoint() {
+      return window.location.hostname.includes('vidhak.com')
+        ? 'https://vidhak.com/yantra/mcp'
+        : `${window.location.origin}/yantra/mcp`;
+    }
+    function setTokensError(msg) {
+      const box = document.getElementById('tokensError');
+      const txt = document.getElementById('tokensErrorText');
+      const link = document.getElementById('tokensSignInLink');
+      if (!box || !txt) return;
+      if (!msg) {
+        box.classList.add('hidden');
+        txt.textContent = '';
+        link?.classList.add('hidden');
+        return;
+      }
+      txt.textContent = msg;
+      box.classList.remove('hidden');
+      if (!currentUser && link) {
+        link.classList.remove('hidden');
+      } else {
+        link?.classList.add('hidden');
+      }
+    }
+    function renderAccessTokens() {
+      const listEl = document.getElementById('tokensList');
+      const countEl = document.getElementById('tokensActiveCount');
+      if (!listEl) return;
+      const activeCount = accessTokensCache.filter((t) => !t.revokedAt).length;
+      if (countEl) countEl.textContent = String(activeCount);
+      listEl.replaceChildren();
+      if (accessTokensCache.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'rounded-lg border border-zinc-200 bg-zinc-50/50 p-6 text-center text-xs text-zinc-500';
+        empty.textContent = 'No personal access tokens yet. Generate one above to connect agy.';
+        listEl.appendChild(empty);
+        return;
+      }
+      for (const tok of accessTokensCache) {
+        const row = document.createElement('div');
+        row.className = 'flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5 text-xs';
+
+        const info = document.createElement('div');
+        info.className = 'min-w-0 space-y-1';
+
+        const top = document.createElement('div');
+        top.className = 'flex flex-wrap items-center gap-2';
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'font-semibold text-zinc-900';
+        nameSpan.textContent = tok.name || 'Agent Token';
+        const prefixCode = document.createElement('code');
+        prefixCode.className = 'rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] text-zinc-600';
+        prefixCode.textContent = `${tok.tokenPrefix || 'yantra_pat_'}...`;
+        const statusBadge = document.createElement('span');
+        statusBadge.className = tok.revokedAt
+          ? 'rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-medium text-rose-700'
+          : 'rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700';
+        statusBadge.textContent = tok.revokedAt ? 'Revoked' : 'Active';
+        top.append(nameSpan, prefixCode, statusBadge);
+
+        const meta = document.createElement('p');
+        meta.className = 'text-[11px] text-zinc-500';
+        const createdStr = tok.createdAt ? new Date(tok.createdAt).toLocaleString() : 'Unknown';
+        const lastUsedStr = tok.lastUsedAt ? new Date(tok.lastUsedAt).toLocaleString() : 'Never used';
+        meta.textContent = `Created ${createdStr} · Last used: ${lastUsedStr}${tok.revokedAt ? ` · Revoked ${new Date(tok.revokedAt).toLocaleString()}` : ''}`;
+
+        info.append(top, meta);
+        row.appendChild(info);
+
+        if (!tok.revokedAt) {
+          const revokeBtn = document.createElement('button');
+          revokeBtn.type = 'button';
+          revokeBtn.setAttribute('data-revoke-token', tok.id);
+          revokeBtn.setAttribute('aria-label', `Revoke access token ${tok.name || tok.tokenPrefix}`);
+          revokeBtn.className = 'rounded-md border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700';
+          revokeBtn.textContent = 'Revoke';
+          row.appendChild(revokeBtn);
+        }
+        listEl.appendChild(row);
+      }
+    }
+    async function loadAccessTokens() {
+      setTokensError('');
+      try {
+        const res = await fetch(`${API_PREFIX}/tokens`, { credentials: 'same-origin', cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || `Failed to load access tokens (HTTP ${res.status}).`);
+        }
+        accessTokensCache = Array.isArray(data.tokens) ? data.tokens : [];
+        renderAccessTokens();
+      } catch (err) {
+        setTokensError(err.message || 'Failed to load access tokens');
+        renderAccessTokens();
+      }
+    }
+    async function revokeAccessToken(id, btn) {
+      setTokensError('');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Revoking...';
+      }
+      try {
+        const res = await fetch(`${API_PREFIX}/tokens?id=${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          credentials: 'same-origin'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || 'Failed to revoke access token');
+        }
+        if (data.revoked) {
+          const revokedAt = typeof data.revokedAt === 'number' ? data.revokedAt : Date.now();
+          accessTokensCache = accessTokensCache.map((t) => (t.id === id ? { ...t, revokedAt } : t));
+          renderAccessTokens();
+        } else {
+          await loadAccessTokens();
+        }
+      } catch (err) {
+        setTokensError(err.message || 'Failed to revoke access token');
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Revoke';
+        }
+      }
+    }
+    function openTokensModal() {
+      createdRawTokenValue = '';
+      createdRawTokenCmd = '';
+      document.getElementById('createdTokenBox')?.classList.add('hidden');
+      const tplEl = document.getElementById('tokTemplateCmd');
+      if (tplEl) {
+        tplEl.textContent = `agy mcp add --header "Authorization: Bearer YOUR_TOKEN" yantra ${getTokenMcpEndpoint()}`;
+      }
+      document.getElementById('tokensModal')?.showModal();
+      loadAccessTokens();
+    }
+    function closeTokensModal() {
+      document.getElementById('tokensModal')?.close();
+    }
+    document.getElementById('createTokenForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setTokensError('');
+      const inputEl = document.getElementById('tokNameInput');
+      const btn = document.getElementById('tokCreateBtn');
+      const name = String(inputEl?.value || '').trim() || 'Agent Token';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Generating...';
+      }
+      try {
+        const res = await fetch(`${API_PREFIX}/tokens`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || 'Failed to generate access token');
+        }
+        createdRawTokenValue = data.token || '';
+        createdRawTokenCmd = data.command || `agy mcp add --header "Authorization: Bearer ${createdRawTokenValue}" yantra ${getTokenMcpEndpoint()}`;
+        const valEl = document.getElementById('createdTokenValue');
+        const cmdEl = document.getElementById('createdTokenCmd');
+        if (valEl) valEl.textContent = createdRawTokenValue;
+        if (cmdEl) cmdEl.textContent = createdRawTokenCmd;
+        if (createdRawTokenValue) {
+          document.getElementById('createdTokenBox')?.classList.remove('hidden');
+        }
+        if (inputEl) inputEl.value = '';
+        if (data.tokenInfo) {
+          accessTokensCache = [data.tokenInfo, ...accessTokensCache];
+          renderAccessTokens();
+        } else {
+          await loadAccessTokens();
+        }
+      } catch (err) {
+        setTokensError(err.message || 'Failed to generate access token');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Generate Token';
+        }
+      }
+    });
     document.getElementById('feedbackForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const errEl = document.getElementById('fbError');
@@ -2329,6 +2578,12 @@ hub_load_skill_sh({
         return;
       }
 
+      const revokeTokBtn = e.target.closest('[data-revoke-token]');
+      if (revokeTokBtn) {
+        revokeAccessToken(revokeTokBtn.getAttribute('data-revoke-token'), revokeTokBtn);
+        return;
+      }
+
       const actionBtn = e.target.closest('[data-action]');
       if (!actionBtn) return;
       const action = actionBtn.getAttribute('data-action');
@@ -2366,6 +2621,23 @@ hub_load_skill_sh({
       else if (action === 'open-feedback-modal') openFeedbackModal();
       else if (action === 'close-feedback-modal') closeFeedbackModal();
       else if (action === 'feedback-reset') resetFeedbackForm();
+      else if (action === 'open-tokens-modal') openTokensModal();
+      else if (action === 'close-tokens-modal') closeTokensModal();
+      else if (action === 'refresh-tokens') loadAccessTokens();
+      else if (action === 'copy-token-template') {
+        const txt = document.getElementById('tokTemplateCmd')?.textContent || '';
+        navigator.clipboard?.writeText(txt).catch(() => {});
+        actionBtn.textContent = 'Copied!';
+        setTimeout(() => { actionBtn.textContent = 'Copy'; }, 1600);
+      } else if (action === 'copy-created-token') {
+        navigator.clipboard?.writeText(createdRawTokenValue).catch(() => {});
+        actionBtn.textContent = 'Copied!';
+        setTimeout(() => { actionBtn.textContent = 'Copy Token'; }, 1600);
+      } else if (action === 'copy-created-command') {
+        navigator.clipboard?.writeText(createdRawTokenCmd).catch(() => {});
+        actionBtn.textContent = 'Copied!';
+        setTimeout(() => { actionBtn.textContent = 'Copy Command'; }, 1600);
+      }
       else if (action === 'close-preview-modal') document.getElementById('skillPreviewModal').close();
       else if (action === 'toggle-json') toggleJsonPanel();
       else if (action === 'copy-gateway-url') copyGatewayUrl(actionBtn);

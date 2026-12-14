@@ -138,8 +138,9 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
       "[Official] Full Cloudflare API (2,500+ endpoints across Workers, Pages, R2, DNS, Zero Trust) via Search & Execute.",
     defaultUrl: "https://mcp.cloudflare.com/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Cloudflare OAuth or scoped API token",
+    authType: "oauth",
+    authHint:
+      "One-click Cloudflare OAuth 2.1 (recommended) or switch to Bearer with a scoped API token",
   },
   {
     slug: "cloudflare-docs-mcp",
@@ -160,8 +161,9 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
       "[Official] Fetch live web pages, convert HTML to Markdown, and capture screenshots via Cloudflare Browser Rendering.",
     defaultUrl: "https://browser.mcp.cloudflare.com/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Cloudflare OAuth or API token with Browser Rendering permission",
+    authType: "oauth",
+    authHint:
+      "One-click Cloudflare OAuth 2.1 or scoped API token with Browser Rendering permission",
   },
   {
     slug: "cloudflare-observability-mcp",
@@ -170,8 +172,9 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     description: "[Official] Query Cloudflare Workers logs, invocations, and analytics telemetry.",
     defaultUrl: "https://observability.mcp.cloudflare.com/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Cloudflare OAuth or API token with Workers Observability permission",
+    authType: "oauth",
+    authHint:
+      "One-click Cloudflare OAuth 2.1 or scoped API token with Workers Observability permission",
   },
   {
     slug: "cloudflare-builds-mcp",
@@ -180,8 +183,8 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     description: "[Official] Inspect and manage Cloudflare Workers CI builds and build logs.",
     defaultUrl: "https://builds.mcp.cloudflare.com/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Cloudflare OAuth or API token with Workers Builds permission",
+    authType: "oauth",
+    authHint: "One-click Cloudflare OAuth 2.1 or scoped API token with Workers Builds permission",
   },
   {
     slug: "cloudflare-radar-mcp",
@@ -191,8 +194,8 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
       "[Official] Explore global internet traffic, routing, ASN, and security trends from Cloudflare Radar.",
     defaultUrl: "https://radar.mcp.cloudflare.com/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Cloudflare OAuth or Radar API token",
+    authType: "oauth",
+    authHint: "One-click Cloudflare OAuth 2.1 or Radar API token",
   },
   {
     slug: "cloudflare-containers-mcp",
@@ -202,8 +205,8 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
       "[Official] Spin up sandbox development environments and run commands via Cloudflare Containers.",
     defaultUrl: "https://containers.mcp.cloudflare.com/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Cloudflare OAuth or API token with Containers permission",
+    authType: "oauth",
+    authHint: "One-click Cloudflare OAuth 2.1 or scoped API token with Containers permission",
   },
   {
     slug: "cloudflare-dex-mcp",
@@ -213,8 +216,9 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
       "[Official] Get quick insight into critical applications and digital experience for your organization.",
     defaultUrl: "https://dex.mcp.cloudflare.com/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Cloudflare OAuth or API token with Digital Experience Monitoring permission",
+    authType: "oauth",
+    authHint:
+      "One-click Cloudflare OAuth 2.1 or scoped API token with Digital Experience Monitoring permission",
   },
   {
     slug: "cloudflare-casb-mcp",
@@ -224,8 +228,9 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
       "[Official] Identify SaaS security misconfigurations and safeguard users and data with Cloudflare One CASB.",
     defaultUrl: "https://casb.mcp.cloudflare.com/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Cloudflare OAuth or API token with Cloudflare One CASB permission",
+    authType: "oauth",
+    authHint:
+      "One-click Cloudflare OAuth 2.1 or scoped API token with Cloudflare One CASB permission",
   },
   {
     slug: "cloudflare-agents-sdk-mcp",

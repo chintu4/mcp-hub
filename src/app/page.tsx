@@ -5,6 +5,7 @@ import {
   Building2,
   CheckCircle2,
   Download,
+  KeyRound,
   Layers,
   MessageCircle,
   Play,
@@ -41,11 +42,12 @@ import type {
   OrgApiKeyItem,
   OrgItem,
   OrgMember,
+  PersonalAccessTokenItem,
   ServerFormState,
   SkillAttachmentItem,
   SkillTier,
 } from "@/types/hub-ui";
-import type { McpCatalogTemplate, McpServerConfig, McpTool } from "@/types/mcp";
+import type { McpCatalogTemplate, McpServerConfig, McpTool, McpTransport } from "@/types/mcp";
 
 const SettingsModal = dynamic(() => import("@/components/hub/SettingsModal"), { ssr: false });
 const ServerModal = dynamic(() => import("@/components/hub/ServerModal"), { ssr: false });
@@ -166,9 +168,17 @@ export default function McpHubPage() {
   const [orgs, setOrgs] = useState<OrgItem[]>([]);
   const [activeOrgId, setActiveOrgId] = useState<string>("");
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<"observability" | "b2b">("observability");
+  const [settingsTab, setSettingsTab] = useState<"observability" | "b2b" | "tokens">(
+    "observability",
+  );
   const [settingsLoading, setSettingsLoading] = useState(false);
   const [settingsError, setSettingsError] = useState<string | null>(null);
+
+  const [accessTokens, setAccessTokens] = useState<PersonalAccessTokenItem[]>([]);
+  const [createdAccessToken, setCreatedAccessToken] = useState<string | null>(null);
+  const [createdAccessCommand, setCreatedAccessCommand] = useState<string | null>(null);
+  const [tokensLoading, setTokensLoading] = useState(false);
+  const [tokensError, setTokensError] = useState<string | null>(null);
 
   const [observabilityEnabled, setObservabilityEnabled] = useState(false);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
@@ -225,7 +235,9 @@ export default function McpHubPage() {
                 url: String(server.url || ""),
                 transport: server.transport === "sse" ? "sse" : "streamable-http",
                 authType:
-                  server.authType === "bearer" || server.authType === "custom-headers"
+                  server.authType === "bearer" ||
+                  server.authType === "custom-headers" ||
+                  server.authType === "oauth"
                     ? server.authType
                     : "none",
                 bearerToken: undefined,
@@ -390,15 +402,194 @@ export default function McpHubPage() {
     [activeOrgId],
   );
 
+  const loadAccessTokens = useCallback(async () => {
+    const api = getApiBase();
+    setTokensLoading(true);
+    setTokensError(null);
+    try {
+      const res = await fetch(`${api}/tokens`, { cache: "no-store" });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Failed to load access tokens (HTTP ${res.status}).`);
+      }
+      const data = await res.json().catch(() => null);
+      setAccessTokens(Array.isArray(data?.tokens) ? data.tokens : []);
+    } catch (err) {
+      setTokensError(err instanceof Error ? err.message : "Failed to load access tokens");
+    } finally {
+      setTokensLoading(false);
+    }
+  }, []);
+
+  const startMcpOAuth = useCallback(
+    (target: {
+      id?: string;
+      slug?: string;
+      name: string;
+      url: string;
+      transport: McpTransport;
+    }) => {
+      const cleanUrl = target.url.trim();
+      try {
+        const parsed = new URL(cleanUrl);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          setFormError("URL must start with http:// or https://");
+          return;
+        }
+      } catch {
+        setFormError("Please enter a valid MCP server URL before connecting with OAuth.");
+        return;
+      }
+      const qs = new URLSearchParams({
+        url: cleanUrl,
+        name: target.name.trim() || new URL(cleanUrl).hostname,
+        transport: target.transport || "streamable-http",
+        returnTo: window.location.pathname.startsWith("/yantra") ? "/yantra" : "/",
+      });
+      if (target.slug) qs.set("slug", target.slug);
+      if (target.id) qs.set("serverId", target.id);
+      window.location.assign(`${getApiBase()}/oauth/mcp/start?${qs.toString()}`);
+    },
+    [],
+  );
+
+  const refreshLocalOAuthIfNeeded = useCallback(
+    async (server: McpServerConfig): Promise<McpServerConfig> => {
+      if (
+        server.cloudManaged ||
+        server.authType !== "oauth" ||
+        !server.refreshToken ||
+        !server.oauthTokenEndpoint ||
+        !server.oauthClientId
+      ) {
+        return server;
+      }
+      const expiresAt = Number(server.tokenExpiresAt || 0);
+      if (server.bearerToken && (!expiresAt || expiresAt > Date.now() + 2 * 60 * 1000)) {
+        return server;
+      }
+      const res = await fetch(`${getApiBase()}/oauth/mcp/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tokenEndpoint: server.oauthTokenEndpoint,
+          clientId: server.oauthClientId,
+          clientSecret: server.oauthClientSecret,
+          tokenAuthMethod: server.oauthTokenAuthMethod,
+          refreshToken: server.refreshToken,
+          resource: server.oauthResource,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        accessToken?: string;
+        refreshToken?: string;
+        tokenExpiresAt?: number | null;
+      };
+      if (!res.ok || !data.ok || !data.accessToken) {
+        return server;
+      }
+      const updated: McpServerConfig = {
+        ...server,
+        bearerToken: data.accessToken,
+        refreshToken: data.refreshToken || server.refreshToken,
+        tokenExpiresAt: data.tokenExpiresAt ?? server.tokenExpiresAt,
+      };
+      setServers((prev) => prev.map((s) => (s.id === server.id ? updated : s)));
+      return updated;
+    },
+    [],
+  );
+
+  const handleConnect = useCallback(
+    async (server: McpServerConfig) => {
+      if (server.authType === "oauth" && !server.bearerToken && !server.hasCredentials) {
+        startMcpOAuth(server);
+        return;
+      }
+
+      setServers((prev) =>
+        prev.map((s) =>
+          s.id === server.id ? { ...s, status: "connecting", lastError: undefined } : s,
+        ),
+      );
+
+      try {
+        const readyServer = await refreshLocalOAuthIfNeeded(server);
+        const res = await fetch(`${getApiBase()}/mcp`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "connect",
+            serverId: readyServer.cloudManaged ? readyServer.id : undefined,
+            url: readyServer.url,
+            transport: readyServer.transport,
+            authType: readyServer.authType,
+            bearerToken: readyServer.bearerToken,
+            customHeaders: readyServer.customHeaders,
+          }),
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || "Failed to connect to MCP server");
+        }
+
+        setServers((prev) =>
+          prev.map((s) =>
+            s.id === server.id
+              ? {
+                  ...s,
+                  status: "connected",
+                  url: data.resolvedUrl || s.url,
+                  transport: data.resolvedTransport || s.transport,
+                  sessionId: data.sessionId,
+                  serverInfo: data.serverInfo,
+                  tools: data.tools ?? [],
+                  resources: data.resources ?? [],
+                  prompts: data.prompts ?? [],
+                  lastConnectedAt: new Date().toISOString(),
+                  lastError: undefined,
+                }
+              : s,
+          ),
+        );
+        setSelectedServerId(server.id);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Connection failed";
+        setServers((prev) =>
+          prev.map((s) => (s.id === server.id ? { ...s, status: "error", lastError: message } : s)),
+        );
+      }
+    },
+    [refreshLocalOAuthIfNeeded, startMcpOAuth],
+  );
+
   useEffect(() => {
     let ghUserForSelection: string | undefined;
+    let mcpOAuthConnectedName: string | undefined;
     let githubErrorMessage: string | null = null;
+    let mcpOAuthPending = false;
     try {
       const params = new URLSearchParams(window.location.search);
       const ghUser = params.get("gh_connected");
       ghUserForSelection = ghUser || undefined;
       if (ghUser) {
         setConnectedBanner(`GitHub (@${ghUser}) connected and saved to Vidhak Yantra.`);
+      }
+      const mcpOAuthConnected = params.get("mcp_oauth_connected");
+      if (mcpOAuthConnected) {
+        mcpOAuthConnectedName = mcpOAuthConnected;
+        setConnectedBanner(
+          `${mcpOAuthConnected} connected via OAuth 2.1 and saved to Vidhak Yantra.`,
+        );
+      }
+      if (params.get("mcp_oauth") === "success") {
+        mcpOAuthPending = true;
+      }
+      const mcpOAuthError = params.get("mcp_oauth_error");
+      if (mcpOAuthError) {
+        githubErrorMessage = mcpOAuthError;
       }
       const githubError = params.get("gh_error");
       if (githubError) {
@@ -417,10 +608,13 @@ export default function McpHubPage() {
         };
         githubErrorMessage = messages[githubError] || `GitHub connection failed (${githubError}).`;
       }
-      if (ghUser || githubError) {
+      if (ghUser || githubError || mcpOAuthConnected || mcpOAuthPending || mcpOAuthError) {
         const cleanUrl = new URL(window.location.href);
         cleanUrl.searchParams.delete("gh_connected");
         cleanUrl.searchParams.delete("gh_error");
+        cleanUrl.searchParams.delete("mcp_oauth");
+        cleanUrl.searchParams.delete("mcp_oauth_connected");
+        cleanUrl.searchParams.delete("mcp_oauth_error");
         window.history.replaceState(
           {},
           "",
@@ -448,13 +642,107 @@ export default function McpHubPage() {
     } finally {
       setHydrated(true);
     }
-    void loadWorkspaceContext(ghUserForSelection).finally(() => {
+    void (async () => {
+      let oauthConnectedServer: McpServerConfig | null = null;
+      if (mcpOAuthPending) {
+        try {
+          const res = await fetch(`${getApiBase()}/oauth/mcp/result`, { cache: "no-store" });
+          const data = (await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            error?: string;
+            connection?: {
+              serverId?: string;
+              name: string;
+              slug?: string;
+              url: string;
+              transport: "streamable-http" | "sse";
+              accessToken: string;
+              refreshToken?: string;
+              tokenExpiresAt?: number | null;
+              oauthClientId?: string;
+              oauthClientSecret?: string;
+              oauthTokenAuthMethod?: string;
+              oauthTokenEndpoint?: string;
+              oauthResource?: string;
+            };
+          };
+          if (res.ok && data.ok && data.connection) {
+            const conn = data.connection;
+            const raw = localStorage.getItem(STORAGE_KEY);
+            const parsed = raw ? (JSON.parse(raw) as McpServerConfig[]) : [];
+            const currentList = Array.isArray(parsed) ? migrateLegacyServerUrls(parsed) : [];
+            const existing = currentList.find(
+              (s) =>
+                (conn.serverId && s.id === conn.serverId) ||
+                s.url.trim().toLowerCase() === conn.url.trim().toLowerCase(),
+            );
+            const nextServer: McpServerConfig = existing
+              ? {
+                  ...existing,
+                  name: conn.name || existing.name,
+                  slug: conn.slug || existing.slug,
+                  url: conn.url,
+                  transport: conn.transport,
+                  authType: "oauth",
+                  bearerToken: conn.accessToken,
+                  refreshToken: conn.refreshToken || existing.refreshToken,
+                  tokenExpiresAt: conn.tokenExpiresAt ?? existing.tokenExpiresAt,
+                  oauthClientId: conn.oauthClientId || existing.oauthClientId,
+                  oauthClientSecret: conn.oauthClientSecret || existing.oauthClientSecret,
+                  oauthTokenAuthMethod: conn.oauthTokenAuthMethod || existing.oauthTokenAuthMethod,
+                  oauthTokenEndpoint: conn.oauthTokenEndpoint || existing.oauthTokenEndpoint,
+                  oauthResource: conn.oauthResource || existing.oauthResource,
+                  status: "disconnected",
+                  lastError: undefined,
+                }
+              : {
+                  id:
+                    conn.serverId || `mcp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                  slug: conn.slug,
+                  name: conn.name || "OAuth MCP Server",
+                  category: "Cloud",
+                  url: conn.url,
+                  transport: conn.transport,
+                  authType: "oauth",
+                  bearerToken: conn.accessToken,
+                  refreshToken: conn.refreshToken,
+                  tokenExpiresAt: conn.tokenExpiresAt ?? null,
+                  oauthClientId: conn.oauthClientId,
+                  oauthClientSecret: conn.oauthClientSecret,
+                  oauthTokenAuthMethod: conn.oauthTokenAuthMethod,
+                  oauthTokenEndpoint: conn.oauthTokenEndpoint,
+                  oauthResource: conn.oauthResource,
+                  status: "disconnected",
+                  tools: [],
+                  resources: [],
+                  prompts: [],
+                };
+            const updatedList = existing
+              ? currentList.map((s) => (s.id === existing.id ? nextServer : s))
+              : [nextServer, ...currentList];
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedList));
+            setServers(updatedList);
+            setSelectedServerId(nextServer.id);
+            setConnectedBanner(`Connected ${nextServer.name} via OAuth 2.1.`);
+            oauthConnectedServer = nextServer;
+          } else if (data.error) {
+            githubErrorMessage = data.error;
+          }
+        } catch (err) {
+          githubErrorMessage =
+            err instanceof Error ? err.message : "Failed to complete OAuth connection.";
+        }
+      }
+      await loadWorkspaceContext(ghUserForSelection || mcpOAuthConnectedName);
+      if (oauthConnectedServer) {
+        void handleConnect(oauthConnectedServer);
+      }
       if (githubErrorMessage) setWorkspaceError(githubErrorMessage);
-    });
+    })();
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
-  }, [loadWorkspaceContext]);
+  }, [loadWorkspaceContext, handleConnect]);
 
   useEffect(() => {
     if (!hydrated || activeOrgId) return;
@@ -656,6 +944,7 @@ export default function McpHubPage() {
     setFormError(null);
     if (template) {
       setForm({
+        slug: template.slug,
         name: template.name,
         description: template.description,
         category: template.category,
@@ -683,6 +972,7 @@ export default function McpHubPage() {
     });
     setForm({
       id: server.id,
+      slug: server.slug,
       name: server.name,
       description: server.description ?? "",
       category: server.category ?? "Custom",
@@ -728,15 +1018,30 @@ export default function McpHubPage() {
       }
     }
 
+    const existingLocal = form.id ? servers.find((s) => s.id === form.id) : undefined;
     const serverPayload: McpServerConfig = {
       id: form.id || `mcp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      slug: form.slug || existingLocal?.slug,
       name: form.name.trim(),
       description: form.description.trim(),
       category: form.category.trim() || "Custom",
       url: form.url.trim(),
       transport: form.transport,
       authType: form.authType,
-      bearerToken: form.authType === "bearer" ? form.bearerToken : undefined,
+      bearerToken:
+        form.authType === "bearer"
+          ? form.bearerToken
+          : form.authType === "oauth"
+            ? form.bearerToken || existingLocal?.bearerToken
+            : undefined,
+      refreshToken: form.authType === "oauth" ? existingLocal?.refreshToken : undefined,
+      tokenExpiresAt: form.authType === "oauth" ? existingLocal?.tokenExpiresAt : undefined,
+      oauthClientId: form.authType === "oauth" ? existingLocal?.oauthClientId : undefined,
+      oauthClientSecret: form.authType === "oauth" ? existingLocal?.oauthClientSecret : undefined,
+      oauthTokenAuthMethod:
+        form.authType === "oauth" ? existingLocal?.oauthTokenAuthMethod : undefined,
+      oauthTokenEndpoint: form.authType === "oauth" ? existingLocal?.oauthTokenEndpoint : undefined,
+      oauthResource: form.authType === "oauth" ? existingLocal?.oauthResource : undefined,
       customHeaders: parsedHeaders,
       status: "disconnected",
       tools: [],
@@ -797,61 +1102,6 @@ export default function McpHubPage() {
 
     setWorkspaceError(null);
     setIsModalOpen(false);
-  }
-
-  async function handleConnect(server: McpServerConfig) {
-    setServers((prev) =>
-      prev.map((s) =>
-        s.id === server.id ? { ...s, status: "connecting", lastError: undefined } : s,
-      ),
-    );
-
-    try {
-      const res = await fetch(`${getApiBase()}/mcp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "connect",
-          serverId: server.cloudManaged ? server.id : undefined,
-          url: server.url,
-          transport: server.transport,
-          authType: server.authType,
-          bearerToken: server.bearerToken,
-          customHeaders: server.customHeaders,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || "Failed to connect to MCP server");
-      }
-
-      setServers((prev) =>
-        prev.map((s) =>
-          s.id === server.id
-            ? {
-                ...s,
-                status: "connected",
-                url: data.resolvedUrl || s.url,
-                transport: data.resolvedTransport || s.transport,
-                sessionId: data.sessionId,
-                serverInfo: data.serverInfo,
-                tools: data.tools ?? [],
-                resources: data.resources ?? [],
-                prompts: data.prompts ?? [],
-                lastConnectedAt: new Date().toISOString(),
-                lastError: undefined,
-              }
-            : s,
-        ),
-      );
-      setSelectedServerId(server.id);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Connection failed";
-      setServers((prev) =>
-        prev.map((s) => (s.id === server.id ? { ...s, status: "error", lastError: message } : s)),
-      );
-    }
   }
 
   async function handleDisconnect(server: McpServerConfig) {
@@ -937,20 +1187,21 @@ export default function McpHubPage() {
       const parsedArgs = toolArgsInput.trim()
         ? (JSON.parse(toolArgsInput) as Record<string, unknown>)
         : {};
+      const readyServer = await refreshLocalOAuthIfNeeded(selectedServer);
 
       const res = await fetch(`${getApiBase()}/mcp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "call-tool",
-          serverId: selectedServer.cloudManaged ? selectedServer.id : undefined,
-          url: selectedServer.url,
-          transport: selectedServer.transport,
-          authType: selectedServer.authType,
-          protocolVersion: selectedServer.serverInfo?.protocolVersion,
-          bearerToken: selectedServer.bearerToken,
-          customHeaders: selectedServer.customHeaders,
-          sessionId: selectedServer.sessionId,
+          serverId: readyServer.cloudManaged ? readyServer.id : undefined,
+          url: readyServer.url,
+          transport: readyServer.transport,
+          authType: readyServer.authType,
+          protocolVersion: readyServer.serverInfo?.protocolVersion,
+          bearerToken: readyServer.bearerToken,
+          customHeaders: readyServer.customHeaders,
+          sessionId: readyServer.sessionId,
           toolName: selectedTool.name,
           toolArgs: parsedArgs,
         }),
@@ -1026,6 +1277,57 @@ export default function McpHubPage() {
       });
     } catch (err) {
       setSettingsError(err instanceof Error ? err.message : "Failed to clear audit logs");
+    }
+  }
+
+  async function handleCreateAccessToken(name: string): Promise<boolean> {
+    setTokensError(null);
+    try {
+      const res = await fetch(`${getApiBase()}/tokens`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim() || "Agent Token" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to generate access token");
+      }
+      if (typeof data.token === "string") {
+        setCreatedAccessToken(data.token);
+        setCreatedAccessCommand(typeof data.command === "string" ? data.command : null);
+      }
+      if (data.tokenInfo) {
+        setAccessTokens((prev) => [data.tokenInfo as PersonalAccessTokenItem, ...prev]);
+      } else {
+        await loadAccessTokens();
+      }
+      return true;
+    } catch (err) {
+      setTokensError(err instanceof Error ? err.message : "Failed to generate access token");
+      return false;
+    }
+  }
+
+  async function handleRevokeAccessToken(tokenId: string) {
+    setTokensError(null);
+    try {
+      const res = await fetch(`${getApiBase()}/tokens?id=${encodeURIComponent(tokenId)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to revoke access token");
+      }
+      if (data.revoked) {
+        const revokedAt = typeof data.revokedAt === "number" ? data.revokedAt : Date.now();
+        setAccessTokens((prev) =>
+          prev.map((token) => (token.id === tokenId ? { ...token, revokedAt } : token)),
+        );
+      } else {
+        await loadAccessTokens();
+      }
+    } catch (err) {
+      setTokensError(err instanceof Error ? err.message : "Failed to revoke access token");
     }
   }
 
@@ -1362,7 +1664,7 @@ export default function McpHubPage() {
           .replace(/[^a-z0-9]+/g, "-")
           .replace(/(^-|-$)/g, "");
         const entry: Record<string, unknown> = { url: s.url };
-        if (s.authType === "bearer" && s.bearerToken) {
+        if ((s.authType === "bearer" || s.authType === "oauth") && s.bearerToken) {
           entry.headers = {
             Authorization: includeSecrets
               ? s.bearerToken.startsWith("Bearer ")
@@ -1522,8 +1824,29 @@ export default function McpHubPage() {
               variant="outline"
               size="sm"
               onClick={() => {
+                setSettingsTab("tokens");
                 setIsSettingsOpen(true);
+                setCreatedAccessToken(null);
+                setCreatedAccessCommand(null);
+                loadAccessTokens();
+              }}
+              className="gap-1.5 border-indigo-200 bg-indigo-50/70 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+            >
+              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+              API Tokens
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSettingsTab("observability");
+                setIsSettingsOpen(true);
+                setCreatedAccessToken(null);
+                setCreatedAccessCommand(null);
                 loadSettingsAndLogs();
+                loadAccessTokens();
               }}
               className="text-xs text-zinc-700"
             >
@@ -1798,9 +2121,19 @@ export default function McpHubPage() {
                       </button>
 
                       {server.lastError && (
-                        <p className="mt-2 rounded-md bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
-                          {server.lastError}
-                        </p>
+                        <div className="mt-2 rounded-md bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
+                          <p>{server.lastError}</p>
+                          {(server.authType === "oauth" ||
+                            /\b401\b|oauth|unauthorized/i.test(server.lastError)) && (
+                            <button
+                              type="button"
+                              onClick={() => startMcpOAuth(server)}
+                              className="mt-1 inline-flex items-center font-medium text-indigo-700 underline hover:text-indigo-600"
+                            >
+                              Connect with OAuth 2.1 &rarr;
+                            </button>
+                          )}
+                        </div>
                       )}
 
                       <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-100 pt-3">
@@ -2354,6 +2687,14 @@ export default function McpHubPage() {
           onRevokeKey={handleRevokeKey}
           onAddMember={handleAddMember}
           orgMembers={orgMembers}
+          accessTokens={accessTokens}
+          createdAccessToken={createdAccessToken}
+          createdAccessCommand={createdAccessCommand}
+          tokensLoading={tokensLoading}
+          tokensError={tokensError}
+          onRefreshAccessTokens={loadAccessTokens}
+          onCreateAccessToken={handleCreateAccessToken}
+          onRevokeAccessToken={handleRevokeAccessToken}
         />
       )}
 
@@ -2365,6 +2706,7 @@ export default function McpHubPage() {
           activeOrgId={activeOrgId}
           onClose={() => setIsModalOpen(false)}
           onSubmit={handleSaveServer}
+          onStartOAuth={() => startMcpOAuth(form)}
         />
       )}
 

@@ -139,7 +139,7 @@ function buildHeaders(
     headers["MCP-Protocol-Version"] = opts.protocolVersion;
   }
 
-  if (opts.authType === "bearer" && opts.bearerToken?.trim()) {
+  if ((opts.authType === "bearer" || opts.authType === "oauth") && opts.bearerToken?.trim()) {
     applyBearerAuthHeader(headers, opts.url, opts.bearerToken);
   } else if (opts.authType === "custom-headers" && opts.customHeaders) {
     for (const [k, v] of Object.entries(opts.customHeaders)) {

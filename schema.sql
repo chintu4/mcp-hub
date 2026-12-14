@@ -29,3 +29,17 @@ CREATE TABLE IF NOT EXISTS `yantra_hub`.`user_agent_skills` (
   `updated_at` BIGINT NOT NULL,
   INDEX `idx_user_skills_sub` (`user_sub`)
 );
+
+CREATE TABLE IF NOT EXISTS `yantra_hub`.`user_access_tokens` (
+  `id` VARCHAR(128) PRIMARY KEY,
+  `user_sub` VARCHAR(128) NOT NULL,
+  `user_email` VARCHAR(255) NOT NULL DEFAULT '',
+  `name` VARCHAR(255) NOT NULL DEFAULT '',
+  `token_hash` VARCHAR(128) NOT NULL,
+  `token_prefix` VARCHAR(32) NOT NULL DEFAULT '',
+  `created_at` BIGINT NOT NULL,
+  `last_used_at` BIGINT NULL,
+  `revoked_at` BIGINT NULL,
+  INDEX `idx_user_tokens_sub` (`user_sub`),
+  INDEX `idx_user_tokens_hash` (`token_hash`)
+);

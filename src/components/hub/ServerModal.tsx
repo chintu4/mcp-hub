@@ -16,6 +16,8 @@ export interface ServerModalProps {
   activeOrgId: string;
   onClose: () => void;
   onSubmit: (e: React.FormEvent) => void;
+  /** Launches OAuth 2.1 auto-discovery + PKCE flow for the configured URL. */
+  onStartOAuth?: () => void;
 }
 
 /**
@@ -29,8 +31,13 @@ export default function ServerModal({
   activeOrgId,
   onClose,
   onSubmit,
+  onStartOAuth,
 }: ServerModalProps) {
   const errorId = formError ? "server-form-error" : undefined;
+  const hasValidHttpUrl = /^https?:\/\/[^/\s]+/i.test(form.url.trim());
+  const oauthHinted =
+    Boolean(form.authHint?.toLowerCase().includes("oauth")) ||
+    /mcp\.cloudflare\.com/i.test(form.url);
 
   return (
     <Modal title={form.id ? "Edit MCP Server" : "Add MCP Server"} onClose={onClose}>
@@ -134,11 +141,43 @@ export default function ServerModal({
               className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
             >
               <option value="none">None</option>
-              <option value="bearer">Bearer Token</option>
+              <option value="oauth">OAuth 2.1 (Cloudflare / Auto-Discover)</option>
+              <option value="bearer">Bearer Token / API Key</option>
               <option value="custom-headers">Custom Headers (JSON)</option>
             </select>
           </div>
         </div>
+
+        {form.authType === "oauth" && (
+          <div className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3">
+            <p className="text-xs leading-relaxed text-indigo-950">
+              Uses standard MCP OAuth 2.1 + PKCE with Dynamic Client Registration (recommended for
+              Cloudflare MCP servers).
+            </p>
+            {form.bearerToken ? (
+              <p className="text-[11px] font-medium text-emerald-700">
+                OAuth access token saved. Click Save or Reconnect OAuth to re-authorize.
+              </p>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                disabled={!hasValidHttpUrl || !onStartOAuth}
+                onClick={() => onStartOAuth?.()}
+                className="bg-indigo-600 text-white hover:bg-indigo-500"
+              >
+                {form.bearerToken ? "Reconnect with OAuth 2.1" : "Connect with OAuth 2.1"}
+              </Button>
+              {!hasValidHttpUrl && (
+                <span className="text-[11px] text-indigo-800">
+                  Enter a valid https:// MCP endpoint URL first.
+                </span>
+              )}
+            </div>
+            {form.authHint && <p className="text-[11px] text-indigo-800">{form.authHint}</p>}
+          </div>
+        )}
 
         {form.authType === "bearer" && (
           <div>
@@ -153,10 +192,20 @@ export default function ServerModal({
               type="password"
               value={form.bearerToken}
               onChange={(e) => setForm((f) => ({ ...f, bearerToken: e.target.value }))}
-              placeholder="sk-..., ck_..., or OAuth token"
+              placeholder="sk-..., ck_..., or scoped API token"
               className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
             />
             {form.authHint && <p className="mt-1 text-[11px] text-zinc-500">{form.authHint}</p>}
+            {oauthHinted && onStartOAuth && (
+              <button
+                type="button"
+                disabled={!hasValidHttpUrl}
+                onClick={() => onStartOAuth()}
+                className="mt-1.5 text-[11px] font-medium text-indigo-600 hover:underline disabled:opacity-50"
+              >
+                Or connect via one-click OAuth 2.1 instead &rarr;
+              </button>
+            )}
           </div>
         )}
 

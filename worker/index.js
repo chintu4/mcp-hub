@@ -180,8 +180,9 @@ const MCP_CATALOG = [
       "[Official] Full Cloudflare API (2,500+ endpoints across Workers, Pages, R2, DNS, Zero Trust) via Search & Execute.",
     defaultUrl: "https://mcp.cloudflare.com/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Cloudflare OAuth or scoped API token",
+    authType: "oauth",
+    authHint:
+      "One-click Cloudflare OAuth 2.1 (recommended) or switch to Bearer with a scoped API token",
   },
   {
     slug: "cloudflare-docs-mcp",
@@ -204,8 +205,9 @@ const MCP_CATALOG = [
       "[Official] Fetch live web pages, convert HTML to Markdown, and capture screenshots via Cloudflare Browser Rendering.",
     defaultUrl: "https://browser.mcp.cloudflare.com/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Cloudflare OAuth or API token with Browser Rendering permission",
+    authType: "oauth",
+    authHint:
+      "One-click Cloudflare OAuth 2.1 or scoped API token with Browser Rendering permission",
   },
   {
     slug: "cloudflare-observability-mcp",
@@ -215,8 +217,9 @@ const MCP_CATALOG = [
     description: "[Official] Query Cloudflare Workers logs, invocations, and analytics telemetry.",
     defaultUrl: "https://observability.mcp.cloudflare.com/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Cloudflare OAuth or API token with Workers Observability permission",
+    authType: "oauth",
+    authHint:
+      "One-click Cloudflare OAuth 2.1 or scoped API token with Workers Observability permission",
   },
   {
     slug: "cloudflare-builds-mcp",
@@ -226,8 +229,8 @@ const MCP_CATALOG = [
     description: "[Official] Inspect and manage Cloudflare Workers CI builds and build logs.",
     defaultUrl: "https://builds.mcp.cloudflare.com/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Cloudflare OAuth or API token with Workers Builds permission",
+    authType: "oauth",
+    authHint: "One-click Cloudflare OAuth 2.1 or scoped API token with Workers Builds permission",
   },
   {
     slug: "cloudflare-radar-mcp",
@@ -238,8 +241,8 @@ const MCP_CATALOG = [
       "[Official] Explore global internet traffic, routing, ASN, and security trends from Cloudflare Radar.",
     defaultUrl: "https://radar.mcp.cloudflare.com/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Cloudflare OAuth or Radar API token",
+    authType: "oauth",
+    authHint: "One-click Cloudflare OAuth 2.1 or Radar API token",
   },
   {
     slug: "cloudflare-containers-mcp",
@@ -250,8 +253,8 @@ const MCP_CATALOG = [
       "[Official] Spin up sandbox development environments and run commands via Cloudflare Containers.",
     defaultUrl: "https://containers.mcp.cloudflare.com/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Cloudflare OAuth or API token with Containers permission",
+    authType: "oauth",
+    authHint: "One-click Cloudflare OAuth 2.1 or scoped API token with Containers permission",
   },
   {
     slug: "cloudflare-dex-mcp",
@@ -262,8 +265,9 @@ const MCP_CATALOG = [
       "[Official] Get quick insight into critical applications and digital experience for your organization.",
     defaultUrl: "https://dex.mcp.cloudflare.com/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Cloudflare OAuth or API token with Digital Experience Monitoring permission",
+    authType: "oauth",
+    authHint:
+      "One-click Cloudflare OAuth 2.1 or scoped API token with Digital Experience Monitoring permission",
   },
   {
     slug: "cloudflare-casb-mcp",
@@ -274,8 +278,9 @@ const MCP_CATALOG = [
       "[Official] Identify SaaS security misconfigurations and safeguard users and data with Cloudflare One CASB.",
     defaultUrl: "https://casb.mcp.cloudflare.com/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Cloudflare OAuth or API token with Cloudflare One CASB permission",
+    authType: "oauth",
+    authHint:
+      "One-click Cloudflare OAuth 2.1 or scoped API token with Cloudflare One CASB permission",
   },
   {
     slug: "cloudflare-agents-sdk-mcp",
@@ -2700,6 +2705,19 @@ async function executeGslidesTool(toolName, args, env, userSub) {
   });
 }
 
+function buildWorkerMcpOAuthStartUrl(env, meta = {}) {
+  const { portalUrl } = getGithubConnectInfo(env, meta.returnTo || "/yantra");
+  const qs = new URLSearchParams();
+  if (meta.url) qs.set("url", String(meta.url));
+  if (meta.name) qs.set("name", String(meta.name));
+  if (meta.slug) qs.set("slug", String(meta.slug));
+  if (meta.serverId) qs.set("serverId", String(meta.serverId));
+  if (meta.transport) qs.set("transport", String(meta.transport));
+  if (meta.returnTo) qs.set("returnTo", String(meta.returnTo));
+  const query = qs.toString();
+  return `${portalUrl}/api/oauth/mcp/start${query ? `?${query}` : ""}`;
+}
+
 function buildServiceConnectUrl(env, meta = {}) {
   const {
     portalUrl,
@@ -3692,12 +3710,69 @@ function isGithubOAuthSavedMcp(server) {
   );
 }
 
+function isGenericOAuthSavedMcp(server) {
+  return Boolean(
+    server &&
+      !isGithubOAuthSavedMcp(server) &&
+      String(server.tokenEndpoint || "").trim() &&
+      String(server.refreshToken || "").trim(),
+  );
+}
+
 function getGithubTokenExpiry(value) {
   const seconds = Number(value);
   return Number.isFinite(seconds) && seconds > 0 ? Date.now() + seconds * 1000 : null;
 }
 
+async function refreshGenericOAuthSavedMcp(env, user, server, force = false) {
+  const refreshToken = String(server?.refreshToken || "").trim();
+  const tokenEndpoint = String(server?.tokenEndpoint || "").trim();
+  const clientId = String(server?.clientId || "").trim();
+  if (!tokenEndpoint || !clientId || !refreshToken) return server;
+
+  const expiresAt = Number(server.tokenExpiresAt || 0);
+  if (!force && server.bearerToken && (!expiresAt || expiresAt > Date.now() + 2 * 60 * 1000)) {
+    return server;
+  }
+
+  const connectionKey = `oauth:${user.sub}:${server.id}`;
+  const existingRefresh = githubRefreshInFlight.get(connectionKey);
+  if (existingRefresh) return existingRefresh;
+
+  const refreshPromise = (async () => {
+    const tokens = await refreshWorkerMcpOAuthToken({
+      tokenEndpoint,
+      clientId,
+      clientSecret: String(server.clientSecret || "").trim() || undefined,
+      tokenAuthMethod: String(server.tokenAuthMethod || "").trim() || undefined,
+      refreshToken,
+      resource: String(server.oauthResource || "").trim() || undefined,
+    });
+    const updatedServer = {
+      ...server,
+      authType: server.authType === "oauth" ? "oauth" : server.authType || "oauth",
+      bearerToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken || refreshToken,
+      tokenExpiresAt: tokens.tokenExpiresAt,
+    };
+    await upsertUserSavedMcp(env, user, updatedServer);
+    return updatedServer;
+  })();
+
+  githubRefreshInFlight.set(connectionKey, refreshPromise);
+  try {
+    return await refreshPromise;
+  } finally {
+    if (githubRefreshInFlight.get(connectionKey) === refreshPromise) {
+      githubRefreshInFlight.delete(connectionKey);
+    }
+  }
+}
+
 async function refreshGithubSavedMcp(env, user, server, force = false) {
+  if (isGenericOAuthSavedMcp(server)) {
+    return refreshGenericOAuthSavedMcp(env, user, server, force);
+  }
   const refreshToken = String(server?.refreshToken || "").trim();
   if (!isGithubOAuthSavedMcp(server) || !refreshToken) return server;
 
@@ -3789,11 +3864,9 @@ async function withGithubSavedMcp(env, userSub, server, operation) {
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err || "");
-    if (
-      !isGithubOAuthSavedMcp(currentServer) ||
-      !currentServer?.refreshToken ||
-      !/\b401\b/.test(message)
-    ) {
+    const supportsOAuthRefresh =
+      isGithubOAuthSavedMcp(currentServer) || isGenericOAuthSavedMcp(currentServer);
+    if (!supportsOAuthRefresh || !currentServer?.refreshToken || !/\b401\b/.test(message)) {
       throw err;
     }
     currentServer = await refreshGithubSavedMcp(env, user, currentServer, true);
@@ -4641,8 +4714,164 @@ async function ensureTidbSchema(env) {
     )`,
     dbIdent,
   );
+  await execTidbSql(
+    env,
+    `CREATE TABLE IF NOT EXISTS \`${dbIdent}\`.user_access_tokens (
+      id VARCHAR(128) PRIMARY KEY,
+      user_sub VARCHAR(128) NOT NULL,
+      user_email VARCHAR(255) NOT NULL DEFAULT '',
+      name VARCHAR(255) NOT NULL DEFAULT '',
+      token_hash VARCHAR(128) NOT NULL,
+      token_prefix VARCHAR(32) NOT NULL DEFAULT '',
+      created_at BIGINT NOT NULL,
+      last_used_at BIGINT NULL,
+      revoked_at BIGINT NULL,
+      INDEX idx_user_tokens_sub (user_sub),
+      INDEX idx_user_tokens_hash (token_hash)
+    )`,
+    dbIdent,
+  );
   tidbSchemaReady = true;
   return true;
+}
+
+async function sha256Hex(input) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(input)));
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function mapAccessTokenRow(row) {
+  return {
+    id: row.id,
+    name: row.name || "",
+    tokenPrefix: row.token_prefix || "",
+    createdAt: Number(row.created_at) || 0,
+    lastUsedAt:
+      row.last_used_at == null || row.last_used_at === "" ? null : Number(row.last_used_at),
+    revokedAt: row.revoked_at == null || row.revoked_at === "" ? null : Number(row.revoked_at),
+  };
+}
+
+async function listUserAccessTokens(env, userSub) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled || !userSub) return [];
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  const { rows } = await execTidbSql(
+    env,
+    `SELECT id, name, token_prefix, created_at, last_used_at, revoked_at
+     FROM \`${dbIdent}\`.user_access_tokens
+     WHERE user_sub = ${sqlVal(userSub)}
+     ORDER BY created_at DESC`,
+    dbIdent,
+  );
+  return rows.map(mapAccessTokenRow);
+}
+
+async function createUserAccessToken(env, user, name) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled) throw new Error("TiDB Cloud storage is not configured.");
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  const countRes = await execTidbSql(
+    env,
+    `SELECT COUNT(*) AS active_count
+     FROM \`${dbIdent}\`.user_access_tokens
+     WHERE user_sub = ${sqlVal(user.sub)} AND revoked_at IS NULL`,
+    dbIdent,
+  );
+  const activeCount = Number(countRes.rows[0]?.active_count || 0);
+  if (activeCount >= 20) {
+    throw new Error("You can have at most 20 active access tokens. Revoke an old token first.");
+  }
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = `yantra_pat_${b64urlEncode(bytes)}`;
+  const tokenHash = await sha256Hex(token);
+  const tokenPrefix = token.slice(0, 18);
+  const id = `tok_${crypto.randomUUID()}`;
+  const displayName =
+    String(name || "Agent Token")
+      .trim()
+      .slice(0, 120) || "Agent Token";
+  const now = Date.now();
+  await execTidbSql(
+    env,
+    `INSERT INTO \`${dbIdent}\`.user_access_tokens
+      (id, user_sub, user_email, name, token_hash, token_prefix, created_at, last_used_at, revoked_at)
+     VALUES (
+      ${sqlVal(id)},
+      ${sqlVal(user.sub)},
+      ${sqlVal(user.email || "")},
+      ${sqlVal(displayName)},
+      ${sqlVal(tokenHash)},
+      ${sqlVal(tokenPrefix)},
+      ${sqlVal(now)},
+      NULL,
+      NULL
+     )`,
+    dbIdent,
+  );
+  return {
+    token,
+    tokenInfo: {
+      id,
+      name: displayName,
+      tokenPrefix,
+      createdAt: now,
+      lastUsedAt: null,
+      revokedAt: null,
+    },
+  };
+}
+
+async function revokeUserAccessToken(env, userSub, id) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled) return false;
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  const now = Date.now();
+  const res = await execTidbSql(
+    env,
+    `UPDATE \`${dbIdent}\`.user_access_tokens
+     SET revoked_at = ${sqlVal(now)}
+     WHERE id = ${sqlVal(id)} AND user_sub = ${sqlVal(userSub)} AND revoked_at IS NULL`,
+    dbIdent,
+  );
+  return Number(res.rowsAffected || 0) > 0;
+}
+
+async function verifyPersonalAccessToken(env, token) {
+  if (!token.startsWith("yantra_pat_") || token.length > 200) return null;
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled) return null;
+  try {
+    await ensureTidbSchema(env);
+    const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+    const tokenHash = await sha256Hex(token);
+    const { rows } = await execTidbSql(
+      env,
+      `SELECT id, user_sub
+       FROM \`${dbIdent}\`.user_access_tokens
+       WHERE token_hash = ${sqlVal(tokenHash)} AND revoked_at IS NULL
+       LIMIT 1`,
+      dbIdent,
+    );
+    if (rows.length === 0) return null;
+    const now = Date.now();
+    await execTidbSql(
+      env,
+      `UPDATE \`${dbIdent}\`.user_access_tokens
+       SET last_used_at = ${sqlVal(now)}
+       WHERE id = ${sqlVal(rows[0].id)}
+         AND (last_used_at IS NULL OR last_used_at < ${sqlVal(now - 60000)})`,
+      dbIdent,
+    ).catch(() => {});
+    return { id: rows[0].id, userSub: rows[0].user_sub || "" };
+  } catch {
+    return null;
+  }
 }
 
 function normalizeSkillTierWorker(raw) {
@@ -5010,6 +5239,9 @@ async function listUserSavedMcps(env, userSub) {
       refreshTokenExpiresAt: creds.refreshTokenExpiresAt || null,
       clientId: creds.clientId || "",
       clientSecret: creds.clientSecret || "",
+      tokenAuthMethod: creds.tokenAuthMethod || "",
+      tokenEndpoint: creds.tokenEndpoint || "",
+      oauthResource: creds.oauthResource || "",
       customHeaders: creds.customHeaders || undefined,
       sessionId: creds.sessionId || "",
       status: "disconnected",
@@ -5046,6 +5278,9 @@ async function upsertUserSavedMcp(env, user, srv) {
       refreshTokenExpiresAt: srv.refreshTokenExpiresAt || null,
       clientId: srv.clientId || "",
       clientSecret: srv.clientSecret || "",
+      tokenAuthMethod: srv.tokenAuthMethod || "",
+      tokenEndpoint: srv.tokenEndpoint || "",
+      oauthResource: srv.oauthResource || "",
       customHeaders: srv.customHeaders || null,
       sessionId: srv.sessionId || "",
     },
@@ -5151,7 +5386,8 @@ async function getAuthContext(request, env) {
   );
   const allowPublic = (env?.MCP_HUB_PUBLIC || "").trim().toLowerCase() === "true";
   const auth = request.headers.get("Authorization") || "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  const bearerMatch = auth.match(/^Bearer\s+(.+)$/i);
+  const token = bearerMatch ? bearerMatch[1].trim() : "";
 
   // Fail closed: without a static key or Google OAuth, require MCP_HUB_PUBLIC=true to expose the hub.
   if (!staticKey && !googleConfigured && !token && !allowPublic) {
@@ -5161,10 +5397,18 @@ async function getAuthContext(request, env) {
   if (staticKey && token === staticKey) return { authorized: true, userSub: "" };
 
   if (token) {
-    const secret = await getSigningSecret(env);
-    const payload = await verifyPayload(token, secret);
-    if (payload && payload.type === "access_token") {
-      return { authorized: true, userSub: payload.sub || "" };
+    const pat = await verifyPersonalAccessToken(env, token);
+    if (pat) {
+      return { authorized: true, userSub: pat.userSub || "" };
+    }
+    try {
+      const secret = await getSigningSecret(env);
+      const payload = await verifyPayload(token, secret);
+      if (payload && payload.type === "access_token") {
+        return { authorized: true, userSub: payload.sub || "" };
+      }
+    } catch {
+      // Signing secret may be absent when only PAT or static key auth is configured.
     }
   }
   return { authorized: false, userSub: "" };
@@ -5256,7 +5500,11 @@ function buildRemoteHeaders(opts, extraHeaders = {}) {
   if (opts.protocolVersion) {
     headers["MCP-Protocol-Version"] = opts.protocolVersion;
   }
-  if (opts.authType === "bearer" && opts.bearerToken && opts.bearerToken.trim()) {
+  if (
+    (opts.authType === "bearer" || opts.authType === "oauth") &&
+    opts.bearerToken &&
+    opts.bearerToken.trim()
+  ) {
     applyWorkerBearerAuthHeader(headers, opts.url, opts.bearerToken);
   } else if (opts.authType === "custom-headers" && opts.customHeaders) {
     for (const [k, v] of Object.entries(opts.customHeaders)) {
@@ -5366,6 +5614,322 @@ function assertSafeRemoteUrl(rawUrl) {
     }
   }
   return parsed.toString();
+}
+
+async function generateWorkerPkcePair() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  const codeVerifier = b64urlEncode(bytes);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(codeVerifier));
+  const codeChallenge = b64urlEncode(new Uint8Array(digest));
+  return { codeVerifier, codeChallenge };
+}
+
+function parseWorkerWwwAuthenticate(header) {
+  if (!header) return {};
+  const rmMatch = header.match(/resource_metadata="([^"]+)"/i);
+  const scopeMatch = header.match(/scope="([^"]+)"/i);
+  return {
+    resourceMetadata: rmMatch?.[1]?.trim(),
+    scope: scopeMatch?.[1]?.trim(),
+  };
+}
+
+function buildWorkerWellKnownCandidates(targetUrl, wellKnownName) {
+  const path = targetUrl.pathname.replace(/\/+$/, "");
+  const out = [];
+  if (path && path !== "/") {
+    out.push(`${targetUrl.origin}/.well-known/${wellKnownName}${path}`);
+  }
+  out.push(`${targetUrl.origin}/.well-known/${wellKnownName}`);
+  return out;
+}
+
+function buildWorkerAsMetadataCandidates(authServerUrl) {
+  const path = authServerUrl.pathname.replace(/\/+$/, "");
+  const out = [];
+  if (path && path !== "/") {
+    out.push(`${authServerUrl.origin}/.well-known/oauth-authorization-server${path}`);
+    out.push(`${authServerUrl.origin}/.well-known/openid-configuration${path}`);
+    out.push(`${authServerUrl.origin}${path}/.well-known/openid-configuration`);
+  }
+  out.push(`${authServerUrl.origin}/.well-known/oauth-authorization-server`);
+  out.push(`${authServerUrl.origin}/.well-known/openid-configuration`);
+  return [...new Set(out)];
+}
+
+async function fetchWorkerSafeJson(rawUrl) {
+  try {
+    const safeUrl = assertSafeRemoteUrl(rawUrl);
+    const res = await fetch(safeUrl, {
+      method: "GET",
+      headers: { Accept: "application/json", "User-Agent": "vidhak-yantra-mcp-hub" },
+      redirect: "manual",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+async function discoverWorkerMcpOAuth(rawMcpUrl) {
+  const safeMcpStr = assertSafeRemoteUrl(rawMcpUrl);
+  const safeMcpUrl = new URL(safeMcpStr);
+
+  let wwwInfo = {};
+  try {
+    const probeRes = await fetch(safeMcpStr, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "User-Agent": "vidhak-yantra-mcp-hub",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: "oauth-probe",
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-03-26",
+          capabilities: {},
+          clientInfo: { name: "vidhak-yantra-mcp-hub", version: "1.0.0" },
+        },
+      }),
+      redirect: "manual",
+      signal: AbortSignal.timeout(6000),
+    });
+    wwwInfo = parseWorkerWwwAuthenticate(probeRes.headers.get("www-authenticate"));
+    await probeRes.body?.cancel().catch(() => {});
+  } catch {
+    // Fall back to RFC 9728 / RFC 8414 well-known discovery.
+  }
+
+  const prCandidates = [
+    ...(wwwInfo.resourceMetadata ? [wwwInfo.resourceMetadata] : []),
+    ...buildWorkerWellKnownCandidates(safeMcpUrl, "oauth-protected-resource"),
+  ];
+  let protectedResource = null;
+  for (const candidate of [...new Set(prCandidates)]) {
+    const json = await fetchWorkerSafeJson(candidate);
+    if (json && (Array.isArray(json.authorization_servers) || json.resource)) {
+      protectedResource = json;
+      break;
+    }
+  }
+
+  const authServerRaw = protectedResource?.authorization_servers?.[0] || safeMcpUrl.origin;
+  const authServerUrl = new URL(assertSafeRemoteUrl(authServerRaw));
+  const asCandidates = buildWorkerAsMetadataCandidates(authServerUrl);
+  let asMeta = null;
+  for (const candidate of asCandidates) {
+    const json = await fetchWorkerSafeJson(candidate);
+    if (json?.authorization_endpoint && json?.token_endpoint) {
+      asMeta = json;
+      break;
+    }
+  }
+
+  if (!asMeta?.authorization_endpoint || !asMeta?.token_endpoint) {
+    throw new Error(
+      `Remote server (${safeMcpUrl.hostname}) did not advertise OAuth 2.1 metadata endpoints.`,
+    );
+  }
+
+  const authorizationEndpoint = assertSafeRemoteUrl(asMeta.authorization_endpoint);
+  const tokenEndpoint = assertSafeRemoteUrl(asMeta.token_endpoint);
+  const registrationEndpoint = asMeta.registration_endpoint
+    ? assertSafeRemoteUrl(asMeta.registration_endpoint)
+    : "";
+
+  const baseScope = String(
+    wwwInfo.scope ||
+      (Array.isArray(protectedResource?.scopes_supported)
+        ? protectedResource.scopes_supported.join(" ")
+        : ""),
+  ).trim();
+  const scopeParts = baseScope ? baseScope.split(/\s+/).filter(Boolean) : [];
+  if (
+    Array.isArray(asMeta.scopes_supported) &&
+    asMeta.scopes_supported.includes("offline_access") &&
+    !scopeParts.includes("offline_access")
+  ) {
+    scopeParts.push("offline_access");
+  }
+
+  return {
+    mcpUrl: safeMcpStr,
+    resource: protectedResource?.resource || safeMcpStr,
+    authorizationEndpoint,
+    tokenEndpoint,
+    registrationEndpoint,
+    tokenAuthMethodsSupported: asMeta.token_endpoint_auth_methods_supported || [],
+    clientIdMetadataDocumentSupported: Boolean(asMeta.client_id_metadata_document_supported),
+    scope: scopeParts.length > 0 ? scopeParts.join(" ") : "",
+  };
+}
+
+async function registerWorkerOAuthClient({ discovery, callbackUrl, clientMetadataUrl }) {
+  const supported = discovery.tokenAuthMethodsSupported || [];
+  const preferredAuthMethod =
+    supported.length === 0 || supported.includes("none")
+      ? "none"
+      : supported.includes("client_secret_post")
+        ? "client_secret_post"
+        : supported[0];
+
+  if (discovery.registrationEndpoint) {
+    const safeReg = assertSafeRemoteUrl(discovery.registrationEndpoint);
+    const res = await fetch(safeReg, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "User-Agent": "vidhak-yantra-mcp-hub",
+      },
+      body: JSON.stringify({
+        client_name: "Vidhak Yantra MCP Hub",
+        redirect_uris: [callbackUrl],
+        grant_types: ["authorization_code", "refresh_token"],
+        response_types: ["code"],
+        token_endpoint_auth_method: preferredAuthMethod,
+      }),
+      redirect: "manual",
+      signal: AbortSignal.timeout(10000),
+    });
+    const text = await res.text();
+    let json = {};
+    try {
+      json = JSON.parse(text);
+    } catch {
+      // ignore non-JSON registration body
+    }
+    if (!res.ok || !json.client_id) {
+      throw new Error(
+        `OAuth client registration failed (${res.status}): ${json.error_description || json.error || text.slice(0, 200)}`,
+      );
+    }
+    return {
+      clientId: json.client_id,
+      clientSecret: json.client_secret || "",
+      tokenAuthMethod: json.token_endpoint_auth_method || preferredAuthMethod,
+    };
+  }
+
+  if (discovery.clientIdMetadataDocumentSupported) {
+    return {
+      clientId: clientMetadataUrl,
+      clientSecret: "",
+      tokenAuthMethod: "none",
+    };
+  }
+
+  throw new Error(
+    "Remote MCP OAuth server does not support Dynamic Client Registration or Client ID Metadata Documents.",
+  );
+}
+
+async function performWorkerMcpTokenRequest({
+  tokenEndpoint,
+  clientId,
+  clientSecret,
+  tokenAuthMethod,
+  params,
+}) {
+  const safeTokenUrl = assertSafeRemoteUrl(tokenEndpoint);
+  const form = new URLSearchParams(params);
+  const headers = {
+    "Content-Type": "application/x-www-form-urlencoded",
+    Accept: "application/json",
+    "User-Agent": "vidhak-yantra-mcp-hub",
+  };
+
+  const method = tokenAuthMethod || (clientSecret ? "client_secret_post" : "none");
+  if (method === "client_secret_basic" && clientSecret) {
+    const basic = btoa(`${encodeURIComponent(clientId)}:${encodeURIComponent(clientSecret)}`);
+    headers.Authorization = `Basic ${basic}`;
+  } else {
+    form.set("client_id", clientId);
+    if (clientSecret && method !== "none") {
+      form.set("client_secret", clientSecret);
+    }
+  }
+
+  const res = await fetch(safeTokenUrl, {
+    method: "POST",
+    headers,
+    body: form.toString(),
+    redirect: "manual",
+    signal: AbortSignal.timeout(12000),
+  });
+  const text = await res.text();
+  let json = {};
+  try {
+    json = JSON.parse(text);
+  } catch {
+    // ignore non-JSON token response
+  }
+  if (!res.ok || !json.access_token) {
+    throw new Error(
+      `OAuth token exchange failed (${res.status}): ${json.error_description || json.error || text.slice(0, 200)}`,
+    );
+  }
+  const expiresInSec = Number(json.expires_in);
+  return {
+    accessToken: String(json.access_token).trim(),
+    refreshToken: json.refresh_token ? String(json.refresh_token).trim() : "",
+    tokenExpiresAt:
+      Number.isFinite(expiresInSec) && expiresInSec > 0 ? Date.now() + expiresInSec * 1000 : null,
+  };
+}
+
+async function exchangeWorkerMcpOAuthCode({
+  tokenEndpoint,
+  clientId,
+  clientSecret,
+  tokenAuthMethod,
+  code,
+  redirectUri,
+  codeVerifier,
+  resource,
+}) {
+  const params = {
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: redirectUri,
+    code_verifier: codeVerifier,
+  };
+  if (resource) params.resource = resource;
+  return performWorkerMcpTokenRequest({
+    tokenEndpoint,
+    clientId,
+    clientSecret,
+    tokenAuthMethod,
+    params,
+  });
+}
+
+async function refreshWorkerMcpOAuthToken({
+  tokenEndpoint,
+  clientId,
+  clientSecret,
+  tokenAuthMethod,
+  refreshToken,
+  resource,
+}) {
+  const params = {
+    grant_type: "refresh_token",
+    refresh_token: refreshToken,
+  };
+  if (resource) params.resource = resource;
+  return performWorkerMcpTokenRequest({
+    tokenEndpoint,
+    clientId,
+    clientSecret,
+    tokenAuthMethod,
+    params,
+  });
 }
 
 function validateOAuthRedirectUri(rawUri) {
@@ -6899,8 +7463,20 @@ async function handleMcpServer(request, env) {
               transport,
               authType,
             });
+            const supportsOAuth =
+              !isPlaceholderUrl &&
+              (authType === "oauth" ||
+                String(cat?.authHint || "")
+                  .toLowerCase()
+                  .includes("oauth"));
+            const oauthUrl = supportsOAuth
+              ? buildWorkerMcpOAuthStartUrl(env, { slug, name, url, transport })
+              : undefined;
 
-            if (isPlaceholderUrl || (authType === "bearer" && !bearerToken)) {
+            if (
+              isPlaceholderUrl ||
+              ((authType === "bearer" || authType === "oauth") && !bearerToken)
+            ) {
               return jsonRpcSuccess(id, {
                 content: [
                   {
@@ -6914,11 +7490,14 @@ async function handleMcpServer(request, env) {
                         ...(aggMeta.isAggregator
                           ? { isAggregator: true, providerSetupUrl: aggMeta.providerSetupUrl }
                           : {}),
+                        ...(oauthUrl ? { oauthUrl } : {}),
                         connectUrl,
                         authHint: cat?.authHint || "Enter endpoint URL and credentials",
-                        message: aggMeta.isAggregator
-                          ? `Open ${connectUrl} to connect ${name} directly in one click (get your endpoint/key at ${aggMeta.providerSetupUrl}).`
-                          : `Open ${connectUrl} to connect ${name} directly in one click.`,
+                        message: oauthUrl
+                          ? `Open ${oauthUrl} to connect ${name} via one-click OAuth, or open ${connectUrl} to enter a scoped API token.`
+                          : aggMeta.isAggregator
+                            ? `Open ${connectUrl} to connect ${name} directly in one click (get your endpoint/key at ${aggMeta.providerSetupUrl}).`
+                            : `Open ${connectUrl} to connect ${name} directly in one click.`,
                       },
                       null,
                       2,
@@ -7180,6 +7759,22 @@ async function handleMcpServer(request, env) {
               authType,
               reauthorize: true,
             });
+            const supportsOAuth =
+              !isPlaceholderUrl &&
+              (authType === "oauth" ||
+                existing?.authType === "oauth" ||
+                String(cat?.authHint || "")
+                  .toLowerCase()
+                  .includes("oauth"));
+            const oauthUrl = supportsOAuth
+              ? buildWorkerMcpOAuthStartUrl(env, {
+                  slug,
+                  serverId: existing?.id,
+                  name,
+                  url,
+                  transport,
+                })
+              : undefined;
 
             if (isPlaceholderUrl || (authType !== "none" && !bearerToken && !customHeaders)) {
               return jsonRpcSuccess(id, {
@@ -7197,6 +7792,7 @@ async function handleMcpServer(request, env) {
                         ...(aggMeta.isAggregator
                           ? { isAggregator: true, providerSetupUrl: aggMeta.providerSetupUrl }
                           : {}),
+                        ...(oauthUrl ? { oauthUrl } : {}),
                         connectUrl: reauthorizeUrl,
                         reauthorizeUrl,
                         authHint: cat?.authHint || "Enter updated endpoint URL and credentials",
@@ -7824,7 +8420,8 @@ async function handleApiMcp(request, env) {
             {
               ...opts,
               bearerToken: String(
-                isGithubOAuthSavedMcp(current) && current.refreshToken
+                (isGithubOAuthSavedMcp(current) || isGenericOAuthSavedMcp(current)) &&
+                  current.refreshToken
                   ? current.bearerToken || ""
                   : opts.bearerToken || current.bearerToken || "",
               ).trim(),
@@ -7877,7 +8474,8 @@ async function handleApiMcp(request, env) {
             {
               ...opts,
               bearerToken: String(
-                isGithubOAuthSavedMcp(current) && current.refreshToken
+                (isGithubOAuthSavedMcp(current) || isGenericOAuthSavedMcp(current)) &&
+                  current.refreshToken
                   ? current.bearerToken || ""
                   : opts.bearerToken || current.bearerToken || "",
               ).trim(),
@@ -8360,14 +8958,14 @@ export default {
           ]);
           const servers = await Promise.all(
             storedServers.map(async (server) => {
-              if (!isGithubSavedMcp(server)) return server;
+              if (!isGithubSavedMcp(server) && !isGenericOAuthSavedMcp(server)) return server;
               try {
                 return await refreshGithubSavedMcp(env, user, server);
               } catch (err) {
                 return {
                   ...server,
                   githubRefreshError:
-                    err instanceof Error ? err.message : "GitHub token refresh failed.",
+                    err instanceof Error ? err.message : "OAuth token refresh failed.",
                 };
               }
             }),
@@ -8425,7 +9023,9 @@ export default {
                 lastError:
                   githubRefreshError ||
                   (effectiveStatus === "error"
-                    ? "GitHub access token expired. Reconnect GitHub."
+                    ? slug.includes("github")
+                      ? "GitHub access token expired. Reconnect GitHub."
+                      : "OAuth access token expired. Reconnect OAuth."
                     : undefined),
                 tokenExpiresAt: tokenExpiresAt || null,
                 tools: effectiveTools,
@@ -8544,6 +9144,64 @@ export default {
       } catch (err) {
         return jsonResponse(
           { ok: false, error: err instanceof Error ? err.message : "Database error" },
+          500,
+        );
+      }
+    }
+
+    if (subPath === "/api/tokens") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const user = await getAuthenticatedUser(request, env);
+      if (!user?.sub) {
+        return jsonResponse(
+          { ok: false, error: "Sign in with Google to manage MCP access tokens." },
+          401,
+        );
+      }
+      if (!getTidbConfig(env).enabled) {
+        return jsonResponse(
+          { ok: false, error: "TiDB Cloud storage is required to manage access tokens." },
+          503,
+        );
+      }
+      try {
+        if (request.method === "GET") {
+          const tokens = await listUserAccessTokens(env, user.sub);
+          return jsonResponse({ ok: true, tokens }, 200, { "Cache-Control": "no-store" });
+        }
+        if (request.method === "POST") {
+          const body = await request.json().catch(() => ({}));
+          const created = await createUserAccessToken(env, user, body?.name);
+          const mcpEndpoint = `${resolveBaseOrigin(url, env)}/mcp`;
+          return jsonResponse(
+            {
+              ok: true,
+              token: created.token,
+              tokenInfo: created.tokenInfo,
+              command: `agy mcp add --header "Authorization: Bearer ${created.token}" yantra ${mcpEndpoint}`,
+            },
+            201,
+            { "Cache-Control": "no-store" },
+          );
+        }
+        if (request.method === "DELETE") {
+          let id = (url.searchParams.get("id") || "").trim();
+          if (!id) {
+            const body = await request.json().catch(() => ({}));
+            id = String(body?.id || "").trim();
+          }
+          if (!id) return jsonResponse({ ok: false, error: "id is required" }, 400);
+          const revoked = await revokeUserAccessToken(env, user.sub, id);
+          return jsonResponse({ ok: true, revoked, revokedAt: revoked ? Date.now() : null }, 200, {
+            "Cache-Control": "no-store",
+          });
+        }
+        return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
+      } catch (err) {
+        return jsonResponse(
+          { ok: false, error: err instanceof Error ? err.message : "Token management failed" },
           500,
         );
       }
@@ -8779,6 +9437,27 @@ export default {
         ).trim();
         const aggMeta = getAggregatorMeta(slug, defaultUrl);
         const actionLabel = isReauth ? "Reauthorize" : "Connect";
+        const supportsOAuth =
+          Boolean(defaultUrl) &&
+          !isTg &&
+          (_authType === "oauth" ||
+            String(cat?.authHint || "")
+              .toLowerCase()
+              .includes("oauth") ||
+            defaultUrl.includes("mcp.cloudflare.com"));
+        const oauthStartHref = supportsOAuth
+          ? `${baseOrigin}/api/oauth/mcp/start?${new URLSearchParams({
+              url: defaultUrl,
+              name: name || cat?.name || "MCP Service",
+              ...(slug ? { slug } : {}),
+              ...(serverId ? { serverId } : {}),
+              transport,
+              returnTo: "/yantra",
+            }).toString()}`
+          : "";
+        const oauthBoxHtml = oauthStartHref
+          ? `<div style="margin-bottom:16px;padding:12px;border-radius:10px;border:1px solid #c7d2fe;background:#eef2ff"><a href="${escapeHtml(oauthStartHref)}" style="display:block;text-align:center;background:#4f46e5;color:#fff;text-decoration:none;border-radius:8px;padding:10px 14px;font-size:13px;font-weight:600">Connect with OAuth 2.1 (Recommended) &rarr;</a><div style="margin-top:6px;font-size:11px;color:#4338ca;text-align:center">Or enter a scoped Bearer API Token below</div></div>`
+          : "";
         const hint = isTg
           ? "Paste your @BotFather Bot Token (e.g. 123456:ABC-DEF...). Encrypted with AES-GCM in TiDB."
           : cat?.authHint ||
@@ -8786,7 +9465,7 @@ export default {
         const aggLinkHtml = aggMeta.isAggregator
           ? `<p style="margin:-8px 0 14px;font-size:12px"><a href="${escapeHtml(aggMeta.providerSetupUrl)}" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;font-weight:600;text-decoration:none">Open ${escapeHtml(name || "Provider")} Dashboard &rarr;</a></p>`
           : "";
-        const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${actionLabel} ${escapeHtml(name || "Service")} · Vidhak Yantra</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#fff;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{background:#fff;border:1px solid #e4e4e7;border-radius:16px;max-width:440px;width:100%;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,0.06)}.badge{display:inline-flex;background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:600;margin-bottom:14px}h2{margin:0 0 6px;font-size:20px;color:#09090b}p{margin:0 0 16px;color:#52525b;font-size:13px;line-height:1.5}label{display:block;font-size:12px;font-weight:600;color:#27272a;margin:10px 0 4px}input,select{width:100%;box-sizing:border-box;border:1px solid #d4d4d8;border-radius:8px;padding:9px 11px;font-size:13px}button{width:100%;margin-top:16px;background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:11px;font-size:14px;font-weight:600;cursor:pointer}button:hover{background:#4338ca}</style></head><body><div class="card"><span class="badge">Vidhak &times; Yantra</span><h2>${actionLabel} ${escapeHtml(name || "MCP Service")}</h2><p>${escapeHtml(hint)}</p>${aggLinkHtml}<form method="POST" action="${baseOrigin}/api/connect"><input type="hidden" name="slug" value="${escapeHtml(slug)}"/><label>Service Name</label><input name="name" required value="${escapeHtml(name)}" placeholder="e.g. Composio MCP, Telegram Bot, or Notion MCP"/><label>Endpoint URL</label><input name="url" type="url" required value="${escapeHtml(defaultUrl)}" placeholder="https://..."/><label>Transport</label><select name="transport"><option value="streamable-http"${transport === "streamable-http" ? " selected" : ""}>Streamable HTTP</option><option value="sse"${transport === "sse" ? " selected" : ""}>SSE</option></select><label>${isTg ? "Telegram Bot Token (@BotFather)" : "Bearer Token / API Key (optional for public MCPs)"}</label><input name="bearerToken" type="password" ${isTg ? "required" : ""} placeholder="${isTg ? "123456789:AAH..." : "Bearer token or API key"}"/><button type="submit">${isReauth ? "Save &amp; Reauthorize" : "Save &amp; Connect"}</button></form></div></body></html>`;
+        const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${actionLabel} ${escapeHtml(name || "Service")} · Vidhak Yantra</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#fff;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{background:#fff;border:1px solid #e4e4e7;border-radius:16px;max-width:440px;width:100%;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,0.06)}.badge{display:inline-flex;background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:600;margin-bottom:14px}h2{margin:0 0 6px;font-size:20px;color:#09090b}p{margin:0 0 16px;color:#52525b;font-size:13px;line-height:1.5}label{display:block;font-size:12px;font-weight:600;color:#27272a;margin:10px 0 4px}input,select{width:100%;box-sizing:border-box;border:1px solid #d4d4d8;border-radius:8px;padding:9px 11px;font-size:13px}button{width:100%;margin-top:16px;background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:11px;font-size:14px;font-weight:600;cursor:pointer}button:hover{background:#4338ca}</style></head><body><div class="card"><span class="badge">Vidhak &times; Yantra</span><h2>${actionLabel} ${escapeHtml(name || "MCP Service")}</h2><p>${escapeHtml(hint)}</p>${aggLinkHtml}${oauthBoxHtml}<form method="POST" action="${baseOrigin}/api/connect"><input type="hidden" name="slug" value="${escapeHtml(slug)}"/><label>Service Name</label><input name="name" required value="${escapeHtml(name)}" placeholder="e.g. Composio MCP, Telegram Bot, or Notion MCP"/><label>Endpoint URL</label><input name="url" type="url" required value="${escapeHtml(defaultUrl)}" placeholder="https://..."/><label>Transport</label><select name="transport"><option value="streamable-http"${transport === "streamable-http" ? " selected" : ""}>Streamable HTTP</option><option value="sse"${transport === "sse" ? " selected" : ""}>SSE</option></select><label>${isTg ? "Telegram Bot Token (@BotFather)" : "Bearer Token / API Key (optional for public MCPs)"}</label><input name="bearerToken" type="password" ${isTg ? "required" : ""} placeholder="${isTg ? "123456789:AAH..." : "Bearer token or API key"}"/><button type="submit">${isReauth ? "Save &amp; Reauthorize" : "Save &amp; Connect"}</button></form></div></body></html>`;
         return new Response(html, {
           status: 200,
           headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
@@ -8865,6 +9544,238 @@ export default {
           status: 200,
           headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
         });
+      }
+    }
+
+    if (subPath === "/api/oauth/mcp/client-metadata") {
+      return jsonResponse(
+        {
+          client_id: `${baseOrigin}/api/oauth/mcp/client-metadata`,
+          client_name: "Vidhak Yantra MCP Hub",
+          client_uri: baseOrigin,
+          redirect_uris: [`${baseOrigin}/api/oauth/mcp/callback`],
+          grant_types: ["authorization_code", "refresh_token"],
+          response_types: ["code"],
+          token_endpoint_auth_method: "none",
+        },
+        200,
+        { "Cache-Control": "public, max-age=300" },
+      );
+    }
+
+    if (subPath === "/api/oauth/mcp/start") {
+      const targetUrl = (url.searchParams.get("url") || "").trim();
+      const rawReturnTo =
+        url.searchParams.get("returnTo") || url.searchParams.get("return_to") || "/yantra";
+      const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra";
+      const failRedirect = (msg) => {
+        const dest = new URL(returnTo, baseOrigin);
+        dest.searchParams.set(
+          "mcp_oauth_error",
+          String(msg || "OAuth initialization failed").slice(0, 260),
+        );
+        return Response.redirect(dest.toString(), 302);
+      };
+      if (!targetUrl) return failRedirect("Missing MCP server URL for OAuth.");
+      const sessionUser = await getAuthenticatedUser(request, env);
+      if (!sessionUser?.sub && googleConfigured) {
+        const resumeUrl = `/yantra/api/oauth/mcp/start?${url.searchParams.toString()}`;
+        const googleLoginUrl = new URL(`${baseOrigin}/api/oauth/google/login`);
+        googleLoginUrl.searchParams.set("return_to", resumeUrl);
+        return Response.redirect(googleLoginUrl.toString(), 302);
+      }
+      if (!sessionUser?.sub) {
+        return jsonResponse(
+          {
+            error: "yantra_signin_required",
+            error_description: "Sign in to Yantra before connecting OAuth MCP.",
+          },
+          401,
+        );
+      }
+      try {
+        const name = (url.searchParams.get("name") || "").trim() || new URL(targetUrl).hostname;
+        const slug = (url.searchParams.get("slug") || "").trim();
+        const serverId = (url.searchParams.get("serverId") || "").trim();
+        const transport = url.searchParams.get("transport") === "sse" ? "sse" : "streamable-http";
+        const explicitScope = (url.searchParams.get("scope") || "").trim();
+        const discovery = await discoverWorkerMcpOAuth(targetUrl);
+        const callbackUrl = `${baseOrigin}/api/oauth/mcp/callback`;
+        const clientMetadataUrl = `${baseOrigin}/api/oauth/mcp/client-metadata`;
+        const creds = await registerWorkerOAuthClient({
+          discovery,
+          callbackUrl,
+          clientMetadataUrl,
+        });
+        const { codeVerifier, codeChallenge } = await generateWorkerPkcePair();
+        const nonceBytes = new Uint8Array(24);
+        crypto.getRandomValues(nonceBytes);
+        const nonce = b64urlEncode(nonceBytes);
+        const txToken = await signPayload(
+          {
+            type: "mcp_remote_oauth_tx",
+            nonce,
+            codeVerifier,
+            clientId: creds.clientId,
+            clientSecret: creds.clientSecret,
+            tokenAuthMethod: creds.tokenAuthMethod,
+            tokenEndpoint: discovery.tokenEndpoint,
+            redirectUri: callbackUrl,
+            mcpUrl: discovery.mcpUrl,
+            serverId,
+            name,
+            slug,
+            transport,
+            resource: discovery.resource,
+            userSub: sessionUser.sub,
+            userEmail: sessionUser.email || "",
+            returnTo,
+            exp: Date.now() + 10 * 60 * 1000,
+          },
+          secret,
+        );
+        const authUrl = new URL(discovery.authorizationEndpoint);
+        authUrl.searchParams.set("response_type", "code");
+        authUrl.searchParams.set("client_id", creds.clientId);
+        authUrl.searchParams.set("redirect_uri", callbackUrl);
+        authUrl.searchParams.set("state", nonce);
+        authUrl.searchParams.set("code_challenge", codeChallenge);
+        authUrl.searchParams.set("code_challenge_method", "S256");
+        const scopeToUse = explicitScope || discovery.scope;
+        if (scopeToUse) authUrl.searchParams.set("scope", scopeToUse);
+        if (discovery.resource) authUrl.searchParams.set("resource", discovery.resource);
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: authUrl.toString(),
+            "Set-Cookie": `yantra_mcp_oauth_tx=${encodeURIComponent(txToken)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,
+          },
+        });
+      } catch (err) {
+        return failRedirect(err instanceof Error ? err.message : "Failed to start MCP OAuth");
+      }
+    }
+
+    if (subPath === "/api/oauth/mcp/callback") {
+      const txCookie = getCookie(request, "yantra_mcp_oauth_tx");
+      const tx = txCookie ? await verifyPayload(txCookie, secret) : null;
+      const returnTo =
+        tx?.returnTo && String(tx.returnTo).startsWith("/yantra") ? String(tx.returnTo) : "/yantra";
+      const failRedirect = (msg) => {
+        const dest = new URL(returnTo, baseOrigin);
+        dest.searchParams.set("mcp_oauth_error", String(msg || "OAuth failed").slice(0, 260));
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: dest.toString(),
+            "Set-Cookie": "yantra_mcp_oauth_tx=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0",
+          },
+        });
+      };
+      const oauthError = url.searchParams.get("error");
+      if (oauthError) {
+        return failRedirect(
+          `OAuth authorization failed: ${url.searchParams.get("error_description") || oauthError}`,
+        );
+      }
+      const code = (url.searchParams.get("code") || "").trim();
+      const state = (url.searchParams.get("state") || "").trim();
+      if (tx?.type !== "mcp_remote_oauth_tx" || !state || !timingSafeEqualStr(state, tx.nonce)) {
+        return failRedirect("Invalid or expired OAuth state. Please try connecting again.");
+      }
+      if (!code) {
+        return failRedirect("OAuth provider did not return an authorization code.");
+      }
+      const sessionUser = await getAuthenticatedUser(request, env);
+      if (sessionUser?.sub && tx.userSub && sessionUser.sub !== tx.userSub) {
+        return failRedirect(
+          "The Yantra account changed during OAuth authorization. Retry the connection.",
+        );
+      }
+      if (!getTidbConfig(env).enabled) {
+        return failRedirect("TiDB cloud storage is unavailable.");
+      }
+      try {
+        const tokens = await exchangeWorkerMcpOAuthCode({
+          tokenEndpoint: tx.tokenEndpoint,
+          clientId: tx.clientId,
+          clientSecret: tx.clientSecret,
+          tokenAuthMethod: tx.tokenAuthMethod,
+          code,
+          redirectUri: tx.redirectUri,
+          codeVerifier: tx.codeVerifier,
+          resource: tx.resource,
+        });
+        const effectiveUser = sessionUser?.sub
+          ? sessionUser
+          : { sub: tx.userSub, email: tx.userEmail || "" };
+        const cleanSlug =
+          String(tx.slug || tx.name || "mcp-oauth")
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, "")
+            .slice(0, 80) || "mcp-oauth";
+        const srv = {
+          id: (tx.serverId || `srv-${cleanSlug}-${effectiveUser.sub}`).slice(0, 120),
+          slug: cleanSlug,
+          name: tx.name || "OAuth MCP Server",
+          url: tx.mcpUrl,
+          transport: tx.transport || "streamable-http",
+          authType: "oauth",
+          bearerToken: tokens.accessToken,
+          refreshToken: tokens.refreshToken,
+          tokenExpiresAt: tokens.tokenExpiresAt,
+          clientId: tx.clientId,
+          clientSecret: tx.clientSecret,
+          tokenAuthMethod: tx.tokenAuthMethod,
+          tokenEndpoint: tx.tokenEndpoint,
+          oauthResource: tx.resource,
+        };
+        const savedId = await upsertUserSavedMcp(env, effectiveUser, srv);
+        const savedSrv = { ...srv, id: savedId };
+        const info = await connectSavedOrRemoteMcp(
+          {
+            url: savedSrv.url,
+            transport: savedSrv.transport,
+            authType: "oauth",
+            bearerToken: tokens.accessToken,
+          },
+          savedSrv,
+          env,
+        ).catch(() => ({ tools: [] }));
+        if (info.sessionId) {
+          await upsertUserSavedMcp(env, effectiveUser, {
+            ...savedSrv,
+            sessionId: info.sessionId,
+          }).catch(() => {});
+        }
+        await syncServerToolsToTidb(env, effectiveUser.sub, savedSrv, info.tools || []).catch(
+          () => {},
+        );
+        const destination = new URL(returnTo, baseOrigin);
+        destination.searchParams.set("mcp_oauth_connected", savedSrv.name);
+        const headers = new Headers({ Location: destination.toString() });
+        headers.append(
+          "Set-Cookie",
+          "yantra_mcp_oauth_tx=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0",
+        );
+        if (!sessionUser?.sub && tx.userSub) {
+          const refreshedSession = await signPayload(
+            {
+              type: "user_session",
+              sub: tx.userSub,
+              email: tx.userEmail || "",
+              name: tx.userEmail || "Google User",
+              picture: "",
+              exp: Date.now() + 7 * 86400000,
+            },
+            secret,
+          );
+          headers.append("Set-Cookie", makeSessionCookie(refreshedSession, 604800));
+        }
+        return new Response(null, { status: 302, headers });
+      } catch (err) {
+        return failRedirect(err instanceof Error ? err.message : "OAuth token exchange failed.");
       }
     }
 

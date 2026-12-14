@@ -2,7 +2,7 @@ export type McpTransport = "streamable-http" | "sse";
 
 export type McpConnectionStatus = "disconnected" | "connecting" | "connected" | "error";
 
-export type McpAuthType = "none" | "bearer" | "custom-headers";
+export type McpAuthType = "none" | "bearer" | "custom-headers" | "oauth";
 
 export interface McpTool {
   name: string;
@@ -44,10 +44,16 @@ export interface McpServerConfig {
   transport: McpTransport;
   authType: McpAuthType;
   bearerToken?: string;
+  refreshToken?: string;
   customHeaders?: Record<string, string>;
   cloudManaged?: boolean;
   hasCredentials?: boolean;
   tokenExpiresAt?: number | null;
+  oauthClientId?: string;
+  oauthClientSecret?: string;
+  oauthTokenAuthMethod?: string;
+  oauthTokenEndpoint?: string;
+  oauthResource?: string;
   status: McpConnectionStatus;
   sessionId?: string;
   serverInfo?: McpServerInfo;

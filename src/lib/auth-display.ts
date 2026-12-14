@@ -26,6 +26,13 @@ const AUTH_DISPLAY_MAP: Record<McpAuthType, AuthDisplayInfo> = {
     badgeClass: "border-info/30 bg-info/10 text-info",
     description: "Sends custom HTTP headers (e.g. X-API-Key) on every request",
   },
+  oauth: {
+    label: "OAuth 2.1 (Auto-Discover)",
+    shortLabel: "OAuth 2.1",
+    badgeClass: "border-indigo-200 bg-indigo-50 text-indigo-700",
+    description:
+      "One-click OAuth 2.1 + PKCE login (supports Cloudflare MCP and standard OAuth servers)",
+  },
 };
 
 export function getAuthDisplay(authType: McpAuthType | undefined): AuthDisplayInfo {

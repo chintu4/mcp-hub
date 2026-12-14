@@ -7,12 +7,13 @@ import {
 } from "@/lib/mcp-client";
 import { timingSafeEqualStr, verifyPayload } from "@/lib/oauth";
 import { assertSafeRemoteUrl, UnsafeUrlError } from "@/lib/url-safety";
+import type { McpAuthType } from "@/types/mcp";
 
 interface McpActionBody {
   action: "connect" | "disconnect" | "call-tool";
   url: string;
   transport?: "streamable-http" | "sse";
-  authType?: "none" | "bearer" | "custom-headers";
+  authType?: McpAuthType;
   protocolVersion?: string;
   bearerToken?: string;
   customHeaders?: Record<string, string>;

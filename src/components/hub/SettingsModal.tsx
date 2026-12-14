@@ -1,8 +1,19 @@
 "use client";
 
-import { Activity, KeyRound, Plus, RefreshCw, ShieldCheck, Trash2, Users } from "lucide-react";
+import {
+  Activity,
+  Check,
+  Copy,
+  KeyRound,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Terminal,
+  Trash2,
+  Users,
+} from "lucide-react";
 import type React from "react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import type {
@@ -12,12 +23,15 @@ import type {
   OrgApiKeyItem,
   OrgItem,
   OrgMember,
+  PersonalAccessTokenItem,
 } from "@/types/hub-ui";
+
+export type SettingsTab = "observability" | "b2b" | "tokens";
 
 export interface SettingsModalProps {
   onClose: () => void;
-  settingsTab: "observability" | "b2b";
-  setSettingsTab: (tab: "observability" | "b2b") => void;
+  settingsTab: SettingsTab;
+  setSettingsTab: (tab: SettingsTab) => void;
   settingsError: string | null;
   settingsLoading: boolean;
   authState: AuthState | null;
@@ -36,6 +50,14 @@ export interface SettingsModalProps {
   onRevokeKey: (keyId: string) => void;
   onAddMember: (email: string, role: "member" | "admin" | "viewer") => Promise<boolean>;
   orgMembers: OrgMember[];
+  accessTokens: PersonalAccessTokenItem[];
+  createdAccessToken: string | null;
+  createdAccessCommand: string | null;
+  tokensLoading: boolean;
+  tokensError: string | null;
+  onRefreshAccessTokens: () => void;
+  onCreateAccessToken: (name: string) => Promise<boolean>;
+  onRevokeAccessToken: (tokenId: string) => Promise<void> | void;
 }
 
 /**
@@ -65,6 +87,14 @@ export default function SettingsModal(props: SettingsModalProps) {
     onRevokeKey,
     onAddMember,
     orgMembers,
+    accessTokens,
+    createdAccessToken,
+    createdAccessCommand,
+    tokensLoading,
+    tokensError,
+    onRefreshAccessTokens,
+    onCreateAccessToken,
+    onRevokeAccessToken,
   } = props;
 
   const [newOrgName, setNewOrgName] = useState("");
@@ -72,29 +102,87 @@ export default function SettingsModal(props: SettingsModalProps) {
   const [newKeyRole, setNewKeyRole] = useState<"member" | "admin" | "viewer">("member");
   const [newMemberEmail, setNewMemberEmail] = useState("");
   const [newMemberRole, setNewMemberRole] = useState<"member" | "admin" | "viewer">("member");
+  const [newTokenName, setNewTokenName] = useState("");
+  const [creatingToken, setCreatingToken] = useState(false);
+  const [revokingTokenId, setRevokingTokenId] = useState<string | null>(null);
+  const [copiedTarget, setCopiedTarget] = useState<"token" | "command" | "template" | null>(null);
+  const copyResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const obsTabId = useId();
   const b2bTabId = useId();
+  const tokensTabId = useId();
   const obsPanelId = useId();
   const b2bPanelId = useId();
+  const tokensPanelId = useId();
   const obsSwitchLabelId = useId();
   const obsTabRef = useRef<HTMLButtonElement | null>(null);
   const b2bTabRef = useRef<HTMLButtonElement | null>(null);
+  const tokensTabRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyResetTimerRef.current) clearTimeout(copyResetTimerRef.current);
+    };
+  }, []);
 
   const returnToPath = typeof window !== "undefined" ? window.location.pathname || "/" : "/";
+  const mcpEndpointUrl =
+    typeof window !== "undefined" && !window.location.hostname.includes("vidhak.com")
+      ? `${window.location.origin}/yantra/mcp`
+      : "https://vidhak.com/yantra/mcp";
+  const resolvedCommand =
+    createdAccessCommand ||
+    (createdAccessToken
+      ? `agy mcp add --header "Authorization: Bearer ${createdAccessToken}" yantra ${mcpEndpointUrl}`
+      : "");
+  const templateCommand = `agy mcp add --header "Authorization: Bearer YOUR_TOKEN" yantra ${mcpEndpointUrl}`;
 
-  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-      e.preventDefault();
-      const next = settingsTab === "observability" ? "b2b" : "observability";
-      setSettingsTab(next);
-      (next === "observability" ? obsTabRef : b2bTabRef).current?.focus();
+  const copyText = async (value: string, target: "token" | "command" | "template") => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedTarget(target);
+      if (copyResetTimerRef.current) clearTimeout(copyResetTimerRef.current);
+      copyResetTimerRef.current = setTimeout(() => setCopiedTarget(null), 1800);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts; text remains selectable.
     }
   };
 
+  const formatTimestamp = (ts: number | null) => {
+    if (!ts) return "Never used";
+    try {
+      return new Date(ts).toLocaleString();
+    } catch {
+      return String(ts);
+    }
+  };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    const order: SettingsTab[] = ["tokens", "observability", "b2b"];
+    const refMap: Record<SettingsTab, React.RefObject<HTMLButtonElement | null>> = {
+      tokens: tokensTabRef,
+      observability: obsTabRef,
+      b2b: b2bTabRef,
+    };
+    const idx = order.indexOf(settingsTab);
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      const next = order[(idx + 1) % order.length];
+      setSettingsTab(next);
+      refMap[next].current?.focus();
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      const next = order[(idx - 1 + order.length) % order.length];
+      setSettingsTab(next);
+      refMap[next].current?.focus();
+    }
+  };
+
+  const activeError = settingsTab === "tokens" ? tokensError : settingsError;
+
   return (
     <Modal
-      title="Yantra Settings & Observability"
+      title="Yantra Settings & Access Tokens"
       icon={<ShieldCheck className="h-5 w-5 shrink-0 text-indigo-600" aria-hidden="true" />}
       onClose={onClose}
       className="max-w-3xl"
@@ -105,6 +193,26 @@ export default function SettingsModal(props: SettingsModalProps) {
         aria-label="Settings sections"
         className="flex gap-4 overflow-x-auto border-b border-zinc-200 bg-white px-6 pt-3"
       >
+        <button
+          ref={tokensTabRef}
+          id={tokensTabId}
+          type="button"
+          role="tab"
+          aria-selected={settingsTab === "tokens"}
+          tabIndex={settingsTab === "tokens" ? 0 : -1}
+          onClick={() => setSettingsTab("tokens")}
+          onKeyDown={handleTabKeyDown}
+          className={`shrink-0 border-b-2 pb-2.5 text-xs font-semibold transition-colors ${
+            settingsTab === "tokens"
+              ? "border-indigo-600 text-indigo-600"
+              : "border-transparent text-zinc-500 hover:text-zinc-800"
+          }`}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+            Access Tokens
+          </span>
+        </button>
         <button
           ref={obsTabRef}
           id={obsTabId}
@@ -148,12 +256,12 @@ export default function SettingsModal(props: SettingsModalProps) {
       </div>
 
       <div className="space-y-5 px-6 pb-6">
-        {settingsError && (
+        {activeError && (
           <div
             role="alert"
             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800"
           >
-            <span>{settingsError}</span>
+            <span>{activeError}</span>
             {authState && !authState.authenticated && authState.googleConfigured && (
               <a
                 href={`${apiBase}/oauth/google/login?return_to=${encodeURIComponent(returnToPath)}`}
@@ -164,6 +272,231 @@ export default function SettingsModal(props: SettingsModalProps) {
             )}
           </div>
         )}
+
+        <div
+          id={tokensPanelId}
+          role="tabpanel"
+          aria-labelledby={tokensTabId}
+          hidden={settingsTab !== "tokens"}
+          className={settingsTab === "tokens" ? "space-y-5" : "hidden"}
+        >
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="flex items-center gap-1.5 text-sm font-semibold text-zinc-900">
+                  <Terminal className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                  Authenticate agy &amp; CLI Agents
+                </h2>
+                <p className="mt-1 text-xs text-zinc-600">
+                  Generate a personal access token to connect <code className="font-mono">agy</code>{" "}
+                  or any MCP client directly to your Yantra account with a Bearer header.
+                </p>
+              </div>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-950 px-3 py-2 text-zinc-100">
+              <code className="select-all overflow-x-auto whitespace-nowrap font-mono text-[11px] text-indigo-200">
+                {templateCommand}
+              </code>
+              <button
+                type="button"
+                onClick={() => copyText(templateCommand, "template")}
+                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-800"
+              >
+                {copiedTarget === "template" ? (
+                  <>
+                    <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" aria-hidden="true" />
+                    Copy
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (creatingToken) return;
+              setCreatingToken(true);
+              try {
+                const ok = await onCreateAccessToken(newTokenName.trim() || "Agent Token");
+                if (ok) setNewTokenName("");
+              } finally {
+                setCreatingToken(false);
+              }
+            }}
+            className="flex flex-wrap gap-2"
+          >
+            <input
+              type="text"
+              aria-label="Access token label"
+              value={newTokenName}
+              onChange={(e) => setNewTokenName(e.target.value)}
+              placeholder="Token label (e.g. My Laptop agy)"
+              maxLength={120}
+              className="min-w-48 flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              disabled={creatingToken}
+              className="bg-indigo-600 text-white hover:bg-indigo-500"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              {creatingToken ? "Generating..." : "Generate Token"}
+            </Button>
+          </form>
+
+          {createdAccessToken && (
+            <div
+              role="status"
+              className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-950"
+            >
+              <p className="font-semibold text-emerald-900">
+                Token generated — copy it now (shown once for security):
+              </p>
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-2">
+                <code className="select-all break-all font-mono text-[11px] text-zinc-900">
+                  {createdAccessToken}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => copyText(createdAccessToken, "token")}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                >
+                  {copiedTarget === "token" ? (
+                    <>
+                      <Check className="h-3 w-3" aria-hidden="true" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3 w-3" aria-hidden="true" />
+                      Copy Token
+                    </>
+                  )}
+                </button>
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-medium text-emerald-900">
+                  Run this command to add Yantra to agy:
+                </p>
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100">
+                  <code className="select-all break-all font-mono text-[11px] text-emerald-300">
+                    {resolvedCommand}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => copyText(resolvedCommand, "command")}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-100 hover:bg-zinc-800"
+                  >
+                    {copiedTarget === "command" ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" aria-hidden="true" />
+                        Copy Command
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold text-zinc-700">
+                Your Access Tokens ({accessTokens.filter((t) => !t.revokedAt).length} active)
+              </h2>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onRefreshAccessTokens}
+                disabled={tokensLoading}
+                className="h-7 text-xs"
+              >
+                <RefreshCw
+                  className={`h-3 w-3 ${tokensLoading ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                Refresh
+              </Button>
+            </div>
+
+            {accessTokens.length === 0 ? (
+              <div className="rounded-lg border border-zinc-200 bg-zinc-50/50 p-6 text-center text-xs text-zinc-500">
+                {tokensLoading
+                  ? "Loading access tokens..."
+                  : "No personal access tokens yet. Generate one above to connect agy."}
+              </div>
+            ) : (
+              <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                {accessTokens.map((tok) => (
+                  <div
+                    key={tok.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-zinc-900">
+                          {tok.name || "Agent Token"}
+                        </span>
+                        <code className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] text-zinc-600">
+                          {tok.tokenPrefix}...
+                        </code>
+                        {tok.revokedAt ? (
+                          <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-medium text-rose-700">
+                            Revoked
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+                            Active
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-zinc-500">
+                        Created {formatTimestamp(tok.createdAt)} &middot; Last used:{" "}
+                        {formatTimestamp(tok.lastUsedAt)}
+                        {tok.revokedAt ? ` · Revoked ${formatTimestamp(tok.revokedAt)}` : ""}
+                      </p>
+                    </div>
+
+                    {!tok.revokedAt && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={revokingTokenId === tok.id}
+                        aria-label={`Revoke access token ${tok.name || tok.tokenPrefix}`}
+                        onClick={async () => {
+                          setRevokingTokenId(tok.id);
+                          try {
+                            await onRevokeAccessToken(tok.id);
+                          } finally {
+                            setRevokingTokenId(null);
+                          }
+                        }}
+                        className="h-7 border-rose-200 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                      >
+                        <Trash2 className="h-3 w-3" aria-hidden="true" />
+                        {revokingTokenId === tok.id ? "Revoking..." : "Revoke"}
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
 
         <div
           id={obsPanelId}

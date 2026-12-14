@@ -4,6 +4,7 @@ export type SkillTier = "weak" | "low" | "high" | "max";
 
 export interface ServerFormState {
   id?: string;
+  slug?: string;
   name: string;
   description: string;
   category: string;
@@ -44,6 +45,15 @@ export interface OrgApiKeyItem {
   role: string;
   revokedAt: number | null;
   createdAt: number;
+}
+
+export interface PersonalAccessTokenItem {
+  id: string;
+  name: string;
+  tokenPrefix: string;
+  createdAt: number;
+  lastUsedAt: number | null;
+  revokedAt: number | null;
 }
 
 export interface AuditLogItem {

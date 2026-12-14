@@ -2005,6 +2005,233 @@ async function runTests() {
     assert.equal(landingSection.includes("open-feedback-modal"), false);
     assert.equal(hubSection.includes("open-feedback-modal"), true);
     assert.equal(indexHtml.includes('id="fbEmail"'), false);
+    assert.equal(landingSection.includes("open-tokens-modal"), false);
+    assert.equal(hubSection.includes("open-tokens-modal"), true);
+    assert.equal(hubSection.includes('id="tokensModal"'), true);
+    assert.equal(hubSection.includes("https://vidhak.com/yantra/mcp"), true);
+  }
+
+  // 18. Personal access tokens (/api/tokens) generate, list, authenticate /yantra/mcp for agy, and revoke
+  {
+    const storedTokens = new Map();
+    const { workerExport, signPayload, getSigningSecret } = loadWorkerHarness({
+      fetchImpl: async (url, init = {}) => {
+        const u = String(url);
+        if (!u.includes("/v1beta/sql")) {
+          throw new Error(`Unexpected fetch URL in token test: ${u}`);
+        }
+        const body = JSON.parse(init.body || "{}");
+        const query = String(body.query || "");
+        if (/SELECT COUNT\(\*\) AS active_count/i.test(query)) {
+          const activeCount = Array.from(storedTokens.values()).filter((t) => !t.revoked_at).length;
+          return new Response(
+            JSON.stringify({ types: [{ name: "active_count" }], rows: [[activeCount]] }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (/INSERT INTO .*user_access_tokens/i.test(query)) {
+          const valsMatch = query.match(/VALUES\s*\(([\s\S]*)\)/i);
+          assert.ok(valsMatch, `Unexpected INSERT query: ${query}`);
+          const parts = valsMatch[1].split(",").map((p) => p.trim().replace(/^'|'$/g, ""));
+          const [id, userSub, userEmail, name, tokenHash, tokenPrefix, createdAt] = parts;
+          assert.equal(tokenHash.length, 64, "token_hash must be SHA-256 hex");
+          assert.equal(tokenHash.startsWith("yantra_pat_"), false, "raw token must not be stored");
+          storedTokens.set(id, {
+            id,
+            user_sub: userSub,
+            user_email: userEmail,
+            name,
+            token_hash: tokenHash,
+            token_prefix: tokenPrefix,
+            created_at: Number(createdAt),
+            last_used_at: null,
+            revoked_at: null,
+          });
+          return new Response(JSON.stringify({ types: [], rows: [], rowsAffected: 1 }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (/SELECT id, name, token_prefix, created_at, last_used_at, revoked_at/i.test(query)) {
+          const subMatch = query.match(/WHERE user_sub = '([^']*)'/i);
+          const sub = subMatch ? subMatch[1] : "";
+          const rows = Array.from(storedTokens.values())
+            .filter((t) => t.user_sub === sub)
+            .sort((a, b) => b.created_at - a.created_at)
+            .map((t) => [t.id, t.name, t.token_prefix, t.created_at, t.last_used_at, t.revoked_at]);
+          return new Response(
+            JSON.stringify({
+              types: [
+                { name: "id" },
+                { name: "name" },
+                { name: "token_prefix" },
+                { name: "created_at" },
+                { name: "last_used_at" },
+                { name: "revoked_at" },
+              ],
+              rows,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (/SELECT id, user_sub[\s\S]*FROM .*user_access_tokens/i.test(query)) {
+          const hashMatch = query.match(/token_hash = '([^']*)'/i);
+          const hash = hashMatch ? hashMatch[1] : "";
+          const found = Array.from(storedTokens.values()).find(
+            (t) => t.token_hash === hash && t.revoked_at == null,
+          );
+          return new Response(
+            JSON.stringify({
+              types: [{ name: "id" }, { name: "user_sub" }],
+              rows: found ? [[found.id, found.user_sub]] : [],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (/UPDATE .*user_access_tokens[\s\S]*SET last_used_at = (\d+)/i.test(query)) {
+          const tsMatch = query.match(/SET last_used_at = (\d+)/i);
+          const idMatch = query.match(/WHERE id = '([^']*)'/i);
+          const tok = idMatch ? storedTokens.get(idMatch[1]) : null;
+          if (tok && tsMatch) tok.last_used_at = Number(tsMatch[1]);
+          return new Response(JSON.stringify({ types: [], rows: [], rowsAffected: tok ? 1 : 0 }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (/UPDATE .*user_access_tokens[\s\S]*SET revoked_at = (\d+)/i.test(query)) {
+          const tsMatch = query.match(/SET revoked_at = (\d+)/i);
+          const idMatch = query.match(/WHERE id = '([^']*)' AND user_sub = '([^']*)'/i);
+          const tok = idMatch ? storedTokens.get(idMatch[1]) : null;
+          if (tok && tok.user_sub === idMatch[2] && tok.revoked_at == null) {
+            tok.revoked_at = Number(tsMatch[1]);
+            return new Response(JSON.stringify({ types: [], rows: [], rowsAffected: 1 }), {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            });
+          }
+          return new Response(JSON.stringify({ types: [], rows: [], rowsAffected: 0 }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response(JSON.stringify({ types: [], rows: [], rowsAffected: 1 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+    });
+
+    const tokEnv = {
+      PUBLIC_ORIGIN: "https://vidhak.com",
+      TIDB_PASSWORD: "pw",
+      GOOGLE_CLIENT_ID: "gid",
+      GOOGLE_CLIENT_SECRET: "gsec",
+    };
+    const secret = await getSigningSecret(tokEnv);
+    const sessionCookie = await signPayload(
+      {
+        type: "user_session",
+        sub: "u-tok-1",
+        email: "dev@vidhak.com",
+        name: "Dev User",
+        exp: Date.now() + 60000,
+      },
+      secret,
+    );
+    const cookieHeader = `yantra_session=${encodeURIComponent(sessionCookie)}`;
+
+    // Unauthenticated /api/tokens requests fail closed with 401
+    const unauthList = await workerExport.fetch(
+      new Request("https://vidhak.com/yantra/api/tokens", { method: "GET" }),
+      tokEnv,
+    );
+    assert.equal(unauthList.status, 401);
+
+    // Create token
+    const createRes = await workerExport.fetch(
+      new Request("https://vidhak.com/yantra/api/tokens", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookieHeader },
+        body: JSON.stringify({ name: "My Laptop agy" }),
+      }),
+      tokEnv,
+    );
+    assert.equal(createRes.status, 201);
+    const created = await createRes.json();
+    assert.equal(created.ok, true);
+    assert.ok(created.token.startsWith("yantra_pat_"));
+    assert.equal(created.tokenInfo.name, "My Laptop agy");
+    assert.equal(created.tokenInfo.revokedAt, null);
+    assert.equal(
+      created.command,
+      `agy mcp add --header "Authorization: Bearer ${created.token}" yantra https://vidhak.com/yantra/mcp`,
+    );
+
+    // List tokens does not leak raw token
+    const listRes = await workerExport.fetch(
+      new Request("https://vidhak.com/yantra/api/tokens", {
+        method: "GET",
+        headers: { Cookie: cookieHeader },
+      }),
+      tokEnv,
+    );
+    assert.equal(listRes.status, 200);
+    const listData = await listRes.json();
+    assert.equal(listData.tokens.length, 1);
+    assert.equal(listData.tokens[0].id, created.tokenInfo.id);
+    assert.equal(JSON.stringify(listData).includes(created.token), false);
+
+    // Authenticate /yantra/mcp using Bearer token (and lowercase bearer)
+    for (const scheme of ["Bearer", "bearer"]) {
+      const mcpRes = await workerExport.fetch(
+        new Request("https://vidhak.com/yantra/mcp", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `${scheme} ${created.token}`,
+          },
+          body: JSON.stringify({ jsonrpc: "2.0", id: `pat-${scheme}`, method: "tools/list" }),
+        }),
+        tokEnv,
+      );
+      assert.equal(mcpRes.status, 200);
+      const mcpBody = await mcpRes.json();
+      const toolNames = (mcpBody.result?.tools || []).map((t) => t.name);
+      assert.ok(
+        toolNames.includes("hub_list_saved_servers"),
+        "PAT should resolve userSub and expose user saved server tools",
+      );
+    }
+
+    // Revoke token
+    const revokeRes = await workerExport.fetch(
+      new Request(
+        `https://vidhak.com/yantra/api/tokens?id=${encodeURIComponent(created.tokenInfo.id)}`,
+        {
+          method: "DELETE",
+          headers: { Cookie: cookieHeader },
+        },
+      ),
+      tokEnv,
+    );
+    assert.equal(revokeRes.status, 200);
+    const revokeBody = await revokeRes.json();
+    assert.equal(revokeBody.ok, true);
+    assert.equal(revokeBody.revoked, true);
+
+    // Revoked token is immediately rejected by /yantra/mcp with 401
+    const rejectedRes = await workerExport.fetch(
+      new Request("https://vidhak.com/yantra/mcp", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${created.token}`,
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: "revoked-check", method: "tools/list" }),
+      }),
+      tokEnv,
+    );
+    assert.equal(rejectedRes.status, 401);
   }
 
   console.log("All worker/test-github-tools.mjs tests passed.");
