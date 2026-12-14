@@ -1757,6 +1757,8 @@ export default function McpHubPage() {
       <PromoLanding
         apiBase={getApiBase()}
         returnToPath={typeof window !== "undefined" ? window.location.pathname : "/"}
+        googleClientId={authState?.googleClientId}
+        onOneTapSuccess={() => loadWorkspaceContext()}
       />
     );
   }
