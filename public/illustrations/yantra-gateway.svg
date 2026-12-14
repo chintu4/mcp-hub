@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none" role="img" aria-label="Unified MCP gateway routing multiple AI agents to cloud tools and skills">
+  <defs>
+    <linearGradient id="yantraIndigo" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="100%" stop-color="#7c3aed" />
+    </linearGradient>
+    <linearGradient id="yantraSoftBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#eef2ff" />
+      <stop offset="100%" stop-color="#f8fafc" />
+    </linearGradient>
+  </defs>
+
+  <!-- Soft background card shape -->
+  <rect x="24" y="20" width="592" height="380" rx="28" fill="url(#yantraSoftBg)" stroke="#e0e7ff" stroke-width="2" />
+  <ellipse cx="320" cy="366" rx="210" ry="14" fill="#e2e8f0" />
+
+  <!-- Connection lines: Left agents -> Center Yantra Gateway -->
+  <path d="M168 104 C228 104, 232 204, 286 204" stroke="#a5b4fc" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 6" />
+  <path d="M168 204 L286 204" stroke="#6366f1" stroke-width="3.5" stroke-linecap="round" />
+  <path d="M168 304 C228 304, 232 204, 286 204" stroke="#a5b4fc" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 6" />
+
+  <!-- Connection lines: Center Yantra Gateway -> Right MCPs & Skills -->
+  <path d="M354 204 C408 204, 412 104, 472 104" stroke="#a5b4fc" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 6" />
+  <path d="M354 204 L472 204" stroke="#6366f1" stroke-width="3.5" stroke-linecap="round" />
+  <path d="M354 204 C408 204, 412 304, 472 304" stroke="#a5b4fc" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 6" />
+
+  <!-- Left column: AI Agents / Editors -->
+  <g>
+    <rect x="64" y="74" width="104" height="60" rx="14" fill="#ffffff" stroke="#c7d2fe" stroke-width="2" />
+    <circle cx="92" cy="104" r="12" fill="#e0e7ff" />
+    <path d="M88 104 L92 100 L96 104 L92 108 Z" fill="#4f46e5" />
+    <rect x="112" y="96" width="40" height="6" rx="3" fill="#334155" />
+    <rect x="112" y="107" width="28" height="5" rx="2.5" fill="#94a3b8" />
+  </g>
+
+  <g>
+    <rect x="64" y="174" width="104" height="60" rx="14" fill="#ffffff" stroke="#c7d2fe" stroke-width="2" />
+    <circle cx="92" cy="204" r="12" fill="#fef3c7" />
+    <circle cx="92" cy="204" r="5" fill="#d97706" />
+    <rect x="112" y="196" width="42" height="6" rx="3" fill="#334155" />
+    <rect x="112" y="207" width="30" height="5" rx="2.5" fill="#94a3b8" />
+  </g>
+
+  <g>
+    <rect x="64" y="274" width="104" height="60" rx="14" fill="#ffffff" stroke="#c7d2fe" stroke-width="2" />
+    <circle cx="92" cy="304" r="12" fill="#dcfce7" />
+    <path d="M88 304 H96 M92 300 V308" stroke="#15803d" stroke-width="2.2" stroke-linecap="round" />
+    <rect x="112" y="296" width="38" height="6" rx="3" fill="#334155" />
+    <rect x="112" y="307" width="26" height="5" rx="2.5" fill="#94a3b8" />
+  </g>
+
+  <!-- Center hub: Yantra Unified Gateway -->
+  <g>
+    <circle cx="320" cy="204" r="54" fill="#e0e7ff" opacity="0.65" />
+    <rect x="280" y="164" width="80" height="80" rx="22" fill="url(#yantraIndigo)" />
+    <!-- Hub node motif -->
+    <circle cx="320" cy="192" r="7" fill="#ffffff" />
+    <circle cx="303" cy="218" r="6" fill="#c7d2fe" />
+    <circle cx="337" cy="218" r="6" fill="#c7d2fe" />
+    <path d="M320 199 L303 212 M320 199 L337 212 M309 218 H331" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" />
+    <!-- Label pill below hub -->
+    <rect x="272" y="254" width="96" height="24" rx="12" fill="#1e1b4b" />
+    <text x="320" y="270" text-anchor="middle" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="600">YANTRA HUB</text>
+  </g>
+
+  <!-- Right column: MCP Servers, Skills & Cloud Store -->
+  <g>
+    <rect x="472" y="74" width="104" height="60" rx="14" fill="#ffffff" stroke="#c7d2fe" stroke-width="2" />
+    <rect x="486" y="88" width="24" height="32" rx="6" fill="#eef2ff" stroke="#6366f1" stroke-width="1.8" />
+    <circle cx="498" cy="98" r="2.2" fill="#4f46e5" />
+    <circle cx="498" cy="109" r="2.2" fill="#4f46e5" />
+    <rect x="518" y="96" width="44" height="6" rx="3" fill="#334155" />
+    <rect x="518" y="107" width="32" height="5" rx="2.5" fill="#94a3b8" />
+  </g>
+
+  <g>
+    <rect x="472" y="174" width="104" height="60" rx="14" fill="#ffffff" stroke="#c7d2fe" stroke-width="2" />
+    <path d="M498 189 L501.5 198.5 L511 202 L501.5 205.5 L498 215 L494.5 205.5 L485 202 L494.5 198.5 Z" fill="#4f46e5" />
+    <rect x="518" y="196" width="44" height="6" rx="3" fill="#334155" />
+    <rect x="518" y="207" width="34" height="5" rx="2.5" fill="#94a3b8" />
+  </g>
+
+  <g>
+    <rect x="472" y="274" width="104" height="60" rx="14" fill="#ffffff" stroke="#c7d2fe" stroke-width="2" />
+    <path d="M490 310 H508 A6 6 0 0 0 509 298 A8 8 0 0 0 494 295 A5.5 5.5 0 0 0 490 310 Z" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.8" stroke-linejoin="round" />
+    <rect x="518" y="296" width="42" height="6" rx="3" fill="#334155" />
+    <rect x="518" y="307" width="28" height="5" rx="2.5" fill="#94a3b8" />
+  </g>
+</svg>
