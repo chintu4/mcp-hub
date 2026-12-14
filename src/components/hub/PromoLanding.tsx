@@ -282,6 +282,15 @@ export default function PromoLanding({ apiBase, returnToPath }: PromoLandingProp
               </button>
             </div>
 
+            {/* unDraw-style Gateway Architecture Illustration */}
+            <div className="mx-auto mt-9 max-w-2xl">
+              <img
+                src={`${basePrefix}/illustrations/yantra-gateway.svg`}
+                alt="Unified MCP gateway connecting AI agents to MCP servers and skills"
+                className="mx-auto h-auto w-full max-w-xl rounded-2xl object-contain"
+              />
+            </div>
+
             {/* Interactive Tabbed Product Preview */}
             <div className="mx-auto mt-12 max-w-4xl overflow-hidden rounded-2xl border border-zinc-200 bg-white text-left shadow-xl shadow-zinc-900/5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-50/80 px-4 py-3 sm:px-5">
@@ -379,12 +388,7 @@ export default function PromoLanding({ apiBase, returnToPath }: PromoLandingProp
                   <div className="grid gap-5 md:grid-cols-5 md:items-center">
                     <div className="md:col-span-3">
                       <pre className="overflow-x-auto rounded-xl bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-emerald-200">
-                        <code>{`// Agent fetches a skill temporarily on demand:
-hub_load_skill_sh({
-  source: "vercel-labs/agent-skills",
-  skillId: "react-best-practices",
-  saveToWorkspace: false // Zero files saved locally!
-})`}</code>
+                        <code>{`// Agent fetches a skill temporarily on demand:\nhub_load_skill_sh({\n  source: "vercel-labs/agent-skills",\n  skillId: "react-best-practices",\n  saveToWorkspace: false // Zero files saved locally!\n})`}</code>
                       </pre>
                     </div>
                     <div className="space-y-2.5 md:col-span-2">
@@ -407,13 +411,7 @@ hub_load_skill_sh({
                   <div className="grid gap-5 md:grid-cols-5 md:items-center">
                     <div className="md:col-span-3">
                       <pre className="overflow-x-auto rounded-xl bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-amber-200">
-                        <code>{`// Your agent expands Yantra automatically:
-1. hub_connect_service({ slug: "supabase-mcp" })
-2. hub_add_skill({
-     name: "safe-sql-migrations",
-     instructions: "Always wrap DDL in transactions..."
-   })
-// -> Immediately live in Zed, Claude Code, Codex & Cursor!`}</code>
+                        <code>{`// Your agent expands Yantra automatically:\n1. hub_connect_service({ slug: "supabase-mcp" })\n2. hub_add_skill({\n     name: "safe-sql-migrations",\n     instructions: "Always wrap DDL in transactions..."\n   })\n// -> Immediately live in Zed, Claude Code, Codex & Cursor!`}</code>
                       </pre>
                     </div>
                     <div className="space-y-2.5 md:col-span-2">
