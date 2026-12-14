@@ -26,6 +26,26 @@ import { cn } from "@/lib/utils";
 interface PromoLandingProps {
   apiBase: string;
   returnToPath: string;
+  googleClientId?: string;
+  onOneTapSuccess?: () => void | Promise<void>;
+}
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (cfg: {
+            client_id: string;
+            callback: (response: { credential?: string }) => void;
+            auto_select?: boolean;
+            cancel_on_tap_outside?: boolean;
+          }) => void;
+          prompt: () => void;
+        };
+      };
+    };
+  }
 }
 
 type PreviewTab = "config" | "temp-skills" | "auto-add";
@@ -93,7 +113,12 @@ const STEPS = [
   },
 ];
 
-export default function PromoLanding({ apiBase, returnToPath }: PromoLandingProps) {
+export default function PromoLanding({
+  apiBase,
+  returnToPath,
+  googleClientId,
+  onOneTapSuccess,
+}: PromoLandingProps) {
   const loginHref = `${apiBase}/oauth/google/login?return_to=${encodeURIComponent(returnToPath)}`;
   const basePrefix = apiBase.replace(/\/api$/, "");
   const mcpPath = `${basePrefix}/mcp`;
@@ -107,6 +132,69 @@ export default function PromoLanding({ apiBase, returnToPath }: PromoLandingProp
   useEffect(() => {
     setGatewayUrl(`${window.location.origin}${mcpPath}`);
   }, [mcpPath]);
+
+  useEffect(() => {
+    const clientId = (googleClientId || "").trim();
+    if (!clientId || typeof window === "undefined") return;
+
+    let cancelled = false;
+    const initPrompt = () => {
+      if (cancelled || !window.google?.accounts?.id) return;
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        auto_select: true,
+        cancel_on_tap_outside: false,
+        callback: async (response) => {
+          if (cancelled || !response?.credential) return;
+          try {
+            const res = await fetch(`${apiBase}/oauth/google/onetap`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ credential: response.credential }),
+            });
+            if (!res.ok) return;
+            if (onOneTapSuccess) {
+              await onOneTapSuccess();
+            } else {
+              window.location.assign(returnToPath || "/");
+            }
+          } catch {
+            // Fall back to standard Google Sign-In link if One Tap exchange fails
+          }
+        },
+      });
+      window.google.accounts.id.prompt();
+    };
+
+    if (window.google?.accounts?.id) {
+      initPrompt();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://accounts.google.com/gsi/client"]',
+    );
+    if (existing) {
+      existing.addEventListener("load", initPrompt, { once: true });
+      return () => {
+        cancelled = true;
+        existing.removeEventListener("load", initPrompt);
+      };
+    }
+
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.defer = true;
+    script.onload = initPrompt;
+    document.head.appendChild(script);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [apiBase, googleClientId, onOneTapSuccess, returnToPath]);
 
   const mcpSnippet = JSON.stringify({ mcpServers: { yantra: { url: gatewayUrl } } }, null, 2);
 
