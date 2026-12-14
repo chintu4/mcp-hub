@@ -7581,7 +7581,7 @@ async function completeGoogleServiceOAuth(
     return Response.redirect(`${baseOrigin}?${errorParam}=invalid_state`, 302);
   }
 
-  const callbackUri = `${url.origin}${url.pathname}`;
+  const callbackUri = `${baseOrigin}/api/oauth/google/callback`;
   const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -8719,7 +8719,7 @@ export default {
         },
         secret,
       );
-      const destination = new URL(statePayload.returnTo || "/yantra", url.origin);
+      const destination = new URL(statePayload.returnTo || "/yantra", baseOrigin);
       return new Response(null, {
         status: 302,
         headers: {
@@ -9031,7 +9031,7 @@ export default {
       const returnTo = String(statePayload.returnTo || "/yantra").startsWith("/yantra")
         ? String(statePayload.returnTo || "/yantra")
         : "/yantra";
-      const destination = new URL(returnTo, url.origin);
+      const destination = new URL(returnTo, baseOrigin);
       destination.searchParams.set("gh_connected", ghLogin);
       const headers = new Headers({ Location: destination.toString() });
       if (!sessionUser?.sub && statePayload.userSub) {
