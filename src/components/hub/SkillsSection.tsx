@@ -58,10 +58,10 @@ export default function SkillsSection({
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-zinc-900">
+          <h2 className="font-headline text-headline-md font-semibold text-light-on-background">
             Agent Skills &amp; Playbooks ({skills.length})
           </h2>
-          <p className="text-xs text-zinc-500">
+          <p className="text-body-sm text-light-on-surface-variant">
             Reusable instructions attached to MCPs/tools or standalone.
           </p>
         </div>
@@ -69,7 +69,7 @@ export default function SkillsSection({
           type="button"
           size="sm"
           onClick={onCreateSkill}
-          className="bg-indigo-600 text-xs text-white hover:bg-indigo-500"
+          className="bg-light-primary text-label-lg text-light-on-primary hover:bg-light-primary-container"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           New Skill
@@ -77,7 +77,7 @@ export default function SkillsSection({
       </div>
 
       {skills.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center text-xs text-zinc-500">
+        <div className="rounded-lg border border-dashed border-light-outline-variant bg-light-surface-container-lowest p-6 text-center text-body-sm text-light-on-surface-variant">
           No custom skills yet. Create a playbook to guide your agent across tools.
         </div>
       ) : (
@@ -86,35 +86,35 @@ export default function SkillsSection({
             {visibleSkills.map((skill, index) => (
               <article
                 key={skill.id}
-                className={`flex min-w-0 flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3 shadow-sm sm:p-4 ${index >= SKILLS_PAGE_SIZE ? "deferred-card" : ""}`}
+                className={`flex min-w-0 flex-col justify-between rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-3 shadow-sm sm:p-4 ${index >= SKILLS_PAGE_SIZE ? "deferred-card" : ""}`}
               >
                 <div className="min-w-0">
                   <div className="flex items-start justify-between gap-1.5">
-                    <h3 className="truncate text-xs font-semibold text-zinc-900 sm:text-sm">
+                    <h3 className="truncate font-title text-title-md text-light-on-surface">
                       {skill.name}
                     </h3>
-                    <span className="shrink-0 rounded-full border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-indigo-700">
+                    <span className="shrink-0 rounded-full border border-light-secondary-container bg-light-secondary-container px-2 py-0.5 text-label-sm uppercase text-light-on-secondary-container">
                       {skill.tier}
                     </span>
                   </div>
                   {skill.description && (
-                    <p className="mt-1 line-clamp-1 text-[11px] text-zinc-500 sm:text-xs">
+                    <p className="mt-1 line-clamp-1 text-body-sm text-light-on-surface-variant">
                       {skill.description}
                     </p>
                   )}
-                  <p className="mt-1.5 line-clamp-2 text-[11px] text-zinc-700 sm:mt-2 sm:line-clamp-3 sm:text-xs">
+                  <p className="mt-1.5 line-clamp-2 text-body-sm text-light-on-surface sm:mt-2 sm:line-clamp-3">
                     {skill.instructions}
                   </p>
                   <div className="mt-2.5 flex flex-wrap gap-1 sm:mt-3">
                     {skill.attachedMcps.length === 0 ? (
-                      <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                      <span className="rounded bg-success-container px-1.5 py-0.5 text-label-sm text-on-success-container">
                         Independent
                       </span>
                     ) : (
                       skill.attachedMcps.slice(0, 2).map((att, idx) => (
                         <span
                           key={`${skill.id}-att-${att.serverId || att.slug || att.url || idx}`}
-                          className="max-w-full truncate rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700"
+                          className="max-w-full truncate rounded bg-light-surface-container px-1.5 py-0.5 text-label-sm text-light-on-surface-variant"
                         >
                           {att.serverName || att.slug || att.serverId || att.url}
                         </span>
@@ -123,12 +123,12 @@ export default function SkillsSection({
                   </div>
                 </div>
 
-                <div className="mt-2.5 flex items-center justify-end gap-3 border-t border-zinc-100 pt-2 sm:mt-3 sm:pt-2.5">
+                <div className="mt-2.5 flex items-center justify-end gap-3 border-t border-light-outline-variant/60 pt-2 sm:mt-3 sm:pt-2.5">
                   <button
                     type="button"
                     onClick={() => onEditSkill(skill)}
                     aria-label={`Edit skill ${skill.name}`}
-                    className="text-xs font-medium text-indigo-600 hover:underline"
+                    className="text-label-lg text-light-primary hover:underline"
                   >
                     Edit
                   </button>
@@ -136,7 +136,7 @@ export default function SkillsSection({
                     type="button"
                     onClick={() => onDeleteSkill(skill.id)}
                     aria-label={`Delete skill ${skill.name}`}
-                    className="text-xs font-medium text-rose-600 hover:underline"
+                    className="text-label-lg text-light-error hover:underline"
                   >
                     Delete
                   </button>
