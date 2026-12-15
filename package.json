@@ -10,6 +10,7 @@
     "lint": "biome check .",
     "typecheck": "biome check . && tsc --noEmit",
     "biome": "biome check .",
+    "format": "biome format --write .",
     "check": "biome check . && tsc --noEmit",
     "fix": "biome check --write --unsafe .",
     "prettify": "tsc --pretty --noEmit"
