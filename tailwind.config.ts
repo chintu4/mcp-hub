@@ -155,8 +155,14 @@ const config: Config = {
           "28px",
           { lineHeight: "34px", letterSpacing: "-0.25px", fontWeight: "700" },
         ],
-        "headline-lg": ["24px", { lineHeight: "32px", letterSpacing: "-0.25px", fontWeight: "600" }],
-        "headline-md": ["18px", { lineHeight: "26px", letterSpacing: "-0.15px", fontWeight: "600" }],
+        "headline-lg": [
+          "24px",
+          { lineHeight: "32px", letterSpacing: "-0.25px", fontWeight: "600" },
+        ],
+        "headline-md": [
+          "18px",
+          { lineHeight: "26px", letterSpacing: "-0.15px", fontWeight: "600" },
+        ],
         "title-md": ["15px", { lineHeight: "22px", letterSpacing: "0px", fontWeight: "600" }],
         "body-md": ["14px", { lineHeight: "22px", letterSpacing: "0px", fontWeight: "400" }],
         "body-sm": ["13px", { lineHeight: "19px", letterSpacing: "0px", fontWeight: "400" }],

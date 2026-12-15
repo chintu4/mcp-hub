@@ -372,10 +372,13 @@ export default function PromoLanding({
 
             {/* unDraw-style Gateway Architecture Illustration */}
             <div className="mx-auto mt-9 max-w-2xl">
-              <img
+              <Image
                 src={`${basePrefix}/illustrations/yantra-gateway.svg`}
                 alt="Unified MCP gateway connecting AI agents to MCP servers and skills"
                 className="mx-auto h-auto w-full max-w-xl rounded-2xl object-contain"
+                width={640}
+                height={420}
+                unoptimized
               />
             </div>
 

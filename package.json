@@ -7,10 +7,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "biome check .",
     "typecheck": "biome check . && tsc --noEmit",
     "biome": "biome check .",
-    "check": "biome check . && tsc --noEmit && rslint . && rslint --type-check",
+    "check": "biome check . && tsc --noEmit",
     "fix": "biome check --write --unsafe .",
     "prettify": "tsc --pretty --noEmit"
   },

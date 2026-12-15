@@ -135,7 +135,8 @@ export default function CatalogSection({
                 </button>
               </div>
             </article>
-          ))}\n        </div>
+          ))}
+        </div>
       )}
 
       {totalFilteredCount > 6 && (

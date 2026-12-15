@@ -9264,7 +9264,10 @@ export default {
     if (subPath === "/api/oauth/google/onetap" && request.method === "POST") {
       if (!googleConfigured) {
         return jsonResponse(
-          { error: "google_oauth_not_configured", error_description: "Google OAuth is not configured." },
+          {
+            error: "google_oauth_not_configured",
+            error_description: "Google OAuth is not configured.",
+          },
           500,
         );
       }
@@ -9272,7 +9275,10 @@ export default {
       try {
         body = await request.json();
       } catch {
-        return jsonResponse({ error: "invalid_request", error_description: "Invalid JSON body." }, 400);
+        return jsonResponse(
+          { error: "invalid_request", error_description: "Invalid JSON body." },
+          400,
+        );
       }
       const credential = String(body?.credential || "").trim();
       if (!credential) {
