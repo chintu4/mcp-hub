@@ -4,7 +4,7 @@ import {
   AlertCircle,
   Building2,
   CheckCircle2,
-  Download,
+  Copy,
   KeyRound,
   Layers,
   MessageCircle,
@@ -18,9 +18,11 @@ import {
   Terminal,
   Trash2,
   Unplug,
+  UserRound,
   X,
 } from "lucide-react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import Link from "next/link";
 import type React from "react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -28,12 +30,10 @@ import CatalogSection from "@/components/hub/CatalogSection";
 import PromoLanding from "@/components/hub/PromoLanding";
 import SkillsDirectorySection from "@/components/hub/SkillsDirectorySection";
 import SkillsSection from "@/components/hub/SkillsSection";
-import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { getAuthDisplay } from "@/lib/auth-display";
 import { MCP_CATALOG } from "@/lib/catalog";
 import type { LoadedSkillsShResult } from "@/lib/skills-sh";
-import { cn } from "@/lib/utils";
 import type {
   AgentSkillItem,
   AuditLogItem,
@@ -130,6 +130,9 @@ export default function McpHubPage() {
   const [importText, setImportText] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
   const [copiedFlag, setCopiedFlag] = useState(false);
+  const [endpointCopied, setEndpointCopied] = useState(false);
+  const [endpointCopyError, setEndpointCopyError] = useState<string | null>(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
   const [includeSecretsInExport, setIncludeSecretsInExport] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
@@ -825,6 +828,23 @@ export default function McpHubPage() {
       totalTools,
     };
   }, [servers]);
+
+  const unifiedEndpoint = `${getApiBase()}/mcp`;
+
+  const focusQuickGoal = useCallback(() => {
+    document.getElementById("quick-goal-input")?.focus();
+  }, []);
+
+  const handleCopyEndpoint = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(unifiedEndpoint);
+      setEndpointCopied(true);
+      setEndpointCopyError(null);
+      setTimeout(() => setEndpointCopied(false), 1600);
+    } catch {
+      setEndpointCopyError("Could not copy the endpoint. Select the URL and copy it manually.");
+    }
+  }, [unifiedEndpoint]);
 
   const filteredTools = useMemo(() => {
     if (!selectedServer) return [];
@@ -1771,39 +1791,43 @@ export default function McpHubPage() {
       >
         Skip to main content
       </a>
-      <header className="sticky top-0 z-30 border-b border-light-outline-variant bg-light-surface-container-lowest/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-light-primary/10 text-light-primary ring-1 ring-light-primary/20">
-              <Layers className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base font-semibold tracking-tight text-light-on-surface">
+      <header className="sticky top-0 z-30 border-b border-light-outline-variant bg-light-surface-container-lowest">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-gutter-md px-gutter-xl py-gutter-sm lg:flex-nowrap">
+          <div className="flex shrink-0 items-center gap-gutter-sm">
+            <Image
+              src="/logo-mark.png"
+              alt="Yantra logo"
+              width={56}
+              height={56}
+              unoptimized
+              className="h-14 w-14 shrink-0 object-contain"
+            />
+            <div className="flex flex-col">
+              <div className="flex items-center gap-gutter-sm">
+                <span className="whitespace-nowrap font-headline text-title-md text-light-on-surface">
                   Yantra MCP Hub
-                </h1>
-                <Badge
-                  variant="secondary"
-                  className="border-light-primary/20 bg-light-primary/10 px-2 py-0.5 text-[10px] uppercase tracking-wide text-light-primary"
-                >
-                  Vidhak
-                </Badge>
+                </span>
+                <span className="shrink-0 rounded bg-light-secondary-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-secondary-container">
+                  VIDHAK
+                </span>
               </div>
-              <p className="text-xs text-light-on-surface-variant">
-                Powered by <a href="https://vidhak.com">Vidhak</a> &middot; B2C &amp; B2B MCP
-                Gateway
+              <p className="whitespace-nowrap font-body text-body-sm text-light-on-surface-variant">
+                Unified MCP Gateway &amp; Agent Skills
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-2.5 py-1 text-xs">
-              <Building2 className="h-3.5 w-3.5 text-light-outline" />
+          <nav
+            aria-label="Primary"
+            className="flex flex-wrap items-center gap-gutter-sm lg:flex-nowrap"
+          >
+            <div className="flex items-center gap-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-sm py-gutter-xs">
+              <Building2 className="h-3.5 w-3.5 shrink-0 text-light-outline" aria-hidden="true" />
               <select
                 value={activeOrgId}
                 onChange={(e) => handleSwitchWorkspace(e.target.value)}
                 aria-label="Workspace"
-                className="bg-transparent font-medium text-light-on-surface focus:outline-none"
+                className="bg-transparent font-label text-label-sm text-light-on-surface focus:outline-none"
               >
                 <option value="">Personal (B2C)</option>
                 {orgs.map((o) => (
@@ -1814,17 +1838,20 @@ export default function McpHubPage() {
               </select>
             </div>
 
-            <Link
-              href="/pricing"
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "text-xs")}
-            >
-              Pricing
-            </Link>
-
-            <Button
+            <button
               type="button"
-              variant="outline"
-              size="sm"
+              aria-label="Search apps and skills"
+              title="Search apps &amp; skills"
+              onClick={focusQuickGoal}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface transition-colors hover:bg-light-surface-container hover:text-light-primary"
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              aria-label="API keys and client config"
+              title="API Keys &amp; Client Setup"
               onClick={() => {
                 setSettingsTab("tokens");
                 setIsSettingsOpen(true);
@@ -1832,78 +1859,125 @@ export default function McpHubPage() {
                 setCreatedAccessCommand(null);
                 loadAccessTokens();
               }}
-              className="gap-1.5 border-light-primary/20 bg-light-primary/5 text-xs font-medium text-light-primary hover:bg-light-primary/20"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface transition-colors hover:bg-light-surface-container hover:text-light-primary"
             >
-              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-              API Tokens
-            </Button>
+              <KeyRound className="h-4 w-4" aria-hidden="true" />
+            </button>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setSettingsTab("observability");
-                setIsSettingsOpen(true);
-                setCreatedAccessToken(null);
-                setCreatedAccessCommand(null);
-                loadSettingsAndLogs();
-                loadAccessTokens();
-              }}
-              className="text-xs text-light-on-surface"
+            <Link
+              href="/pricing"
+              className="whitespace-nowrap rounded px-gutter-sm py-gutter-xs font-label text-label-lg text-light-on-surface-variant transition-colors hover:bg-light-surface-container-low hover:text-light-on-surface"
             >
-              <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Settings
-            </Button>
+              Pricing
+            </Link>
 
-            <Button
+            <button
               type="button"
-              variant="outline"
-              size="sm"
               onClick={() => setIsFeedbackOpen(true)}
-              className="gap-1.5 border-light-outline-variant text-xs text-light-on-surface hover:border-light-primary/30 hover:text-light-primary"
+              title="Feedback — typically responds within 1 hour"
               aria-label="Feedback (Responds within 1 hour)"
+              className="inline-flex items-center gap-gutter-xs whitespace-nowrap rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs transition-colors hover:bg-light-surface-container-low"
             >
               <MessageCircle className="h-3.5 w-3.5 text-light-primary" aria-hidden="true" />
-              <span>Feedback</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-success-container px-1.5 py-0.5 text-[10px] font-medium text-on-success-container ring-1 ring-success/30">
+              <span className="font-label text-label-lg text-light-on-surface">Feedback</span>
+              <span className="inline-flex items-center gap-1 rounded bg-success-container px-gutter-xs py-gutter-xs font-label text-label-sm tabular-nums text-on-success-container">
                 <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
-                Responds within 1 hour
+                ~1h
               </span>
-            </Button>
+            </button>
 
-            <Button
+            <button
               type="button"
-              variant="outline"
-              size="sm"
               onClick={() => {
                 setImportError(null);
                 setCopyError(null);
                 setIsExportOpen(true);
               }}
-              className="text-xs text-light-on-surface"
+              className="whitespace-nowrap rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-label text-label-lg text-light-on-surface transition-colors hover:bg-light-surface-container-low"
             >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Import / Export
-            </Button>
+            </button>
 
-            <Button
+            <div className="relative flex items-center border-l border-light-outline-variant pl-gutter-sm">
+              <button
+                type="button"
+                aria-controls="account-menu"
+                aria-expanded={accountMenuOpen}
+                aria-haspopup="menu"
+                aria-label={`Account (${authState?.user?.email ?? "signed in"})`}
+                title={authState?.user?.email ?? "Account"}
+                onClick={() => setAccountMenuOpen((v) => !v)}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container-low text-light-primary transition-colors hover:bg-light-surface-container"
+              >
+                <UserRound className="h-4 w-4" aria-hidden="true" />
+              </button>
+              {accountMenuOpen && (
+                <div
+                  id="account-menu"
+                  role="menu"
+                  className="absolute right-0 top-full z-40 mt-gutter-xs flex w-64 flex-col gap-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md"
+                >
+                  <div className="border-b border-light-outline-variant pb-gutter-sm">
+                    <p className="font-label text-label-sm text-light-on-surface-variant">
+                      Signed in as
+                    </p>
+                    <p className="truncate font-body text-body-sm text-light-on-surface">
+                      {authState?.user?.email ?? "Local workspace"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      setSettingsTab("observability");
+                      setIsSettingsOpen(true);
+                      setCreatedAccessToken(null);
+                      setCreatedAccessCommand(null);
+                      loadSettingsAndLogs();
+                      loadAccessTokens();
+                    }}
+                    className="inline-flex w-full items-center gap-gutter-sm rounded px-gutter-sm py-gutter-xs text-left font-label text-label-lg text-light-on-surface transition-colors hover:bg-light-surface-container-low"
+                  >
+                    <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Settings
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      setSettingsTab("tokens");
+                      setIsSettingsOpen(true);
+                      setCreatedAccessToken(null);
+                      setCreatedAccessCommand(null);
+                      loadAccessTokens();
+                    }}
+                    className="inline-flex w-full items-center gap-gutter-sm rounded px-gutter-sm py-gutter-xs text-left font-label text-label-lg text-light-on-surface transition-colors hover:bg-light-surface-container-low"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                    API Tokens
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <button
               type="button"
-              size="sm"
               onClick={() => openNewModal()}
-              className="bg-light-primary text-xs text-light-on-primary hover:bg-light-primary-container"
+              className="inline-flex shrink-0 items-center justify-center gap-gutter-xs whitespace-nowrap rounded bg-light-primary px-gutter-md py-gutter-sm font-label text-label-lg text-light-on-primary transition-colors hover:bg-light-primary-container"
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <Plus className="h-4 w-4" aria-hidden="true" />
               Add MCP Server
-            </Button>
-          </div>
+            </button>
+          </nav>
         </div>
       </header>
 
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto max-w-7xl space-y-8 bg-light-background px-4 py-6 sm:px-6"
+        className="mx-auto flex w-full max-w-7xl flex-col gap-section bg-light-background px-gutter-2xl py-section"
       >
         {workspaceError && (
           <div
@@ -1945,6 +2019,77 @@ export default function McpHubPage() {
           </div>
         )}
 
+        <section
+          aria-label="Unified MCP Endpoint"
+          className="grid grid-cols-1 divide-y divide-light-outline-variant overflow-hidden rounded border border-light-outline-variant bg-light-surface-container-lowest lg:grid-cols-12 lg:divide-x lg:divide-y-0"
+        >
+          <div className="flex flex-col justify-center gap-gutter-md px-gutter-xl py-gutter-lg lg:col-span-7">
+            <div className="flex items-center gap-gutter-sm">
+              <span
+                aria-hidden="true"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-light-secondary-container text-light-primary"
+              >
+                <Layers className="h-4 w-4" />
+              </span>
+              <h1 className="font-title text-title-md text-light-on-surface">
+                Unified MCP Endpoint
+              </h1>
+            </div>
+            <div className="relative flex min-h-10 items-center justify-center rounded border border-light-outline-variant bg-light-surface-container-low px-24 py-gutter-xs">
+              <code className="truncate text-center font-mono text-mono-sm text-light-primary select-all">
+                {unifiedEndpoint}
+              </code>
+              <button
+                type="button"
+                onClick={handleCopyEndpoint}
+                className="absolute right-1.5 inline-flex shrink-0 items-center gap-1.5 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-1 font-label text-label-sm text-light-on-surface transition-colors hover:border-light-primary hover:text-light-primary"
+              >
+                {endpointCopied ? (
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {endpointCopied ? "Copied" : "Copy"}
+              </button>
+            </div>
+            {endpointCopyError && (
+              <p role="alert" className="font-body text-body-sm text-light-error">
+                {endpointCopyError}
+              </p>
+            )}
+          </div>
+          <div className="grid grid-cols-2 items-center gap-gutter-sm bg-light-surface-container-low px-gutter-xl py-gutter-lg tabular-nums sm:grid-cols-4 lg:col-span-5">
+            <div className="flex flex-col gap-0.5 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm">
+              <span className="font-headline text-headline-md leading-tight text-light-on-surface">
+                {stats.total}
+              </span>
+              <span className="font-label text-label-sm text-light-on-surface-variant">MCPs</span>
+            </div>
+            <div className="flex flex-col gap-0.5 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm">
+              <span className="font-headline text-headline-md leading-tight text-success">
+                {stats.connected}
+              </span>
+              <span className="font-label text-label-sm text-light-on-surface-variant">
+                Connected
+              </span>
+            </div>
+            <div className="flex flex-col gap-0.5 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm">
+              <span className="font-headline text-headline-md leading-tight text-light-primary">
+                {stats.totalTools}
+              </span>
+              <span className="font-label text-label-sm text-light-on-surface-variant">Tools</span>
+            </div>
+            <div className="flex flex-col gap-0.5 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm">
+              <span className="font-headline text-headline-md leading-tight text-light-on-surface">
+                {skills.length}
+              </span>
+              <span className="whitespace-nowrap font-label text-label-sm text-light-on-surface-variant">
+                Saved Skills
+              </span>
+            </div>
+          </div>
+        </section>
+
         <section className="rounded-xl border border-light-outline-variant bg-light-surface-container-lowest p-4 shadow-sm">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
@@ -1958,6 +2103,7 @@ export default function McpHubPage() {
             <form onSubmit={handleQuickGoalSubmit} className="flex w-full max-w-md gap-2">
               <input
                 type="text"
+                id="quick-goal-input"
                 aria-label="Search an app or workflow goal"
                 value={quickGoal}
                 onChange={(e) => setQuickGoal(e.target.value)}
@@ -2000,11 +2146,6 @@ export default function McpHubPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs text-light-on-surface-variant">
-              <span className="tabular-nums">
-                <strong className="text-light-on-surface">{stats.total}</strong> MCPs &middot;{" "}
-                <strong className="text-on-success-container">{stats.connected}</strong> connected
-                &middot; <strong className="text-light-primary">{stats.totalTools}</strong> tools
-              </span>
               <button
                 type="button"
                 onClick={handleConnectAll}
