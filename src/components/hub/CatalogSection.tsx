@@ -44,19 +44,19 @@ export default function CatalogSection({
   const hasMore = visibleCatalog.length < totalFilteredCount;
 
   return (
-    <section id="catalog-section" className="space-y-4 border-t border-zinc-200 pt-8">
+    <section id="catalog-section" className="space-y-4 border-t border-light-outline-variant pt-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-zinc-900">
+          <h2 className="font-headline text-headline-md font-semibold text-light-on-background">
             MCP Catalog ({totalFilteredCount})
           </h2>
-          <p className="text-xs text-zinc-500">
+          <p className="text-body-sm text-light-on-surface-variant">
             Prebuilt connectors ready to configure in one click.
           </p>
         </div>
         <div className="relative w-full sm:w-64">
           <Search
-            className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-zinc-400"
+            className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-light-outline"
             aria-hidden="true"
           />
           <input
@@ -65,7 +65,7 @@ export default function CatalogSection({
             value={catalogSearch}
             onChange={(e) => setCatalogSearch(e.target.value)}
             placeholder="Search catalog..."
-            className="w-full rounded-lg border border-zinc-200 bg-white py-1.5 pl-8 pr-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-md border border-light-outline-variant bg-light-surface-container-lowest py-1.5 pl-8 pr-3 text-body-sm text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none"
           />
         </div>
       </div>
@@ -77,10 +77,10 @@ export default function CatalogSection({
             key={cat}
             aria-pressed={catalogCategory === cat}
             onClick={() => setCatalogCategory(cat)}
-            className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+            className={`rounded-full border px-3 py-1 text-label-lg transition duration-state-change ease-state-change ${
               catalogCategory === cat
-                ? "border-indigo-600 bg-indigo-600 text-white"
-                : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900"
+                ? "border-light-primary bg-light-primary text-light-on-primary"
+                : "border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:border-light-outline hover:text-light-on-surface"
             }`}
           >
             {cat}
@@ -89,7 +89,7 @@ export default function CatalogSection({
       </fieldset>
 
       {visibleCatalog.length === 0 ? (
-        <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-6 text-center text-xs text-zinc-500">
+        <div className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-6 text-center text-body-sm text-light-on-surface-variant">
           No matching MCP templates found.
         </div>
       ) : (
@@ -97,28 +97,30 @@ export default function CatalogSection({
           {visibleCatalog.map((item, index) => (
             <article
               key={item.slug}
-              className={`flex min-w-0 flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3 shadow-sm transition hover:border-zinc-300 sm:p-4 ${index >= 6 ? "deferred-card" : ""}`}
+              className={`flex min-w-0 flex-col justify-between rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-3 shadow-sm transition duration-state-change ease-state-change hover:border-light-outline sm:p-4 ${index >= 6 ? "deferred-card" : ""}`}
             >
               <div className="min-w-0">
                 <div className="flex items-start justify-between gap-1.5">
-                  <h3 className="truncate text-xs font-semibold text-zinc-900 sm:text-sm">
+                  <h3 className="truncate font-title text-title-md text-light-on-surface">
                     {item.name}
                   </h3>
-                  <span className="hidden shrink-0 rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600 sm:inline-block">
+                  <span className="hidden shrink-0 rounded bg-light-surface-container px-2 py-0.5 text-label-sm text-light-on-surface-variant sm:inline-block">
                     {item.category}
                   </span>
                 </div>
-                <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-zinc-600 sm:mt-2 sm:text-xs">
+                <p className="mt-1.5 line-clamp-2 text-body-sm leading-relaxed text-light-on-surface-variant sm:mt-2">
                   {item.description}
                 </p>
               </div>
 
-              <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 sm:mt-4 sm:pt-3">
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-light-outline-variant/60 pt-2.5 sm:mt-4 sm:pt-3">
                 <div className="hidden flex-wrap items-center gap-1.5 sm:flex">
-                  <span className="text-xs text-zinc-500">{item.transport}</span>
+                  <span className="text-label-sm text-light-on-surface-variant">
+                    {item.transport}
+                  </span>
                   <span
                     title={getAuthDisplay(item.authType).description}
-                    className={`rounded border px-1.5 py-0.5 text-xs font-medium ${getAuthDisplay(item.authType).badgeClass}`}
+                    className={`rounded border px-1.5 py-0.5 text-label-sm ${getAuthDisplay(item.authType).badgeClass}`}
                   >
                     {getAuthDisplay(item.authType).shortLabel}
                   </span>
@@ -126,15 +128,14 @@ export default function CatalogSection({
                 <button
                   type="button"
                   onClick={() => onConfigureTemplate(item)}
-                  className="ml-auto inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-zinc-100 px-2.5 py-1.5 text-xs font-medium text-zinc-800 transition hover:bg-indigo-600 hover:text-white sm:min-h-0 sm:py-1"
+                  className="ml-auto inline-flex min-h-[36px] items-center gap-1 rounded-md bg-light-surface-container px-2.5 py-1.5 text-label-lg text-light-on-surface transition duration-state-change ease-state-change hover:bg-light-primary hover:text-light-on-primary sm:min-h-0 sm:py-1"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   Configure
                 </button>
               </div>
             </article>
-          ))}
-        </div>
+          ))}\n        </div>
       )}
 
       {totalFilteredCount > 6 && (
