@@ -1761,22 +1761,11 @@ export default function McpHubPage() {
     }
   }
 
-  if (!authChecked) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-light-background text-light-on-surface-variant">
-        <div className="flex items-center gap-2 text-sm">
-          <RefreshCw className="h-4 w-4 animate-spin text-light-primary" aria-hidden="true" />
-          <span>Loading Yantra MCP Hub...</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (!authState?.authenticated) {
+  if (!authChecked || !authState?.authenticated) {
     return (
       <PromoLanding
-        apiBase={getApiBase()}
-        returnToPath={typeof window !== "undefined" ? window.location.pathname : "/"}
+        apiBase={hydrated ? getApiBase() : "/api"}
+        returnToPath={hydrated && typeof window !== "undefined" ? window.location.pathname : "/"}
         googleClientId={authState?.googleClientId}
         onOneTapSuccess={() => loadWorkspaceContext()}
       />

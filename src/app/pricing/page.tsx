@@ -1,4 +1,5 @@
 import { Check, Layers, Mail } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { UpgradeButton } from "@/components/pricing/UpgradeButton";
 import { Badge } from "@/components/ui/badge";
@@ -11,11 +12,51 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { CANONICAL_SITE_URL, getAbsoluteAssetUrl, getPricingJsonLd, SEO_DEFAULTS } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 
+const pricingUrl = `${CANONICAL_SITE_URL}/pricing`;
+const ogImageUrl = getAbsoluteAssetUrl(SEO_DEFAULTS.ogImagePath);
+
+export const metadata: Metadata = {
+  title: SEO_DEFAULTS.pricingTitle,
+  description: SEO_DEFAULTS.pricingDescription,
+  alternates: {
+    canonical: pricingUrl,
+  },
+  openGraph: {
+    type: "website",
+    siteName: SEO_DEFAULTS.siteName,
+    url: pricingUrl,
+    title: SEO_DEFAULTS.pricingTitle,
+    description: SEO_DEFAULTS.pricingDescription,
+    images: [
+      {
+        url: ogImageUrl,
+        width: SEO_DEFAULTS.ogImageWidth,
+        height: SEO_DEFAULTS.ogImageHeight,
+        alt: SEO_DEFAULTS.ogImageAlt,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary",
+    title: SEO_DEFAULTS.pricingTitle,
+    description: SEO_DEFAULTS.pricingDescription,
+    images: [{ url: ogImageUrl, alt: SEO_DEFAULTS.ogImageAlt }],
+  },
+};
+
 export default function PricingPage() {
+  const pricingJsonLd = JSON.stringify(getPricingJsonLd());
+
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: Static JSON-LD structured data for search crawlers
+        dangerouslySetInnerHTML={{ __html: pricingJsonLd }}
+      />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-primary-foreground focus:shadow-md"
@@ -81,9 +122,9 @@ export default function PricingPage() {
           <Card className="flex flex-col justify-between">
             <div>
               <CardHeader>
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Starter
-                </p>
+                </h2>
                 <CardTitle className="mt-2 flex items-baseline gap-1.5 text-4xl font-bold tracking-tight">
                   <span>Free</span>
                 </CardTitle>
@@ -126,9 +167,9 @@ export default function PricingPage() {
             <div>
               <CardHeader>
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-primary">
                     Individual
-                  </p>
+                  </h2>
                   <Badge
                     variant="secondary"
                     className="border-indigo-200 bg-indigo-50 text-[10px] text-indigo-700"
@@ -177,9 +218,9 @@ export default function PricingPage() {
           <Card className="flex flex-col justify-between">
             <div>
               <CardHeader>
-                <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-primary">
                   Business
-                </p>
+                </h2>
                 <CardTitle className="mt-2 text-4xl font-bold tracking-tight">Custom</CardTitle>
                 <CardDescription className="pt-1">
                   For teams and enterprises needing shared B2B workspaces, custom integrations, and

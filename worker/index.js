@@ -10577,13 +10577,123 @@ export default {
       }
     }
 
+    if (subPath === "/robots.txt" && request.method === "GET") {
+      const robotsTxt = [
+        `# ${baseOrigin}/robots.txt`,
+        "User-agent: *",
+        "Allow: /",
+        "Allow: /yantra",
+        "Allow: /yantra/pricing",
+        "Allow: /pricing",
+        "",
+        "Disallow: /api/",
+        "Disallow: /yantra/api/",
+        "Disallow: /mcp",
+        "Disallow: /yantra/mcp",
+        "Disallow: /.well-known/",
+        "",
+        `Sitemap: ${baseOrigin}/sitemap.xml`,
+      ].join("\n");
+      return new Response(robotsTxt, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "public, max-age=3600",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+
+    if (subPath === "/sitemap.xml" && request.method === "GET") {
+      const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${baseOrigin}</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>${baseOrigin}/pricing</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+</urlset>`;
+      return new Response(sitemapXml, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/xml; charset=utf-8",
+          "Cache-Control": "public, max-age=3600",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+
     if ((subPath === "/pricing" || subPath === "/pricing/") && request.method === "GET") {
+      const pricingUrl = `${baseOrigin}/pricing`;
+      const ogImageUrl = `${baseOrigin}/logo-with-text.png`;
+      const pricingDescription =
+        "Simple, transparent pricing for Vidhak Yantra MCP Hub. Start free with 2 MCP servers, upgrade to unlimited MCPs for ₹1/month, or choose a Business plan.";
+      const pricingJsonLd = JSON.stringify({
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Yantra MCP Hub", item: baseOrigin },
+              { "@type": "ListItem", position: 2, name: "Pricing", item: pricingUrl },
+            ],
+          },
+          {
+            "@type": "SoftwareApplication",
+            name: "Yantra MCP Hub",
+            applicationCategory: "DeveloperApplication",
+            operatingSystem: "Web, macOS, Windows, Linux",
+            url: pricingUrl,
+            offers: [
+              {
+                "@type": "Offer",
+                name: "Starter",
+                price: "0",
+                priceCurrency: "INR",
+                description: "Up to 2 connected MCP servers and standard OAuth 2.1 access.",
+              },
+              {
+                "@type": "Offer",
+                name: "Individual",
+                price: "1",
+                priceCurrency: "INR",
+                description:
+                  "Unlimited MCP and aggregator connections, one-click OAuth, and TiDB tool indexing.",
+              },
+            ],
+          },
+        ],
+      });
       const pricingHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Pricing · Vidhak Yantra MCP Hub</title>
+  <meta name="description" content="${pricingDescription}" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <link rel="canonical" href="${pricingUrl}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Vidhak Yantra" />
+  <meta property="og:url" content="${pricingUrl}" />
+  <meta property="og:title" content="Pricing · Vidhak Yantra MCP Hub" />
+  <meta property="og:description" content="${pricingDescription}" />
+  <meta property="og:image" content="${ogImageUrl}" />
+  <meta property="og:image:width" content="501" />
+  <meta property="og:image:height" content="520" />
+  <meta property="og:image:alt" content="Vidhak Yantra MCP Hub logo" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Pricing · Vidhak Yantra MCP Hub" />
+  <meta name="twitter:description" content="${pricingDescription}" />
+  <meta name="twitter:image" content="${ogImageUrl}" />
+  <script type="application/ld+json">${pricingJsonLd}</script>
   <style>
     * { box-sizing: border-box; }
     :root { color-scheme: light; accent-color: #4f46e5; }
@@ -10645,7 +10755,7 @@ export default {
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr));">
       <div class="card">
         <div>
-          <p class="plan-name" style="color:#71717a;">Starter</p>
+          <h2 class="plan-name" style="color:#71717a;">Starter</h2>
           <div class="price-row">
             <span class="price">Free</span>
           </div>
@@ -10661,7 +10771,7 @@ export default {
       </div>
       <div class="card featured">
         <div>
-          <p class="plan-name">Individual &middot; Best Value</p>
+          <h2 class="plan-name">Individual &middot; Best Value</h2>
           <div class="price-row">
             <span class="price">&#8377;1</span>
             <span class="period">/ month</span>
@@ -10679,7 +10789,7 @@ export default {
       </div>
       <div class="card">
         <div>
-          <p class="plan-name">Business</p>
+          <h2 class="plan-name">Business</h2>
           <div class="price-row">
             <span class="price">Custom</span>
           </div>
@@ -10700,7 +10810,14 @@ export default {
 </html>`;
       return new Response(pricingHtml, {
         status: 200,
-        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+          "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+          "X-Content-Type-Options": "nosniff",
+          "X-Frame-Options": "DENY",
+          "Referrer-Policy": "strict-origin-when-cross-origin",
+        },
       });
     }
 
@@ -10718,6 +10835,10 @@ export default {
     });
     const outHeaders = new Headers(upstream.headers);
     outHeaders.delete("Content-Length");
+    outHeaders.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    outHeaders.set("X-Content-Type-Options", "nosniff");
+    outHeaders.set("X-Frame-Options", "DENY");
+    outHeaders.set("Referrer-Policy", "strict-origin-when-cross-origin");
     return new Response(upstream.body, {
       status: upstream.status,
       headers: outHeaders,

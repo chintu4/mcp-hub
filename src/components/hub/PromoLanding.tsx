@@ -21,6 +21,7 @@ import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { getLandingJsonLd } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 
 interface PromoLandingProps {
@@ -208,8 +209,15 @@ export default function PromoLanding({
     }
   };
 
+  const landingJsonLd = JSON.stringify(getLandingJsonLd());
+
   return (
     <div className="min-h-screen bg-white text-zinc-900">
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: Static JSON-LD structured data for search crawlers
+        dangerouslySetInnerHTML={{ __html: landingJsonLd }}
+      />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-indigo-600 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-md"
@@ -292,9 +300,11 @@ export default function PromoLanding({
                 />
                 <img
                   src={logoWithTextSrc}
-                  alt="YANTRA"
+                  alt="Vidhak Yantra MCP Hub"
                   width={512}
                   height={534}
+                  fetchPriority="high"
+                  decoding="async"
                   className="h-32 w-auto select-none object-contain sm:h-40"
                 />
               </picture>
@@ -702,7 +712,7 @@ export default function PromoLanding({
                       </span>
                     </div>
                     <CardTitle className="mt-3 text-lg font-semibold text-zinc-950">
-                      {reason.title}
+                      <h3>{reason.title}</h3>
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-3">
@@ -738,7 +748,7 @@ export default function PromoLanding({
                       STEP {item.step}
                     </span>
                     <CardTitle className="mt-1 text-base font-semibold text-zinc-900">
-                      {item.title}
+                      <h3>{item.title}</h3>
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -796,6 +806,7 @@ export default function PromoLanding({
             <Image
               src={logoMarkSrc}
               alt=""
+              loading="lazy"
               className="h-5 w-5 object-contain"
               width={20}
               height={20}
@@ -816,7 +827,7 @@ export default function PromoLanding({
               Pricing
             </Link>
             <a href={loginHref} className="hover:text-zinc-900">
-              Sign in
+              Sign in with Google
             </a>
           </div>
         </div>

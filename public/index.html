@@ -3,8 +3,75 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vidhak · Yantra — Connect &amp; Manage Your MCP Servers</title>
-  <meta name="description" content="Connect, inspect, and invoke remote Model Context Protocol (MCP) servers and reusable AI skills through a unified Streamable HTTP gateway." />
+  <title>Vidhak Yantra — Unified MCP Gateway &amp; On-Demand Agent Skills</title>
+  <meta name="description" content="Connect Zed, Claude Code, Codex, VS Code, and Cursor to one MCP gateway. Stream skills.sh on demand with zero local files and let agents auto-add MCP servers." />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <link rel="canonical" href="https://vidhak.com/yantra" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Vidhak Yantra" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:url" content="https://vidhak.com/yantra" />
+  <meta property="og:title" content="Vidhak Yantra — Unified MCP Gateway &amp; On-Demand Agent Skills" />
+  <meta property="og:description" content="Connect Zed, Claude Code, Codex, VS Code, and Cursor to one MCP gateway. Stream skills.sh on demand with zero local files and let agents auto-add MCP servers." />
+  <meta property="og:image" content="https://vidhak.com/yantra/logo-with-text.png" />
+  <meta property="og:image:width" content="501" />
+  <meta property="og:image:height" content="520" />
+  <meta property="og:image:alt" content="Vidhak Yantra MCP Hub logo" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Vidhak Yantra — Unified MCP Gateway &amp; On-Demand Agent Skills" />
+  <meta name="twitter:description" content="Connect Zed, Claude Code, Codex, VS Code, and Cursor to one MCP gateway. Stream skills.sh on demand with zero local files and let agents auto-add MCP servers." />
+  <meta name="twitter:image" content="https://vidhak.com/yantra/logo-with-text.png" />
+  <meta name="twitter:image:alt" content="Vidhak Yantra MCP Hub logo" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://vidhak.com/#organization",
+        "name": "Vidhak",
+        "url": "https://vidhak.com",
+        "email": "connect@vidhak.com",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://vidhak.com/yantra/logo-mark.png",
+          "width": 160,
+          "height": 160
+        }
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://vidhak.com/yantra#website",
+        "name": "Vidhak Yantra",
+        "url": "https://vidhak.com/yantra",
+        "publisher": {
+          "@id": "https://vidhak.com/#organization"
+        }
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://vidhak.com/yantra#app",
+        "name": "Yantra MCP Hub",
+        "alternateName": "Vidhak Yantra",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web, macOS, Windows, Linux",
+        "url": "https://vidhak.com/yantra",
+        "image": "https://vidhak.com/yantra/logo-with-text.png",
+        "description": "Unified Streamable HTTP MCP gateway and on-demand skills.sh hub for Zed, Claude Code, Codex, VS Code, and Cursor.",
+        "publisher": {
+          "@id": "https://vidhak.com/#organization"
+        },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "INR",
+          "url": "https://vidhak.com/yantra/pricing",
+          "description": "Free Starter plan; paid Individual plan from ₹1/month"
+        }
+      }
+    ]
+  }
+  </script>
   <link rel="icon" href="/yantra/favicon.ico" sizes="any" />
   <link rel="apple-touch-icon" sizes="180x180" href="/yantra/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="32x32" href="/yantra/favicon-32x32.png" />
@@ -69,12 +136,13 @@
       </div>
     </header>
 
+    <main id="main-content" tabindex="-1">
     <section class="relative overflow-hidden border-b border-zinc-200" style="background: radial-gradient(ellipse at top, rgba(79,70,229,0.10), transparent 62%);">
       <div class="mx-auto max-w-6xl px-4 pb-16 pt-12 text-center sm:px-6 sm:pb-20 sm:pt-16">
         <div class="mb-5 flex justify-center">
           <picture>
             <source srcset="/yantra/logo-with-text-transparent-background.webp" type="image/webp" />
-            <img src="/yantra/logo-with-text-transparent-background.png" onerror="this.onerror=null;this.src='/logo-with-text-transparent-background.png'" alt="YANTRA" width="512" height="534" class="h-32 w-auto select-none object-contain sm:h-40" />
+            <img src="/yantra/logo-with-text-transparent-background.png" onerror="this.onerror=null;this.src='/logo-with-text-transparent-background.png'" alt="Vidhak Yantra MCP Hub" width="512" height="534" fetchpriority="high" decoding="async" class="h-32 w-auto select-none object-contain sm:h-40" />
           </picture>
         </div>
 
@@ -111,7 +179,7 @@
         </div>
 
         <div class="mx-auto mt-9 max-w-2xl">
-          <img src="/yantra/illustrations/yantra-gateway.svg" onerror="this.onerror=null;this.src='/illustrations/yantra-gateway.svg'" alt="Unified MCP gateway connecting AI agents to MCP servers and skills" class="mx-auto h-auto w-full max-w-xl rounded-2xl object-contain" />
+          <img src="/yantra/illustrations/yantra-gateway.svg" onerror="this.onerror=null;this.src='/illustrations/yantra-gateway.svg'" alt="Unified MCP gateway connecting AI agents to MCP servers and skills" width="640" height="420" loading="lazy" decoding="async" class="mx-auto h-auto w-full max-w-xl rounded-2xl object-contain" />
         </div>
 
         <div class="mx-auto mt-12 max-w-4xl overflow-hidden rounded-2xl border border-zinc-200 bg-white text-left shadow-xl shadow-zinc-900/5">
@@ -308,11 +376,12 @@ hub_load_skill_sh({
         </div>
       </div>
     </section>
+    </main>
 
     <footer class="border-t border-zinc-200 bg-white py-6">
       <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 text-xs text-zinc-500 sm:px-6">
         <div class="flex items-center gap-2">
-          <img src="/yantra/logo-mark.png" onerror="this.onerror=null;this.src='/logo-mark.png'" alt="" class="h-5 w-5 object-contain" width="20" height="20" />
+          <img src="/yantra/logo-mark.png" onerror="this.onerror=null;this.src='/logo-mark.png'" alt="" loading="lazy" class="h-5 w-5 object-contain" width="20" height="20" />
           <span>Yantra MCP Hub &middot; Powered by <a href="https://vidhak.com">Vidhak</a></span>
         </div>
         <div class="flex items-center gap-4">
@@ -332,7 +401,7 @@ hub_load_skill_sh({
         <img src="/yantra/logo-mark.png" onerror="this.onerror=null;this.src='/logo-mark.png'" alt="Yantra logo" class="h-9 w-9 rounded-xl object-contain" width="36" height="36" />
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="text-base font-semibold tracking-tight text-zinc-900">Yantra MCP Hub</h1>
+            <span class="text-base font-semibold tracking-tight text-zinc-900">Yantra MCP Hub</span>
             <span class="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">Vidhak</span>
           </div>
           <p class="text-xs text-zinc-500">Powered by <a href="https://vidhak.com">Vidhak</a> &middot; Unified MCP Gateway &amp; Agent Skills</p>
@@ -367,7 +436,7 @@ hub_load_skill_sh({
     </div>
   </header>
 
-  <main id="main-content" tabindex="-1" class="mx-auto max-w-7xl space-y-8 bg-white px-4 py-6 sm:px-6">
+  <main id="hub-main-content" tabindex="-1" class="mx-auto max-w-7xl space-y-8 bg-white px-4 py-6 sm:px-6">
     <div id="statusBanner" role="status" class="hidden flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
       <span id="statusBannerText"></span>
       <button type="button" data-action="dismiss-banner" aria-label="Dismiss notification" class="inline-flex h-6 w-6 items-center justify-center rounded text-emerald-700 hover:bg-emerald-100">✕</button>

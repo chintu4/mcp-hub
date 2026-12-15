@@ -1,0 +1,15 @@
+# https://vidhak.com/yantra/robots.txt
+User-agent: *
+Allow: /
+Allow: /yantra
+Allow: /yantra/pricing
+Allow: /pricing
+
+# Block private API, OAuth, and MCP runtime endpoints from indexing
+Disallow: /api/
+Disallow: /yantra/api/
+Disallow: /mcp
+Disallow: /yantra/mcp
+Disallow: /.well-known/
+
+Sitemap: https://vidhak.com/yantra/sitemap.xml
