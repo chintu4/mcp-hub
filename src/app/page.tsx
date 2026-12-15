@@ -1743,9 +1743,9 @@ export default function McpHubPage() {
 
   if (!authChecked) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-white text-zinc-500">
+      <div className="flex min-h-screen items-center justify-center bg-light-background text-light-on-surface-variant">
         <div className="flex items-center gap-2 text-sm">
-          <RefreshCw className="h-4 w-4 animate-spin text-indigo-600" aria-hidden="true" />
+          <RefreshCw className="h-4 w-4 animate-spin text-light-primary" aria-hidden="true" />
           <span>Loading Yantra MCP Hub...</span>
         </div>
       </div>
@@ -1764,32 +1764,32 @@ export default function McpHubPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white text-zinc-900">
+    <div className="min-h-screen bg-light-background text-light-on-background">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-primary-foreground focus:shadow-md"
       >
         Skip to main content
       </a>
-      <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-light-outline-variant bg-light-surface-container-lowest/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-light-primary/10 text-light-primary ring-1 ring-light-primary/20">
               <Layers className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-semibold tracking-tight text-zinc-900">
+                <h1 className="text-base font-semibold tracking-tight text-light-on-surface">
                   Yantra MCP Hub
                 </h1>
                 <Badge
                   variant="secondary"
-                  className="border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] uppercase tracking-wide text-indigo-700"
+                  className="border-light-primary/20 bg-light-primary/10 px-2 py-0.5 text-[10px] uppercase tracking-wide text-light-primary"
                 >
                   Vidhak
                 </Badge>
               </div>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-light-on-surface-variant">
                 Powered by <a href="https://vidhak.com">Vidhak</a> &middot; B2C &amp; B2B MCP
                 Gateway
               </p>
@@ -1797,13 +1797,13 @@ export default function McpHubPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs">
-              <Building2 className="h-3.5 w-3.5 text-zinc-400" />
+            <div className="flex items-center gap-1.5 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-2.5 py-1 text-xs">
+              <Building2 className="h-3.5 w-3.5 text-light-outline" />
               <select
                 value={activeOrgId}
                 onChange={(e) => handleSwitchWorkspace(e.target.value)}
                 aria-label="Workspace"
-                className="bg-transparent font-medium text-zinc-800 focus:outline-none"
+                className="bg-transparent font-medium text-light-on-surface focus:outline-none"
               >
                 <option value="">Personal (B2C)</option>
                 {orgs.map((o) => (
@@ -1832,7 +1832,7 @@ export default function McpHubPage() {
                 setCreatedAccessCommand(null);
                 loadAccessTokens();
               }}
-              className="gap-1.5 border-indigo-200 bg-indigo-50/70 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+              className="gap-1.5 border-light-primary/20 bg-light-primary/5 text-xs font-medium text-light-primary hover:bg-light-primary/20"
             >
               <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
               API Tokens
@@ -1850,7 +1850,7 @@ export default function McpHubPage() {
                 loadSettingsAndLogs();
                 loadAccessTokens();
               }}
-              className="text-xs text-zinc-700"
+              className="text-xs text-light-on-surface"
             >
               <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
               Settings
@@ -1861,13 +1861,13 @@ export default function McpHubPage() {
               variant="outline"
               size="sm"
               onClick={() => setIsFeedbackOpen(true)}
-              className="gap-1.5 border-zinc-200 text-xs text-zinc-700 hover:border-indigo-300 hover:text-indigo-700"
+              className="gap-1.5 border-light-outline-variant text-xs text-light-on-surface hover:border-light-primary/30 hover:text-light-primary"
               aria-label="Feedback (Responds within 1 hour)"
             >
-              <MessageCircle className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+              <MessageCircle className="h-3.5 w-3.5 text-light-primary" aria-hidden="true" />
               <span>Feedback</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 ring-1 ring-emerald-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-success-container px-1.5 py-0.5 text-[10px] font-medium text-on-success-container ring-1 ring-success/30">
+                <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
                 Responds within 1 hour
               </span>
             </Button>
@@ -1881,7 +1881,7 @@ export default function McpHubPage() {
                 setCopyError(null);
                 setIsExportOpen(true);
               }}
-              className="text-xs text-zinc-700"
+              className="text-xs text-light-on-surface"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Import / Export
@@ -1891,7 +1891,7 @@ export default function McpHubPage() {
               type="button"
               size="sm"
               onClick={() => openNewModal()}
-              className="bg-indigo-600 text-xs text-white hover:bg-indigo-500"
+              className="bg-light-primary text-xs text-light-on-primary hover:bg-light-primary-container"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Add MCP Server
@@ -1903,22 +1903,22 @@ export default function McpHubPage() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto max-w-7xl space-y-8 bg-white px-4 py-6 sm:px-6"
+        className="mx-auto max-w-7xl space-y-8 bg-light-background px-4 py-6 sm:px-6"
       >
         {workspaceError && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800"
+            className="flex items-center justify-between gap-2 rounded-xl border border-light-error/30 bg-light-error-container px-4 py-3 text-xs font-medium text-light-on-error-container"
           >
             <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
+              <AlertCircle className="h-4 w-4 shrink-0 text-light-error" aria-hidden="true" />
               <span>{workspaceError}</span>
             </div>
             <button
               type="button"
               aria-label="Dismiss error"
               onClick={() => setWorkspaceError(null)}
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-rose-700 hover:bg-rose-100"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-light-on-error-container hover:bg-light-error/10"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -1928,30 +1928,30 @@ export default function McpHubPage() {
         {connectedBanner && (
           <div
             role="status"
-            className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800"
+            className="flex items-center justify-between gap-2 rounded-xl border border-success/30 bg-success-container px-4 py-3 text-xs font-medium text-on-success-container"
           >
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
               <span>{connectedBanner}</span>
             </div>
             <button
               type="button"
               aria-label="Dismiss notification"
               onClick={() => setConnectedBanner(null)}
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-emerald-700 hover:bg-emerald-100"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-on-success-container hover:bg-success/20"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         )}
 
-        <section className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+        <section className="rounded-xl border border-light-outline-variant bg-light-surface-container-lowest p-4 shadow-sm">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-zinc-900">
+              <h2 className="text-sm font-semibold text-light-on-surface">
                 What do you want your AI to do today?
               </h2>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-light-on-surface-variant">
                 Search an app below, connect in one click, or teach your AI a new skill.
               </p>
             </div>
@@ -1962,54 +1962,54 @@ export default function McpHubPage() {
                 value={quickGoal}
                 onChange={(e) => setQuickGoal(e.target.value)}
                 placeholder="Search app (e.g. GitHub, Gmail, Slack)..."
-                className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none"
+                className="flex-1 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-3 py-1.5 text-xs text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none"
               />
               <Button
                 type="submit"
                 size="sm"
-                className="bg-indigo-600 text-xs text-white hover:bg-indigo-500"
+                className="bg-light-primary text-xs text-light-on-primary hover:bg-light-primary-container"
               >
                 Find App
               </Button>
             </form>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-light-outline-variant pt-3">
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => handleOneClickTemplateConnect("exa-mcp")}
-                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+                className="inline-flex items-center gap-1 rounded-lg border border-success/30 bg-light-surface-container-lowest px-2.5 py-1 text-xs font-medium text-on-success-container hover:bg-success-container"
               >
                 <Plug className="h-3 w-3" aria-hidden="true" />+ Web Search
               </button>
               <button
                 type="button"
                 onClick={() => handleOneClickTemplateConnect("deepwiki-mcp")}
-                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+                className="inline-flex items-center gap-1 rounded-lg border border-success/30 bg-light-surface-container-lowest px-2.5 py-1 text-xs font-medium text-on-success-container hover:bg-success-container"
               >
                 <Plug className="h-3 w-3" aria-hidden="true" />+ DeepWiki Docs
               </button>
               <button
                 type="button"
                 onClick={() => openNewSkillModal()}
-                className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+                className="inline-flex items-center gap-1 rounded-lg border border-light-primary/20 bg-light-primary/10 px-2.5 py-1 text-xs font-medium text-light-primary hover:bg-light-primary/20"
               >
                 <Sparkles className="h-3 w-3" aria-hidden="true" />+ New Skill
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-light-on-surface-variant">
               <span className="tabular-nums">
-                <strong className="text-zinc-900">{stats.total}</strong> MCPs &middot;{" "}
-                <strong className="text-emerald-700">{stats.connected}</strong> connected &middot;{" "}
-                <strong className="text-indigo-700">{stats.totalTools}</strong> tools
+                <strong className="text-light-on-surface">{stats.total}</strong> MCPs &middot;{" "}
+                <strong className="text-on-success-container">{stats.connected}</strong> connected
+                &middot; <strong className="text-light-primary">{stats.totalTools}</strong> tools
               </span>
               <button
                 type="button"
                 onClick={handleConnectAll}
                 disabled={servers.length === 0}
-                className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-md border border-success/30 bg-success-container px-2.5 py-1 text-xs font-medium text-on-success-container transition hover:bg-success/20 disabled:opacity-40"
               >
                 <Plug className="h-3 w-3" aria-hidden="true" />
                 Connect All
@@ -2018,7 +2018,7 @@ export default function McpHubPage() {
                 type="button"
                 onClick={handleDisconnectAll}
                 disabled={stats.connected === 0}
-                className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-2.5 py-1 text-xs font-medium text-light-on-surface transition hover:bg-light-surface-container-low disabled:opacity-40"
               >
                 <Unplug className="h-3 w-3" aria-hidden="true" />
                 Disconnect
@@ -2030,25 +2030,27 @@ export default function McpHubPage() {
         <section className="grid gap-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-zinc-900">
+              <h2 className="text-sm font-semibold text-light-on-surface">
                 {activeOrg ? `${activeOrg.name} MCP Servers` : "Your MCP Servers"}
               </h2>
-              <span className="text-xs text-zinc-500">
+              <span className="text-xs text-light-on-surface-variant">
                 {activeOrg ? `Role: ${activeOrg.role}` : "Saved locally"}
               </span>
             </div>
 
             {servers.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-8 text-center">
-                <Plug className="mx-auto h-8 w-8 text-zinc-400" />
-                <p className="mt-3 text-sm font-medium text-zinc-800">No MCP servers added yet</p>
-                <p className="mt-1 text-xs text-zinc-500">
+              <div className="rounded-xl border border-dashed border-light-outline bg-light-surface-container-lowest p-8 text-center">
+                <Plug className="mx-auto h-8 w-8 text-light-outline" />
+                <p className="mt-3 text-sm font-medium text-light-on-surface">
+                  No MCP servers added yet
+                </p>
+                <p className="mt-1 text-xs text-light-on-surface-variant">
                   Pick a template from the catalog below or add any custom remote MCP URL.
                 </p>
                 <button
                   type="button"
                   onClick={() => openNewModal()}
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-light-primary px-3.5 py-1.5 text-xs font-medium text-light-on-primary hover:bg-light-primary-container"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add Your First MCP
@@ -2067,8 +2069,8 @@ export default function McpHubPage() {
                       key={server.id}
                       className={`rounded-xl border p-4 transition ${
                         isSelected
-                          ? "border-indigo-500 bg-indigo-50/30 ring-1 ring-indigo-500/20"
-                          : "border-zinc-200 bg-white hover:border-zinc-300"
+                          ? "border-light-primary bg-light-primary/5 ring-1 ring-light-primary/20"
+                          : "border-light-outline-variant bg-light-surface-container-lowest hover:border-light-outline"
                       }`}
                     >
                       <button
@@ -2085,10 +2087,10 @@ export default function McpHubPage() {
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="truncate text-sm font-semibold text-zinc-900">
+                              <span className="truncate text-sm font-semibold text-light-on-surface">
                                 {server.name}
                               </span>
-                              <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs font-medium text-zinc-600">
+                              <span className="rounded bg-light-surface-container px-1.5 py-0.5 text-xs font-medium text-light-on-surface-variant">
                                 {server.category || "Custom"}
                               </span>
                               <span
@@ -2098,18 +2100,20 @@ export default function McpHubPage() {
                                 {getAuthDisplay(server.authType).shortLabel}
                               </span>
                             </div>
-                            <p className="mt-0.5 truncate text-xs text-zinc-500">{server.url}</p>
+                            <p className="mt-0.5 truncate text-xs text-light-on-surface-variant">
+                              {server.url}
+                            </p>
                           </div>
 
                           <span
                             className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                               isConnected
-                                ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
+                                ? "border border-success/30 bg-success-container text-on-success-container"
                                 : isConnecting
                                   ? "border border-amber-200 bg-amber-50 text-amber-700"
                                   : isError
-                                    ? "border border-rose-200 bg-rose-50 text-rose-700"
-                                    : "bg-zinc-100 text-zinc-600"
+                                    ? "border border-light-error/30 bg-light-error-container text-light-on-error-container"
+                                    : "bg-light-surface-container text-light-on-surface-variant"
                             }`}
                           >
                             {isConnected && <CheckCircle2 className="h-3 w-3" aria-hidden="true" />}
@@ -2123,14 +2127,14 @@ export default function McpHubPage() {
                       </button>
 
                       {server.lastError && (
-                        <div className="mt-2 rounded-md bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
+                        <div className="mt-2 rounded-md bg-light-error-container px-2.5 py-1.5 text-xs text-light-on-error-container">
                           <p>{server.lastError}</p>
                           {(server.authType === "oauth" ||
                             /\b401\b|oauth|unauthorized/i.test(server.lastError)) && (
                             <button
                               type="button"
                               onClick={() => startMcpOAuth(server)}
-                              className="mt-1 inline-flex items-center font-medium text-indigo-700 underline hover:text-indigo-600"
+                              className="mt-1 inline-flex items-center font-medium text-light-primary underline hover:text-light-primary"
                             >
                               Connect with OAuth 2.1 &rarr;
                             </button>
@@ -2138,8 +2142,8 @@ export default function McpHubPage() {
                         </div>
                       )}
 
-                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-100 pt-3">
-                        <div className="flex items-center gap-3 text-xs text-zinc-500">
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-light-outline-variant pt-3">
+                        <div className="flex items-center gap-3 text-xs text-light-on-surface-variant">
                           <span>{server.tools.length} tools</span>
                           <span>{server.resources.length} resources</span>
                         </div>
@@ -2150,7 +2154,7 @@ export default function McpHubPage() {
                               type="button"
                               onClick={() => openEditModal(server)}
                               aria-label={`Edit ${server.name}`}
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
                             >
                               <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -2159,7 +2163,7 @@ export default function McpHubPage() {
                             type="button"
                             onClick={() => handleDeleteServer(server.id)}
                             aria-label={`Remove ${server.name}`}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-rose-50 hover:text-rose-600"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-light-on-surface-variant hover:bg-light-error-container hover:text-light-error"
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
@@ -2168,7 +2172,7 @@ export default function McpHubPage() {
                             <button
                               type="button"
                               onClick={() => handleDisconnect(server)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                              className="inline-flex items-center gap-1 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-2.5 py-1 text-xs font-medium text-light-on-surface transition hover:border-light-error/30 hover:bg-light-error-container hover:text-light-on-error-container"
                             >
                               <Unplug className="h-3.5 w-3.5" aria-hidden="true" />
                               Disconnect
@@ -2178,7 +2182,7 @@ export default function McpHubPage() {
                               type="button"
                               onClick={() => handleConnect(server)}
                               disabled={isConnecting}
-                              className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-indigo-500 disabled:opacity-50"
+                              className="inline-flex items-center gap-1 rounded-lg bg-light-primary px-2.5 py-1 text-xs font-medium text-light-on-primary transition hover:bg-light-primary-container disabled:opacity-50"
                             >
                               <Plug className="h-3.5 w-3.5" aria-hidden="true" />
                               {isConnecting ? "Connecting..." : "Connect"}
@@ -2194,23 +2198,23 @@ export default function McpHubPage() {
           </div>
 
           <div className="lg:col-span-7">
-            <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
+            <div className="rounded-xl border border-light-outline-variant bg-light-surface-container-lowest p-5 shadow-sm">
               {!selectedServer ? (
                 <div className="py-16 text-center">
-                  <Terminal className="mx-auto h-8 w-8 text-zinc-400" />
-                  <p className="mt-3 text-sm font-medium text-zinc-800">
+                  <Terminal className="mx-auto h-8 w-8 text-light-outline" />
+                  <p className="mt-3 text-sm font-medium text-light-on-surface">
                     Select an MCP server to inspect
                   </p>
-                  <p className="mt-1 text-xs text-zinc-500">
+                  <p className="mt-1 text-xs text-light-on-surface-variant">
                     Connect to a server to browse its tools, resources, and prompts.
                   </p>
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-light-outline-variant pb-4">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="truncate text-base font-semibold text-zinc-900">
+                        <h3 className="truncate text-base font-semibold text-light-on-surface">
                           {selectedServer.name}
                         </h3>
                         <span
@@ -2219,11 +2223,11 @@ export default function McpHubPage() {
                         >
                           {getAuthDisplay(selectedServer.authType).shortLabel}
                         </span>
-                        <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs font-medium text-zinc-600">
+                        <span className="rounded bg-light-surface-container px-1.5 py-0.5 text-xs font-medium text-light-on-surface-variant">
                           {selectedServer.transport}
                         </span>
                       </div>
-                      <p className="break-all text-xs text-zinc-500">
+                      <p className="break-all text-xs text-light-on-surface-variant">
                         {selectedServer.serverInfo?.name
                           ? `${selectedServer.serverInfo.name} v${selectedServer.serverInfo.version ?? "?"} · Protocol ${selectedServer.serverInfo.protocolVersion ?? "MCP"}`
                           : selectedServer.url}
@@ -2234,7 +2238,7 @@ export default function McpHubPage() {
                         <button
                           type="button"
                           onClick={() => handleDisconnect(selectedServer)}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 sm:min-h-0 sm:py-1.5"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-xs font-medium text-light-on-surface hover:border-light-error/30 hover:bg-light-error-container hover:text-light-on-error-container sm:min-h-0 sm:py-1.5"
                         >
                           <Unplug className="h-3.5 w-3.5" aria-hidden="true" />
                           Disconnect
@@ -2243,7 +2247,7 @@ export default function McpHubPage() {
                         <button
                           type="button"
                           onClick={() => handleConnect(selectedServer)}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-500 sm:min-h-0 sm:py-1.5"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-light-primary px-3 py-2 text-xs font-medium text-light-on-primary hover:bg-light-primary-container sm:min-h-0 sm:py-1.5"
                         >
                           <Plug className="h-3.5 w-3.5" aria-hidden="true" />
                           Connect
@@ -2256,7 +2260,7 @@ export default function McpHubPage() {
                     <div
                       role="tablist"
                       aria-label="Server capabilities"
-                      className="flex gap-1 overflow-x-auto rounded-lg bg-zinc-100 p-1"
+                      className="flex gap-1 overflow-x-auto rounded-lg bg-light-surface-container p-1"
                     >
                       {(["tools", "resources", "prompts"] as const).map((tab, idx, all) => (
                         <button
@@ -2281,8 +2285,8 @@ export default function McpHubPage() {
                           }}
                           className={`shrink-0 rounded-md border-b-2 px-3 py-1 text-xs font-medium capitalize transition ${
                             activeTab === tab
-                              ? "border-indigo-600 bg-white text-zinc-900 shadow-sm"
-                              : "border-transparent text-zinc-600 hover:text-zinc-900"
+                              ? "border-light-primary bg-light-surface-container-lowest text-light-on-surface shadow-sm"
+                              : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
                           }`}
                         >
                           {tab} (
@@ -2299,7 +2303,7 @@ export default function McpHubPage() {
                     {activeTab === "tools" && (
                       <div className="relative w-full sm:w-52">
                         <Search
-                          className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-400"
+                          className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-light-outline"
                           aria-hidden="true"
                         />
                         <input
@@ -2308,17 +2312,19 @@ export default function McpHubPage() {
                           value={toolSearch}
                           onChange={(e) => setToolSearch(e.target.value)}
                           placeholder="Filter tools..."
-                          className="w-full rounded-lg border border-zinc-200 bg-white py-1.5 pl-8 pr-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none"
+                          className="w-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest py-1.5 pl-8 pr-3 text-xs text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none"
                         />
                       </div>
                     )}
                   </div>
 
                   {selectedServer.status !== "connected" ? (
-                    <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-6 text-center text-xs text-zinc-600">
+                    <div className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-6 text-center text-xs text-light-on-surface-variant">
                       This server is currently{" "}
-                      <span className="font-medium text-zinc-900">{selectedServer.status}</span>.
-                      Click <strong>Connect</strong> to load tools and run requests.
+                      <span className="font-medium text-light-on-surface">
+                        {selectedServer.status}
+                      </span>
+                      . Click <strong>Connect</strong> to load tools and run requests.
                     </div>
                   ) : (
                     <div role="tabpanel" aria-labelledby={`${tabListId}-${activeTab}`}>
@@ -2326,7 +2332,7 @@ export default function McpHubPage() {
                         <div className="grid gap-4 md:grid-cols-2">
                           <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
                             {filteredTools.length === 0 ? (
-                              <p className="py-6 text-center text-xs text-zinc-500">
+                              <p className="py-6 text-center text-xs text-light-on-surface-variant">
                                 No tools found.
                               </p>
                             ) : (
@@ -2343,15 +2349,15 @@ export default function McpHubPage() {
                                     }}
                                     className={`w-full rounded-lg border p-3 text-left transition ${
                                       selectedTool?.name === tool.name
-                                        ? "border-indigo-500 bg-indigo-50/50"
-                                        : "border-zinc-200 bg-white hover:border-zinc-300"
+                                        ? "border-light-primary bg-light-primary/5"
+                                        : "border-light-outline-variant bg-light-surface-container-lowest hover:border-light-outline"
                                     }`}
                                   >
-                                    <p className="font-mono text-xs font-semibold text-indigo-700">
+                                    <p className="font-mono text-xs font-semibold text-light-primary">
                                       {tool.name}
                                     </p>
                                     {tool.description && (
-                                      <p className="mt-1 line-clamp-2 text-xs text-zinc-600">
+                                      <p className="mt-1 line-clamp-2 text-xs text-light-on-surface-variant">
                                         {tool.description}
                                       </p>
                                     )}
@@ -2366,7 +2372,7 @@ export default function McpHubPage() {
                                           Math.min(c + TOOLS_PAGE_SIZE, filteredTools.length),
                                         )
                                       }
-                                      className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                                      className="w-full rounded-lg border border-light-outline-variant bg-light-surface-container-low px-3 py-1.5 text-xs font-medium text-light-on-surface hover:bg-light-surface-container"
                                     >
                                       Show more tools ({filteredTools.length - visibleToolCount}{" "}
                                       remaining)
@@ -2377,15 +2383,15 @@ export default function McpHubPage() {
                             )}
                           </div>
 
-                          <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3.5">
+                          <div className="rounded-lg border border-light-outline-variant bg-light-surface-container-low/70 p-3.5">
                             {!selectedTool ? (
-                              <p className="py-12 text-center text-xs text-zinc-500">
+                              <p className="py-12 text-center text-xs text-light-on-surface-variant">
                                 Select a tool to inspect its schema and test it.
                               </p>
                             ) : (
                               <div className="space-y-3">
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="font-mono text-xs font-semibold text-zinc-900">
+                                  <span className="font-mono text-xs font-semibold text-light-on-surface">
                                     {selectedTool.name}
                                   </span>
                                   <div className="flex items-center gap-2">
@@ -2393,7 +2399,7 @@ export default function McpHubPage() {
                                       <button
                                         type="button"
                                         onClick={() => setUseAdvancedJsonArgs((v) => !v)}
-                                        className="text-[11px] font-medium text-indigo-600 hover:underline"
+                                        className="text-[11px] font-medium text-light-primary hover:underline"
                                       >
                                         {useAdvancedJsonArgs ? "Simple Form" : "Advanced JSON"}
                                       </button>
@@ -2402,7 +2408,7 @@ export default function McpHubPage() {
                                       type="button"
                                       onClick={handleRunTool}
                                       disabled={toolRunning}
-                                      className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                                      className="inline-flex items-center gap-1 rounded-md bg-success px-2.5 py-1 text-xs font-medium text-on-success hover:bg-success/90 disabled:opacity-50"
                                     >
                                       <Play className="h-3 w-3" />
                                       {toolRunning ? "Running..." : "Run"}
@@ -2411,7 +2417,7 @@ export default function McpHubPage() {
                                 </div>
 
                                 {matchingSkillsForSelection.length > 0 && (
-                                  <div className="rounded-md border border-indigo-200 bg-indigo-50/70 p-2 text-[11px] text-indigo-900">
+                                  <div className="rounded-md border border-light-primary/20 bg-light-primary/5 p-2 text-[11px] text-light-primary">
                                     <p className="font-semibold">
                                       Suggested Skills for this MCP / Tool:
                                     </p>
@@ -2419,11 +2425,11 @@ export default function McpHubPage() {
                                       {matchingSkillsForSelection.map((sk) => (
                                         <li key={sk.id}>
                                           <span className="font-medium">{sk.name}</span>{" "}
-                                          <span className="rounded bg-white px-1 py-0.5 text-[10px] uppercase text-indigo-700">
+                                          <span className="rounded bg-light-surface-container-lowest px-1 py-0.5 text-[10px] uppercase text-light-primary">
                                             {sk.tier}
                                           </span>
                                           {sk.instructions && (
-                                            <span className="text-indigo-800">
+                                            <span className="text-light-primary">
                                               {" "}
                                               — {sk.instructions.slice(0, 90)}
                                             </span>
@@ -2435,11 +2441,11 @@ export default function McpHubPage() {
                                 )}
 
                                 {selectedTool.inputSchema && (
-                                  <details className="rounded border border-zinc-200 bg-white p-2 text-[11px]">
-                                    <summary className="cursor-pointer font-medium text-zinc-700">
+                                  <details className="rounded border border-light-outline-variant bg-light-surface-container-lowest p-2 text-[11px]">
+                                    <summary className="cursor-pointer font-medium text-light-on-surface">
                                       Technical Input Schema
                                     </summary>
-                                    <pre className="mt-2 max-h-36 overflow-auto text-zinc-600">
+                                    <pre className="mt-2 max-h-36 overflow-auto text-light-on-surface-variant">
                                       {JSON.stringify(selectedTool.inputSchema, null, 2)}
                                     </pre>
                                   </details>
@@ -2453,15 +2459,15 @@ export default function McpHubPage() {
                                         <div key={field.key}>
                                           <label
                                             htmlFor={`tool-arg-${field.key}`}
-                                            className="mb-1 block text-[11px] font-medium text-zinc-700"
+                                            className="mb-1 block text-[11px] font-medium text-light-on-surface"
                                           >
                                             {field.key}
                                             {field.required && (
-                                              <span className="ml-1 text-rose-600">*</span>
+                                              <span className="ml-1 text-light-error">*</span>
                                             )}
                                           </label>
                                           {field.type === "boolean" ? (
-                                            <label className="inline-flex items-center gap-2 text-xs text-zinc-700">
+                                            <label className="inline-flex items-center gap-2 text-xs text-light-on-surface">
                                               <input
                                                 id={`tool-arg-${field.key}`}
                                                 type="checkbox"
@@ -2469,7 +2475,7 @@ export default function McpHubPage() {
                                                 onChange={(e) =>
                                                   updateToolArgField(field.key, e.target.checked)
                                                 }
-                                                className="rounded border-zinc-300 text-indigo-600"
+                                                className="rounded border-light-outline text-light-primary"
                                               />
                                               {field.description || "Enable"}
                                             </label>
@@ -2534,11 +2540,11 @@ export default function McpHubPage() {
                                               placeholder={
                                                 field.description || `Enter ${field.key}...`
                                               }
-                                              className="w-full rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                                              className="w-full rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-2.5 py-1.5 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
                                             />
                                           )}
                                           {field.description && field.type !== "boolean" && (
-                                            <p className="mt-0.5 text-[10px] text-zinc-500">
+                                            <p className="mt-0.5 text-[10px] text-light-on-surface-variant">
                                               {field.description}
                                             </p>
                                           )}
@@ -2550,7 +2556,7 @@ export default function McpHubPage() {
                                   <div>
                                     <label
                                       htmlFor="tool-args-json"
-                                      className="mb-1 block text-[11px] font-medium text-zinc-600"
+                                      className="mb-1 block text-[11px] font-medium text-light-on-surface-variant"
                                     >
                                       Arguments (JSON)
                                     </label>
@@ -2559,17 +2565,17 @@ export default function McpHubPage() {
                                       rows={4}
                                       value={toolArgsInput}
                                       onChange={(e) => setToolArgsInput(e.target.value)}
-                                      className="w-full rounded-md border border-zinc-200 bg-white p-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                                      className="w-full rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-2 font-mono text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
                                     />
                                   </div>
                                 )}
 
                                 {toolOutput && (
                                   <div role="status" aria-live="polite">
-                                    <p className="mb-1 block text-[11px] font-medium text-zinc-600">
+                                    <p className="mb-1 block text-[11px] font-medium text-light-on-surface-variant">
                                       Result
                                     </p>
-                                    <pre className="max-h-44 overflow-auto rounded-md border border-zinc-200 bg-white p-2 font-mono text-[11px] text-emerald-700">
+                                    <pre className="max-h-44 overflow-auto rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-2 font-mono text-[11px] text-on-success-container">
                                       {toolOutput}
                                     </pre>
                                   </div>
@@ -2581,21 +2587,25 @@ export default function McpHubPage() {
                       ) : activeTab === "resources" ? (
                         <div className="space-y-2">
                           {selectedServer.resources.length === 0 ? (
-                            <p className="py-6 text-center text-xs text-zinc-500">
+                            <p className="py-6 text-center text-xs text-light-on-surface-variant">
                               No resources advertised by this server.
                             </p>
                           ) : (
                             selectedServer.resources.map((res) => (
                               <div
                                 key={res.uri}
-                                className="rounded-lg border border-zinc-200 bg-white p-3"
+                                className="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-3"
                               >
-                                <p className="text-xs font-semibold text-zinc-900">{res.name}</p>
-                                <p className="mt-0.5 font-mono text-[11px] text-indigo-600">
+                                <p className="text-xs font-semibold text-light-on-surface">
+                                  {res.name}
+                                </p>
+                                <p className="mt-0.5 font-mono text-[11px] text-light-primary">
                                   {res.uri}
                                 </p>
                                 {res.description && (
-                                  <p className="mt-1 text-xs text-zinc-600">{res.description}</p>
+                                  <p className="mt-1 text-xs text-light-on-surface-variant">
+                                    {res.description}
+                                  </p>
                                 )}
                               </div>
                             ))
@@ -2604,20 +2614,22 @@ export default function McpHubPage() {
                       ) : (
                         <div className="space-y-2">
                           {selectedServer.prompts.length === 0 ? (
-                            <p className="py-6 text-center text-xs text-zinc-500">
+                            <p className="py-6 text-center text-xs text-light-on-surface-variant">
                               No prompts advertised by this server.
                             </p>
                           ) : (
                             selectedServer.prompts.map((prompt) => (
                               <div
                                 key={prompt.name}
-                                className="rounded-lg border border-zinc-200 bg-white p-3"
+                                className="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-3"
                               >
-                                <p className="font-mono text-xs font-semibold text-indigo-700">
+                                <p className="font-mono text-xs font-semibold text-light-primary">
                                   {prompt.name}
                                 </p>
                                 {prompt.description && (
-                                  <p className="mt-1 text-xs text-zinc-600">{prompt.description}</p>
+                                  <p className="mt-1 text-xs text-light-on-surface-variant">
+                                    {prompt.description}
+                                  </p>
                                 )}
                               </div>
                             ))
