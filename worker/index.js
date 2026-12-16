@@ -5916,9 +5916,8 @@ async function performWorkerMcpTokenRequest({
     // ignore non-JSON token response
   }
   if (!res.ok || !json.access_token) {
-    throw new Error(
-      `OAuth token exchange failed (${res.status}): ${json.error_description || json.error || text.slice(0, 200)}`,
-    );
+    const detail = json.error_description || json.error || text.slice(0, 200);
+    throw new Error(`OAuth token exchange failed (${res.status}): ${detail}`);
   }
   const expiresInSec = Number(json.expires_in);
   return {
@@ -5927,6 +5926,19 @@ async function performWorkerMcpTokenRequest({
     tokenExpiresAt:
       Number.isFinite(expiresInSec) && expiresInSec > 0 ? Date.now() + expiresInSec * 1000 : null,
   };
+}
+
+function isCloudflareOAuthTokenEndpoint(tokenEndpoint) {
+  try {
+    const host = new URL(tokenEndpoint).hostname.toLowerCase();
+    return (
+      host === "cloudflare.com" ||
+      host.endsWith(".cloudflare.com") ||
+      host.endsWith(".workers.dev")
+    );
+  } catch {
+    return false;
+  }
 }
 
 async function exchangeWorkerMcpOAuthCode({
@@ -5946,13 +5958,40 @@ async function exchangeWorkerMcpOAuthCode({
     code_verifier: codeVerifier,
   };
   if (resource) params.resource = resource;
-  return performWorkerMcpTokenRequest({
-    tokenEndpoint,
-    clientId,
-    clientSecret,
-    tokenAuthMethod,
-    params,
-  });
+
+  // Cloudflare workers-oauth-provider stores grants in KV; reading before global
+  // propagation can negative-cache "Grant not found" at the edge for up to 60s.
+  if (isCloudflareOAuthTokenEndpoint(tokenEndpoint)) {
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+
+  const retryDelays = [1500, 2500];
+  let lastErr;
+  for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+    try {
+      return await performWorkerMcpTokenRequest({
+        tokenEndpoint,
+        clientId,
+        clientSecret,
+        tokenAuthMethod,
+        params,
+      });
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err || "");
+      const isGrantNotFound = /\b400\b/i.test(msg) && /grant not found/i.test(msg);
+      if (!isGrantNotFound || attempt === retryDelays.length) {
+        if (isGrantNotFound) {
+          throw new Error(
+            `${msg} (Cloudflare OAuth KV propagation delay or expired code — click Connect with OAuth again, or switch to Bearer Token with a scoped Cloudflare API token.)`,
+          );
+        }
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, retryDelays[attempt]));
+    }
+  }
+  throw lastErr;
 }
 
 async function refreshWorkerMcpOAuthToken({

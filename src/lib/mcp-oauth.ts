@@ -452,6 +452,17 @@ async function performTokenRequest(opts: {
   };
 }
 
+function isCloudflareOAuthTokenEndpoint(tokenEndpoint: string): boolean {
+  try {
+    const host = new URL(tokenEndpoint).hostname.toLowerCase();
+    return (
+      host === "cloudflare.com" || host.endsWith(".cloudflare.com") || host.endsWith(".workers.dev")
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function exchangeMcpOAuthCode(opts: {
   tokenEndpoint: string;
   clientId: string;
@@ -471,13 +482,40 @@ export async function exchangeMcpOAuthCode(opts: {
   if (opts.resource) {
     params.resource = opts.resource;
   }
-  return performTokenRequest({
-    tokenEndpoint: opts.tokenEndpoint,
-    clientId: opts.clientId,
-    clientSecret: opts.clientSecret,
-    tokenAuthMethod: opts.tokenAuthMethod,
-    params,
-  });
+
+  // Cloudflare workers-oauth-provider stores grants in KV; reading before global
+  // propagation can negative-cache "Grant not found" at the edge for up to 60s.
+  if (isCloudflareOAuthTokenEndpoint(opts.tokenEndpoint)) {
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+
+  const retryDelays = [1500, 2500];
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+    try {
+      return await performTokenRequest({
+        tokenEndpoint: opts.tokenEndpoint,
+        clientId: opts.clientId,
+        clientSecret: opts.clientSecret,
+        tokenAuthMethod: opts.tokenAuthMethod,
+        params,
+      });
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err || "");
+      const isGrantNotFound = /\b400\b/i.test(msg) && /grant not found/i.test(msg);
+      if (!isGrantNotFound || attempt === retryDelays.length) {
+        if (isGrantNotFound) {
+          throw new Error(
+            `${msg} (Cloudflare OAuth KV propagation delay or expired code — click Connect with OAuth again, or switch to Bearer Token with a scoped Cloudflare API token.)`,
+          );
+        }
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, retryDelays[attempt]));
+    }
+  }
+  throw lastErr;
 }
 
 export async function refreshMcpOAuthToken(opts: {
