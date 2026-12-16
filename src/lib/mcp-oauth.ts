@@ -37,6 +37,8 @@ export interface McpOAuthPendingResult {
   oauthClientId: string;
   oauthClientSecret?: string;
   oauthTokenAuthMethod: string;
+  oauthScope?: string;
+  oauthAuthorizationEndpoint?: string;
   oauthTokenEndpoint: string;
   oauthResource?: string;
   exp: number;
@@ -142,8 +144,34 @@ async function fetchSafeJson<T>(rawUrl: string): Promise<T | null> {
   }
 }
 
-export async function discoverMcpOAuth(rawMcpUrl: string): Promise<McpOAuthDiscovery> {
+export interface McpOAuthOverrides {
+  authorizationEndpoint?: string;
+  tokenEndpoint?: string;
+  resource?: string;
+  scope?: string;
+}
+
+export async function discoverMcpOAuth(
+  rawMcpUrl: string,
+  overrides?: McpOAuthOverrides,
+): Promise<McpOAuthDiscovery> {
   const safeMcpUrl = await assertSafeRemoteUrl(rawMcpUrl);
+  const overrideAuth = overrides?.authorizationEndpoint?.trim();
+  const overrideToken = overrides?.tokenEndpoint?.trim();
+  const overrideResource = overrides?.resource?.trim();
+  const overrideScope = overrides?.scope?.trim();
+
+  if (overrideAuth && overrideToken) {
+    const authorizationEndpoint = (await assertSafeRemoteUrl(overrideAuth)).toString();
+    const tokenEndpoint = (await assertSafeRemoteUrl(overrideToken)).toString();
+    return {
+      mcpUrl: safeMcpUrl.toString(),
+      resource: overrideResource || undefined,
+      authorizationEndpoint,
+      tokenEndpoint,
+      scope: overrideScope || undefined,
+    };
+  }
 
   let wwwInfo: { resourceMetadata?: string; scope?: string } = {};
   try {
@@ -225,21 +253,27 @@ export async function discoverMcpOAuth(rawMcpUrl: string): Promise<McpOAuthDisco
     }
   }
 
-  if (!asMeta?.authorization_endpoint || !asMeta?.token_endpoint) {
+  if (
+    (!asMeta?.authorization_endpoint && !overrideAuth) ||
+    (!asMeta?.token_endpoint && !overrideToken)
+  ) {
     throw new Error(
-      `Remote server (${safeMcpUrl.hostname}) did not advertise OAuth 2.1 metadata endpoints.`,
+      `Remote server (${safeMcpUrl.hostname}) did not advertise OAuth 2.1 metadata endpoints. You can specify Authorization and Token endpoints manually under Advanced OAuth settings.`,
     );
   }
 
   const authorizationEndpoint = (
-    await assertSafeRemoteUrl(asMeta.authorization_endpoint)
+    await assertSafeRemoteUrl(overrideAuth || asMeta?.authorization_endpoint || "")
   ).toString();
-  const tokenEndpoint = (await assertSafeRemoteUrl(asMeta.token_endpoint)).toString();
-  const registrationEndpoint = asMeta.registration_endpoint
+  const tokenEndpoint = (
+    await assertSafeRemoteUrl(overrideToken || asMeta?.token_endpoint || "")
+  ).toString();
+  const registrationEndpoint = asMeta?.registration_endpoint
     ? (await assertSafeRemoteUrl(asMeta.registration_endpoint)).toString()
     : undefined;
 
   const baseScope = (
+    overrideScope ||
     wwwInfo.scope ||
     (Array.isArray(protectedResource?.scopes_supported)
       ? protectedResource.scopes_supported.join(" ")
@@ -247,7 +281,8 @@ export async function discoverMcpOAuth(rawMcpUrl: string): Promise<McpOAuthDisco
   ).trim();
   const scopeParts = baseScope ? baseScope.split(/\s+/).filter(Boolean) : [];
   if (
-    Array.isArray(asMeta.scopes_supported) &&
+    !overrideScope &&
+    Array.isArray(asMeta?.scopes_supported) &&
     asMeta.scopes_supported.includes("offline_access") &&
     !scopeParts.includes("offline_access")
   ) {
@@ -256,13 +291,13 @@ export async function discoverMcpOAuth(rawMcpUrl: string): Promise<McpOAuthDisco
 
   return {
     mcpUrl: safeMcpUrl.toString(),
-    resource: protectedResource?.resource || safeMcpUrl.toString(),
-    issuer: asMeta.issuer,
+    resource: overrideResource || protectedResource?.resource || safeMcpUrl.toString(),
+    issuer: asMeta?.issuer,
     authorizationEndpoint,
     tokenEndpoint,
     registrationEndpoint,
-    tokenAuthMethodsSupported: asMeta.token_endpoint_auth_methods_supported,
-    clientIdMetadataDocumentSupported: Boolean(asMeta.client_id_metadata_document_supported),
+    tokenAuthMethodsSupported: asMeta?.token_endpoint_auth_methods_supported,
+    clientIdMetadataDocumentSupported: Boolean(asMeta?.client_id_metadata_document_supported),
     scope: scopeParts.length > 0 ? scopeParts.join(" ") : undefined,
   };
 }
@@ -271,7 +306,22 @@ export async function registerOAuthClient(opts: {
   discovery: McpOAuthDiscovery;
   callbackUrl: string;
   clientMetadataUrl: string;
+  clientId?: string;
+  clientSecret?: string;
+  tokenAuthMethod?: string;
 }): Promise<McpOAuthClientCredentials> {
+  const manualClientId = opts.clientId?.trim();
+  if (manualClientId) {
+    const manualSecret = opts.clientSecret?.trim() || undefined;
+    const manualMethod =
+      opts.tokenAuthMethod?.trim() || (manualSecret ? "client_secret_post" : "none");
+    return {
+      clientId: manualClientId,
+      clientSecret: manualSecret,
+      tokenAuthMethod: manualMethod,
+    };
+  }
+
   const { discovery, callbackUrl, clientMetadataUrl } = opts;
   const supported = discovery.tokenAuthMethodsSupported || [];
   const preferredAuthMethod =
@@ -332,7 +382,7 @@ export async function registerOAuthClient(opts: {
   }
 
   throw new Error(
-    "Remote MCP OAuth server does not support Dynamic Client Registration or Client ID Metadata Documents.",
+    "Remote MCP OAuth server does not support Dynamic Client Registration or Client ID Metadata Documents. Enter a pre-registered Client ID under Advanced OAuth settings.",
   );
 }
 

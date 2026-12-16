@@ -18,6 +18,8 @@ export interface ServerModalProps {
   onSubmit: (e: React.FormEvent) => void;
   /** Launches OAuth 2.1 auto-discovery + PKCE flow for the configured URL. */
   onStartOAuth?: () => void;
+  /** True while initializing OAuth discovery/redirect. */
+  oauthStarting?: boolean;
 }
 
 /**
@@ -32,12 +34,25 @@ export default function ServerModal({
   onClose,
   onSubmit,
   onStartOAuth,
+  oauthStarting = false,
 }: ServerModalProps) {
   const errorId = formError ? "server-form-error" : undefined;
   const hasValidHttpUrl = /^https?:\/\/[^/\s]+/i.test(form.url.trim());
   const oauthHinted =
     Boolean(form.authHint?.toLowerCase().includes("oauth")) ||
     /mcp\.cloudflare\.com/i.test(form.url);
+  const hasCustomOAuthConfig = Boolean(
+    form.oauthClientId ||
+      form.oauthClientSecret ||
+      form.oauthScope ||
+      form.oauthAuthorizationEndpoint ||
+      form.oauthTokenEndpoint ||
+      form.oauthResource,
+  );
+  const callbackUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}${window.location.pathname.startsWith("/yantra") ? "/yantra/api" : "/api"}/oauth/mcp/callback`
+      : "/api/oauth/mcp/callback";
 
   return (
     <Modal title={form.id ? "Edit MCP Server" : "Add MCP Server"} onClose={onClose}>
@@ -141,7 +156,7 @@ export default function ServerModal({
               className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
             >
               <option value="none">None</option>
-              <option value="oauth">OAuth 2.1 (Cloudflare / Auto-Discover)</option>
+              <option value="oauth">OAuth 2.1 / 2.0 (Auto-Discover or Custom Client)</option>
               <option value="bearer">Bearer Token / API Key</option>
               <option value="custom-headers">Custom Headers (JSON)</option>
             </select>
@@ -149,10 +164,10 @@ export default function ServerModal({
         </div>
 
         {form.authType === "oauth" && (
-          <div className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3">
+          <div className="space-y-2.5 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3">
             <p className="text-xs leading-relaxed text-indigo-950">
-              Uses standard MCP OAuth 2.1 + PKCE with Dynamic Client Registration (recommended for
-              Cloudflare MCP servers).
+              Uses OAuth 2.1 + PKCE with automatic RFC 9728 / 8414 discovery &amp; Dynamic Client
+              Registration, or custom pre-registered client credentials below.
             </p>
             {form.bearerToken ? (
               <p className="text-[11px] font-medium text-emerald-700">
@@ -163,11 +178,15 @@ export default function ServerModal({
               <Button
                 type="button"
                 size="sm"
-                disabled={!hasValidHttpUrl || !onStartOAuth}
+                disabled={!hasValidHttpUrl || !onStartOAuth || oauthStarting}
                 onClick={() => onStartOAuth?.()}
                 className="bg-indigo-600 text-white hover:bg-indigo-500"
               >
-                {form.bearerToken ? "Reconnect with OAuth 2.1" : "Connect with OAuth 2.1"}
+                {oauthStarting
+                  ? "Starting OAuth..."
+                  : form.bearerToken
+                    ? "Reconnect with OAuth"
+                    : "Connect with OAuth"}
               </Button>
               {!hasValidHttpUrl && (
                 <span className="text-[11px] text-indigo-800">
@@ -176,6 +195,158 @@ export default function ServerModal({
               )}
             </div>
             {form.authHint && <p className="text-[11px] text-indigo-800">{form.authHint}</p>}
+
+            <details
+              open={hasCustomOAuthConfig}
+              className="rounded-md border border-indigo-200/80 bg-white/80 px-2.5 py-2"
+            >
+              <summary className="cursor-pointer select-none text-[11px] font-semibold text-indigo-900">
+                Advanced OAuth settings (static Client ID, Secret, Scopes, Endpoints)
+              </summary>
+              <div className="mt-2.5 space-y-2.5">
+                <div>
+                  <span className="mb-1 block text-[11px] font-medium text-zinc-600">
+                    Redirect / Callback URI (for pre-registered OAuth apps)
+                  </span>
+                  <input
+                    type="text"
+                    readOnly
+                    value={callbackUrl}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="w-full rounded border border-zinc-200 bg-zinc-50 px-2 py-1 font-mono text-[11px] text-zinc-700"
+                  />
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="server-form-oauth-client-id"
+                      className="mb-1 block text-[11px] font-medium text-zinc-700"
+                    >
+                      Client ID (optional)
+                    </label>
+                    <input
+                      id="server-form-oauth-client-id"
+                      type="text"
+                      value={form.oauthClientId ?? ""}
+                      onChange={(e) => setForm((f) => ({ ...f, oauthClientId: e.target.value }))}
+                      placeholder="Leave blank for DCR / CIMD"
+                      className="w-full rounded border border-zinc-200 bg-white px-2 py-1.5 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="server-form-oauth-client-secret"
+                      className="mb-1 block text-[11px] font-medium text-zinc-700"
+                    >
+                      Client Secret (optional)
+                    </label>
+                    <input
+                      id="server-form-oauth-client-secret"
+                      type="password"
+                      value={form.oauthClientSecret ?? ""}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, oauthClientSecret: e.target.value }))
+                      }
+                      placeholder="Only for confidential clients"
+                      className="w-full rounded border border-zinc-200 bg-white px-2 py-1.5 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="server-form-oauth-scope"
+                      className="mb-1 block text-[11px] font-medium text-zinc-700"
+                    >
+                      Scopes (optional)
+                    </label>
+                    <input
+                      id="server-form-oauth-scope"
+                      type="text"
+                      value={form.oauthScope ?? ""}
+                      onChange={(e) => setForm((f) => ({ ...f, oauthScope: e.target.value }))}
+                      placeholder="e.g. read write offline_access"
+                      className="w-full rounded border border-zinc-200 bg-white px-2 py-1.5 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="server-form-oauth-auth-method"
+                      className="mb-1 block text-[11px] font-medium text-zinc-700"
+                    >
+                      Token Auth Method
+                    </label>
+                    <select
+                      id="server-form-oauth-auth-method"
+                      value={form.oauthTokenAuthMethod ?? ""}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, oauthTokenAuthMethod: e.target.value }))
+                      }
+                      className="w-full rounded border border-zinc-200 bg-white px-2 py-1.5 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                    >
+                      <option value="">Auto</option>
+                      <option value="none">none (Public PKCE)</option>
+                      <option value="client_secret_post">client_secret_post</option>
+                      <option value="client_secret_basic">client_secret_basic</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="server-form-oauth-auth-endpoint"
+                      className="mb-1 block text-[11px] font-medium text-zinc-700"
+                    >
+                      Authorization Endpoint (optional)
+                    </label>
+                    <input
+                      id="server-form-oauth-auth-endpoint"
+                      type="url"
+                      value={form.oauthAuthorizationEndpoint ?? ""}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, oauthAuthorizationEndpoint: e.target.value }))
+                      }
+                      placeholder="Auto-discovered if blank"
+                      className="w-full rounded border border-zinc-200 bg-white px-2 py-1.5 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="server-form-oauth-token-endpoint"
+                      className="mb-1 block text-[11px] font-medium text-zinc-700"
+                    >
+                      Token Endpoint (optional)
+                    </label>
+                    <input
+                      id="server-form-oauth-token-endpoint"
+                      type="url"
+                      value={form.oauthTokenEndpoint ?? ""}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, oauthTokenEndpoint: e.target.value }))
+                      }
+                      placeholder="Auto-discovered if blank"
+                      className="w-full rounded border border-zinc-200 bg-white px-2 py-1.5 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label
+                    htmlFor="server-form-oauth-resource"
+                    className="mb-1 block text-[11px] font-medium text-zinc-700"
+                  >
+                    OAuth Resource / Audience (optional)
+                  </label>
+                  <input
+                    id="server-form-oauth-resource"
+                    type="text"
+                    value={form.oauthResource ?? ""}
+                    onChange={(e) => setForm((f) => ({ ...f, oauthResource: e.target.value }))}
+                    placeholder="Optional RFC 8707 resource indicator"
+                    className="w-full rounded border border-zinc-200 bg-white px-2 py-1.5 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+            </details>
           </div>
         )}
 

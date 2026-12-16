@@ -71,6 +71,13 @@ const EMPTY_FORM: ServerFormState = {
   authType: "none",
   bearerToken: "",
   customHeadersJson: '{\n  "x-api-key": ""\n}',
+  oauthClientId: "",
+  oauthClientSecret: "",
+  oauthTokenAuthMethod: "",
+  oauthScope: "",
+  oauthAuthorizationEndpoint: "",
+  oauthTokenEndpoint: "",
+  oauthResource: "",
 };
 
 function getApiBase() {
@@ -136,6 +143,7 @@ export default function McpHubPage() {
   const [copyError, setCopyError] = useState<string | null>(null);
   const [includeSecretsInExport, setIncludeSecretsInExport] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+  const [oauthStarting, setOauthStarting] = useState(false);
   const [quickGoal, setQuickGoal] = useState("");
   const [useAdvancedJsonArgs, setUseAdvancedJsonArgs] = useState(false);
   const [toolArgDrafts, setToolArgDrafts] = useState<Record<string, string>>({});
@@ -425,33 +433,87 @@ export default function McpHubPage() {
   }, []);
 
   const startMcpOAuth = useCallback(
-    (target: {
+    async (target: {
       id?: string;
       slug?: string;
       name: string;
       url: string;
       transport: McpTransport;
+      oauthClientId?: string;
+      oauthClientSecret?: string;
+      oauthTokenAuthMethod?: string;
+      oauthScope?: string;
+      oauthAuthorizationEndpoint?: string;
+      oauthTokenEndpoint?: string;
+      oauthResource?: string;
     }) => {
       const cleanUrl = target.url.trim();
       try {
         const parsed = new URL(cleanUrl);
         if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
           setFormError("URL must start with http:// or https://");
+          setWorkspaceError("URL must start with http:// or https://");
           return;
         }
       } catch {
-        setFormError("Please enter a valid MCP server URL before connecting with OAuth.");
+        const msg = "Please enter a valid MCP server URL before connecting with OAuth.";
+        setFormError(msg);
+        setWorkspaceError(msg);
         return;
       }
-      const qs = new URLSearchParams({
-        url: cleanUrl,
-        name: target.name.trim() || new URL(cleanUrl).hostname,
-        transport: target.transport || "streamable-http",
-        returnTo: window.location.pathname.startsWith("/yantra") ? "/yantra" : "/",
-      });
-      if (target.slug) qs.set("slug", target.slug);
-      if (target.id) qs.set("serverId", target.id);
-      window.location.assign(`${getApiBase()}/oauth/mcp/start?${qs.toString()}`);
+
+      setFormError(null);
+      setWorkspaceError(null);
+      setOauthStarting(true);
+      try {
+        const res = await fetch(`${getApiBase()}/oauth/mcp/start`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url: cleanUrl,
+            name: target.name.trim() || new URL(cleanUrl).hostname,
+            transport: target.transport || "streamable-http",
+            returnTo: window.location.pathname.startsWith("/yantra") ? "/yantra" : "/",
+            slug: target.slug || undefined,
+            serverId: target.id || undefined,
+            scope: target.oauthScope?.trim() || undefined,
+            clientId: target.oauthClientId?.trim() || undefined,
+            clientSecret: target.oauthClientSecret?.trim() || undefined,
+            tokenAuthMethod: target.oauthTokenAuthMethod?.trim() || undefined,
+            authorizationEndpoint: target.oauthAuthorizationEndpoint?.trim() || undefined,
+            tokenEndpoint: target.oauthTokenEndpoint?.trim() || undefined,
+            resource: target.oauthResource?.trim() || undefined,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          authorizeUrl?: string;
+          loginUrl?: string;
+          error?: string;
+        };
+        if (res.status === 401 && data.loginUrl) {
+          window.location.assign(data.loginUrl);
+          return;
+        }
+        if (!res.ok || !data.ok || !data.authorizeUrl) {
+          const msg = data.error || "Failed to initialize MCP OAuth flow.";
+          setFormError(msg);
+          setWorkspaceError(msg);
+          if (target.id) {
+            setServers((prev) =>
+              prev.map((s) => (s.id === target.id ? { ...s, status: "error", lastError: msg } : s)),
+            );
+          }
+          return;
+        }
+        window.location.assign(data.authorizeUrl);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Failed to initialize MCP OAuth flow.";
+        setFormError(msg);
+        setWorkspaceError(msg);
+      } finally {
+        setOauthStarting(false);
+      }
     },
     [],
   );
@@ -665,6 +727,8 @@ export default function McpHubPage() {
               oauthClientId?: string;
               oauthClientSecret?: string;
               oauthTokenAuthMethod?: string;
+              oauthScope?: string;
+              oauthAuthorizationEndpoint?: string;
               oauthTokenEndpoint?: string;
               oauthResource?: string;
             };
@@ -693,6 +757,9 @@ export default function McpHubPage() {
                   oauthClientId: conn.oauthClientId || existing.oauthClientId,
                   oauthClientSecret: conn.oauthClientSecret || existing.oauthClientSecret,
                   oauthTokenAuthMethod: conn.oauthTokenAuthMethod || existing.oauthTokenAuthMethod,
+                  oauthScope: conn.oauthScope || existing.oauthScope,
+                  oauthAuthorizationEndpoint:
+                    conn.oauthAuthorizationEndpoint || existing.oauthAuthorizationEndpoint,
                   oauthTokenEndpoint: conn.oauthTokenEndpoint || existing.oauthTokenEndpoint,
                   oauthResource: conn.oauthResource || existing.oauthResource,
                   status: "disconnected",
@@ -713,6 +780,8 @@ export default function McpHubPage() {
                   oauthClientId: conn.oauthClientId,
                   oauthClientSecret: conn.oauthClientSecret,
                   oauthTokenAuthMethod: conn.oauthTokenAuthMethod,
+                  oauthScope: conn.oauthScope,
+                  oauthAuthorizationEndpoint: conn.oauthAuthorizationEndpoint,
                   oauthTokenEndpoint: conn.oauthTokenEndpoint,
                   oauthResource: conn.oauthResource,
                   status: "disconnected",
@@ -974,6 +1043,13 @@ export default function McpHubPage() {
         authHint: template.authHint,
         bearerToken: "",
         customHeadersJson: '{\n  "x-api-key": ""\n}',
+        oauthClientId: "",
+        oauthClientSecret: "",
+        oauthTokenAuthMethod: "",
+        oauthScope: "",
+        oauthAuthorizationEndpoint: "",
+        oauthTokenEndpoint: "",
+        oauthResource: "",
       });
     } else {
       setForm(EMPTY_FORM);
@@ -1004,6 +1080,13 @@ export default function McpHubPage() {
       customHeadersJson: server.customHeaders
         ? JSON.stringify(server.customHeaders, null, 2)
         : '{\n  "x-api-key": ""\n}',
+      oauthClientId: server.oauthClientId ?? "",
+      oauthClientSecret: server.oauthClientSecret ?? "",
+      oauthTokenAuthMethod: server.oauthTokenAuthMethod ?? "",
+      oauthScope: server.oauthScope ?? "",
+      oauthAuthorizationEndpoint: server.oauthAuthorizationEndpoint ?? "",
+      oauthTokenEndpoint: server.oauthTokenEndpoint ?? "",
+      oauthResource: server.oauthResource ?? "",
     });
     setIsModalOpen(true);
   }
@@ -1056,12 +1139,20 @@ export default function McpHubPage() {
             : undefined,
       refreshToken: form.authType === "oauth" ? existingLocal?.refreshToken : undefined,
       tokenExpiresAt: form.authType === "oauth" ? existingLocal?.tokenExpiresAt : undefined,
-      oauthClientId: form.authType === "oauth" ? existingLocal?.oauthClientId : undefined,
-      oauthClientSecret: form.authType === "oauth" ? existingLocal?.oauthClientSecret : undefined,
+      oauthClientId: form.authType === "oauth" ? form.oauthClientId?.trim() || undefined : undefined,
+      oauthClientSecret:
+        form.authType === "oauth" ? form.oauthClientSecret?.trim() || undefined : undefined,
       oauthTokenAuthMethod:
-        form.authType === "oauth" ? existingLocal?.oauthTokenAuthMethod : undefined,
-      oauthTokenEndpoint: form.authType === "oauth" ? existingLocal?.oauthTokenEndpoint : undefined,
-      oauthResource: form.authType === "oauth" ? existingLocal?.oauthResource : undefined,
+        form.authType === "oauth" ? form.oauthTokenAuthMethod?.trim() || undefined : undefined,
+      oauthScope: form.authType === "oauth" ? form.oauthScope?.trim() || undefined : undefined,
+      oauthAuthorizationEndpoint:
+        form.authType === "oauth"
+          ? form.oauthAuthorizationEndpoint?.trim() || undefined
+          : undefined,
+      oauthTokenEndpoint:
+        form.authType === "oauth" ? form.oauthTokenEndpoint?.trim() || undefined : undefined,
+      oauthResource:
+        form.authType === "oauth" ? form.oauthResource?.trim() || undefined : undefined,
       customHeaders: parsedHeaders,
       status: "disconnected",
       tools: [],
@@ -2850,7 +2941,8 @@ export default function McpHubPage() {
           activeOrgId={activeOrgId}
           onClose={() => setIsModalOpen(false)}
           onSubmit={handleSaveServer}
-          onStartOAuth={() => startMcpOAuth(form)}
+          onStartOAuth={() => void startMcpOAuth(form)}
+          oauthStarting={oauthStarting}
         />
       )}
 

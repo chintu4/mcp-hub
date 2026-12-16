@@ -9,3 +9,4 @@ npm-debug.log*
 tsconfig.tsbuildinfo
 next-env.d.ts
 .data/
+plan-confirm.log

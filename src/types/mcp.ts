@@ -52,6 +52,8 @@ export interface McpServerConfig {
   oauthClientId?: string;
   oauthClientSecret?: string;
   oauthTokenAuthMethod?: string;
+  oauthScope?: string;
+  oauthAuthorizationEndpoint?: string;
   oauthTokenEndpoint?: string;
   oauthResource?: string;
   status: McpConnectionStatus;

@@ -5240,6 +5240,8 @@ async function listUserSavedMcps(env, userSub) {
       clientId: creds.clientId || "",
       clientSecret: creds.clientSecret || "",
       tokenAuthMethod: creds.tokenAuthMethod || "",
+      oauthScope: creds.oauthScope || "",
+      authorizationEndpoint: creds.authorizationEndpoint || "",
       tokenEndpoint: creds.tokenEndpoint || "",
       oauthResource: creds.oauthResource || "",
       customHeaders: creds.customHeaders || undefined,
@@ -5276,10 +5278,12 @@ async function upsertUserSavedMcp(env, user, srv) {
       refreshToken: srv.refreshToken || "",
       tokenExpiresAt: srv.tokenExpiresAt || null,
       refreshTokenExpiresAt: srv.refreshTokenExpiresAt || null,
-      clientId: srv.clientId || "",
-      clientSecret: srv.clientSecret || "",
-      tokenAuthMethod: srv.tokenAuthMethod || "",
-      tokenEndpoint: srv.tokenEndpoint || "",
+      clientId: srv.clientId || srv.oauthClientId || "",
+      clientSecret: srv.clientSecret || srv.oauthClientSecret || "",
+      tokenAuthMethod: srv.tokenAuthMethod || srv.oauthTokenAuthMethod || "",
+      oauthScope: srv.oauthScope || "",
+      authorizationEndpoint: srv.authorizationEndpoint || srv.oauthAuthorizationEndpoint || "",
+      tokenEndpoint: srv.tokenEndpoint || srv.oauthTokenEndpoint || "",
       oauthResource: srv.oauthResource || "",
       customHeaders: srv.customHeaders || null,
       sessionId: srv.sessionId || "",
@@ -5674,9 +5678,26 @@ async function fetchWorkerSafeJson(rawUrl) {
   }
 }
 
-async function discoverWorkerMcpOAuth(rawMcpUrl) {
+async function discoverWorkerMcpOAuth(rawMcpUrl, overrides = {}) {
   const safeMcpStr = assertSafeRemoteUrl(rawMcpUrl);
   const safeMcpUrl = new URL(safeMcpStr);
+  const overrideAuth = String(overrides.authorizationEndpoint || "").trim();
+  const overrideToken = String(overrides.tokenEndpoint || "").trim();
+  const overrideResource = String(overrides.resource || "").trim();
+  const overrideScope = String(overrides.scope || "").trim();
+
+  if (overrideAuth && overrideToken) {
+    return {
+      mcpUrl: safeMcpStr,
+      resource: overrideResource || "",
+      authorizationEndpoint: assertSafeRemoteUrl(overrideAuth),
+      tokenEndpoint: assertSafeRemoteUrl(overrideToken),
+      registrationEndpoint: "",
+      tokenAuthMethodsSupported: [],
+      clientIdMetadataDocumentSupported: false,
+      scope: overrideScope,
+    };
+  }
 
   let wwwInfo = {};
   try {
@@ -5731,27 +5752,32 @@ async function discoverWorkerMcpOAuth(rawMcpUrl) {
     }
   }
 
-  if (!asMeta?.authorization_endpoint || !asMeta?.token_endpoint) {
+  if (
+    (!asMeta?.authorization_endpoint && !overrideAuth) ||
+    (!asMeta?.token_endpoint && !overrideToken)
+  ) {
     throw new Error(
-      `Remote server (${safeMcpUrl.hostname}) did not advertise OAuth 2.1 metadata endpoints.`,
+      `Remote server (${safeMcpUrl.hostname}) did not advertise OAuth 2.1 metadata endpoints. You can specify Authorization and Token endpoints manually under Advanced OAuth settings.`,
     );
   }
 
-  const authorizationEndpoint = assertSafeRemoteUrl(asMeta.authorization_endpoint);
-  const tokenEndpoint = assertSafeRemoteUrl(asMeta.token_endpoint);
+  const authorizationEndpoint = assertSafeRemoteUrl(overrideAuth || asMeta.authorization_endpoint);
+  const tokenEndpoint = assertSafeRemoteUrl(overrideToken || asMeta.token_endpoint);
   const registrationEndpoint = asMeta.registration_endpoint
     ? assertSafeRemoteUrl(asMeta.registration_endpoint)
     : "";
 
   const baseScope = String(
-    wwwInfo.scope ||
+    overrideScope ||
+      wwwInfo.scope ||
       (Array.isArray(protectedResource?.scopes_supported)
         ? protectedResource.scopes_supported.join(" ")
         : ""),
   ).trim();
   const scopeParts = baseScope ? baseScope.split(/\s+/).filter(Boolean) : [];
   if (
-    Array.isArray(asMeta.scopes_supported) &&
+    !overrideScope &&
+    Array.isArray(asMeta?.scopes_supported) &&
     asMeta.scopes_supported.includes("offline_access") &&
     !scopeParts.includes("offline_access")
   ) {
@@ -5760,17 +5786,36 @@ async function discoverWorkerMcpOAuth(rawMcpUrl) {
 
   return {
     mcpUrl: safeMcpStr,
-    resource: protectedResource?.resource || safeMcpStr,
+    resource: overrideResource || protectedResource?.resource || safeMcpStr,
     authorizationEndpoint,
     tokenEndpoint,
     registrationEndpoint,
-    tokenAuthMethodsSupported: asMeta.token_endpoint_auth_methods_supported || [],
-    clientIdMetadataDocumentSupported: Boolean(asMeta.client_id_metadata_document_supported),
+    tokenAuthMethodsSupported: asMeta?.token_endpoint_auth_methods_supported || [],
+    clientIdMetadataDocumentSupported: Boolean(asMeta?.client_id_metadata_document_supported),
     scope: scopeParts.length > 0 ? scopeParts.join(" ") : "",
   };
 }
 
-async function registerWorkerOAuthClient({ discovery, callbackUrl, clientMetadataUrl }) {
+async function registerWorkerOAuthClient({
+  discovery,
+  callbackUrl,
+  clientMetadataUrl,
+  clientId,
+  clientSecret,
+  tokenAuthMethod,
+}) {
+  const manualClientId = String(clientId || "").trim();
+  if (manualClientId) {
+    const manualSecret = String(clientSecret || "").trim();
+    const manualMethod =
+      String(tokenAuthMethod || "").trim() || (manualSecret ? "client_secret_post" : "none");
+    return {
+      clientId: manualClientId,
+      clientSecret: manualSecret,
+      tokenAuthMethod: manualMethod,
+    };
+  }
+
   const supported = discovery.tokenAuthMethodsSupported || [];
   const preferredAuthMethod =
     supported.length === 0 || supported.includes("none")
@@ -5826,7 +5871,7 @@ async function registerWorkerOAuthClient({ discovery, callbackUrl, clientMetadat
   }
 
   throw new Error(
-    "Remote MCP OAuth server does not support Dynamic Client Registration or Client ID Metadata Documents.",
+    "Remote MCP OAuth server does not support Dynamic Client Registration or Client ID Metadata Documents. Enter a pre-registered Client ID under Advanced OAuth settings.",
   );
 }
 
@@ -9006,6 +9051,12 @@ export default {
               prompts,
               synced,
               tokenExpiresAt,
+              clientId: oauthClientId,
+              tokenAuthMethod: oauthTokenAuthMethod,
+              oauthScope,
+              authorizationEndpoint: oauthAuthorizationEndpoint,
+              tokenEndpoint: oauthTokenEndpoint,
+              oauthResource,
               githubRefreshError,
             }) => {
               const indexedTools = toolsByServer.get(sid) || [];
@@ -9049,6 +9100,12 @@ export default {
                       : "OAuth access token expired. Reconnect OAuth."
                     : undefined),
                 tokenExpiresAt: tokenExpiresAt || null,
+                oauthClientId: oauthClientId || undefined,
+                oauthTokenAuthMethod: oauthTokenAuthMethod || undefined,
+                oauthScope: oauthScope || undefined,
+                oauthAuthorizationEndpoint: oauthAuthorizationEndpoint || undefined,
+                oauthTokenEndpoint: oauthTokenEndpoint || undefined,
+                oauthResource: oauthResource || undefined,
                 tools: effectiveTools,
                 resources,
                 prompts,
@@ -9668,11 +9725,24 @@ export default {
     }
 
     if (subPath === "/api/oauth/mcp/start") {
-      const targetUrl = (url.searchParams.get("url") || "").trim();
-      const rawReturnTo =
-        url.searchParams.get("returnTo") || url.searchParams.get("return_to") || "/yantra";
+      const isPost = request.method === "POST";
+      const body = isPost ? await request.json().catch(() => ({})) : {};
+      const targetUrl = String(
+        isPost ? body.url || "" : url.searchParams.get("url") || "",
+      ).trim();
+      const rawReturnTo = String(
+        (isPost ? body.returnTo || body.return_to : url.searchParams.get("returnTo") || url.searchParams.get("return_to")) ||
+          "/yantra",
+      );
       const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra";
-      const failRedirect = (msg) => {
+      const failRedirect = (msg, status = 400) => {
+        if (isPost) {
+          return jsonResponse(
+            { ok: false, error: String(msg || "OAuth initialization failed") },
+            status,
+            { "Cache-Control": "no-store" },
+          );
+        }
         const dest = new URL(returnTo, baseOrigin);
         dest.searchParams.set(
           "mcp_oauth_error",
@@ -9683,9 +9753,38 @@ export default {
       if (!targetUrl) return failRedirect("Missing MCP server URL for OAuth.");
       const sessionUser = await getAuthenticatedUser(request, env);
       if (!sessionUser?.sub && googleConfigured) {
-        const resumeUrl = `/yantra/api/oauth/mcp/start?${url.searchParams.toString()}`;
+        const resumeQs = isPost
+          ? new URLSearchParams({
+              url: targetUrl,
+              returnTo,
+              ...(body.name ? { name: String(body.name) } : {}),
+              ...(body.slug ? { slug: String(body.slug) } : {}),
+              ...(body.serverId ? { serverId: String(body.serverId) } : {}),
+              ...(body.transport ? { transport: String(body.transport) } : {}),
+              ...(body.scope ? { scope: String(body.scope) } : {}),
+              ...(body.clientId ? { clientId: String(body.clientId) } : {}),
+              ...(body.tokenAuthMethod ? { tokenAuthMethod: String(body.tokenAuthMethod) } : {}),
+              ...(body.authorizationEndpoint
+                ? { authorizationEndpoint: String(body.authorizationEndpoint) }
+                : {}),
+              ...(body.tokenEndpoint ? { tokenEndpoint: String(body.tokenEndpoint) } : {}),
+              ...(body.resource ? { resource: String(body.resource) } : {}),
+            }).toString()
+          : url.searchParams.toString();
+        const resumeUrl = `/yantra/api/oauth/mcp/start?${resumeQs}`;
         const googleLoginUrl = new URL(`${baseOrigin}/api/oauth/google/login`);
         googleLoginUrl.searchParams.set("return_to", resumeUrl);
+        if (isPost) {
+          return jsonResponse(
+            {
+              ok: false,
+              error: "yantra_signin_required",
+              loginUrl: googleLoginUrl.toString(),
+            },
+            401,
+            { "Cache-Control": "no-store" },
+          );
+        }
         return Response.redirect(googleLoginUrl.toString(), 302);
       }
       if (!sessionUser?.sub) {
@@ -9698,23 +9797,75 @@ export default {
         );
       }
       try {
-        const name = (url.searchParams.get("name") || "").trim() || new URL(targetUrl).hostname;
-        const slug = (url.searchParams.get("slug") || "").trim();
-        const serverId = (url.searchParams.get("serverId") || "").trim();
-        const transport = url.searchParams.get("transport") === "sse" ? "sse" : "streamable-http";
-        const explicitScope = (url.searchParams.get("scope") || "").trim();
-        const discovery = await discoverWorkerMcpOAuth(targetUrl);
+        const name =
+          String(isPost ? body.name || "" : url.searchParams.get("name") || "").trim() ||
+          new URL(targetUrl).hostname;
+        const slug = String(isPost ? body.slug || "" : url.searchParams.get("slug") || "").trim();
+        const serverId = String(
+          isPost ? body.serverId || "" : url.searchParams.get("serverId") || "",
+        ).trim();
+        const transportParam = isPost ? body.transport : url.searchParams.get("transport");
+        const transport = transportParam === "sse" ? "sse" : "streamable-http";
+
+        let savedOAuth = null;
+        if (serverId && getTidbConfig(env).enabled) {
+          const savedList = await listUserSavedMcps(env, sessionUser.sub).catch(() => []);
+          savedOAuth = savedList.find((s) => s.id === serverId) || null;
+        }
+
+        const explicitScope = String(
+          (isPost ? body.scope : url.searchParams.get("scope")) ?? savedOAuth?.oauthScope ?? "",
+        ).trim();
+        const manualClientId = String(
+          (isPost ? body.clientId : url.searchParams.get("clientId")) ??
+            savedOAuth?.clientId ??
+            "",
+        ).trim();
+        const manualClientSecret = String(
+          (isPost ? body.clientSecret : "") || savedOAuth?.clientSecret || "",
+        ).trim();
+        const manualTokenAuthMethod = String(
+          (isPost ? body.tokenAuthMethod : url.searchParams.get("tokenAuthMethod")) ??
+            savedOAuth?.tokenAuthMethod ??
+            "",
+        ).trim();
+        const manualAuthEndpoint = String(
+          (isPost ? body.authorizationEndpoint : url.searchParams.get("authorizationEndpoint")) ??
+            savedOAuth?.authorizationEndpoint ??
+            "",
+        ).trim();
+        const manualTokenEndpoint = String(
+          (isPost ? body.tokenEndpoint : url.searchParams.get("tokenEndpoint")) ??
+            savedOAuth?.tokenEndpoint ??
+            "",
+        ).trim();
+        const manualResource = String(
+          (isPost ? body.resource : url.searchParams.get("resource")) ??
+            savedOAuth?.oauthResource ??
+            "",
+        ).trim();
+
+        const discovery = await discoverWorkerMcpOAuth(targetUrl, {
+          authorizationEndpoint: manualAuthEndpoint,
+          tokenEndpoint: manualTokenEndpoint,
+          resource: manualResource,
+          scope: explicitScope,
+        });
         const callbackUrl = `${baseOrigin}/api/oauth/mcp/callback`;
         const clientMetadataUrl = `${baseOrigin}/api/oauth/mcp/client-metadata`;
         const creds = await registerWorkerOAuthClient({
           discovery,
           callbackUrl,
           clientMetadataUrl,
+          clientId: manualClientId,
+          clientSecret: manualClientSecret,
+          tokenAuthMethod: manualTokenAuthMethod,
         });
         const { codeVerifier, codeChallenge } = await generateWorkerPkcePair();
         const nonceBytes = new Uint8Array(24);
         crypto.getRandomValues(nonceBytes);
         const nonce = b64urlEncode(nonceBytes);
+        const scopeToUse = explicitScope || discovery.scope;
         const txToken = await signPayload(
           {
             type: "mcp_remote_oauth_tx",
@@ -9723,6 +9874,8 @@ export default {
             clientId: creds.clientId,
             clientSecret: creds.clientSecret,
             tokenAuthMethod: creds.tokenAuthMethod,
+            scope: scopeToUse,
+            authorizationEndpoint: discovery.authorizationEndpoint,
             tokenEndpoint: discovery.tokenEndpoint,
             redirectUri: callbackUrl,
             mcpUrl: discovery.mcpUrl,
@@ -9745,14 +9898,25 @@ export default {
         authUrl.searchParams.set("state", nonce);
         authUrl.searchParams.set("code_challenge", codeChallenge);
         authUrl.searchParams.set("code_challenge_method", "S256");
-        const scopeToUse = explicitScope || discovery.scope;
         if (scopeToUse) authUrl.searchParams.set("scope", scopeToUse);
         if (discovery.resource) authUrl.searchParams.set("resource", discovery.resource);
+
+        const cookieHeader = `yantra_mcp_oauth_tx=${encodeURIComponent(txToken)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`;
+        if (isPost) {
+          return jsonResponse(
+            { ok: true, authorizeUrl: authUrl.toString() },
+            200,
+            {
+              "Cache-Control": "no-store",
+              "Set-Cookie": cookieHeader,
+            },
+          );
+        }
         return new Response(null, {
           status: 302,
           headers: {
             Location: authUrl.toString(),
-            "Set-Cookie": `yantra_mcp_oauth_tx=${encodeURIComponent(txToken)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,
+            "Set-Cookie": cookieHeader,
           },
         });
       } catch (err) {
@@ -9832,6 +9996,8 @@ export default {
           clientId: tx.clientId,
           clientSecret: tx.clientSecret,
           tokenAuthMethod: tx.tokenAuthMethod,
+          oauthScope: tx.scope || "",
+          authorizationEndpoint: tx.authorizationEndpoint || "",
           tokenEndpoint: tx.tokenEndpoint,
           oauthResource: tx.resource,
         };

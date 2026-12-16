@@ -73,6 +73,8 @@ export async function GET(req: NextRequest) {
       oauthClientId: tx.clientId,
       oauthClientSecret: tx.clientSecret,
       oauthTokenAuthMethod: tx.tokenAuthMethod,
+      oauthScope: tx.scope,
+      oauthAuthorizationEndpoint: tx.authorizationEndpoint,
       oauthTokenEndpoint: tx.tokenEndpoint,
       oauthResource: tx.resource,
     });
