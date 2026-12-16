@@ -19,6 +19,8 @@ export interface ServerModalProps {
   onSubmit: (e: React.FormEvent) => void;
   /** Launches OAuth 2.1 auto-discovery + PKCE flow for the configured URL. */
   onStartOAuth?: () => void;
+  /** Launches built-in GitHub OAuth flow (available on Yantra Worker gateway). */
+  onStartGithubOAuth?: () => void;
   /** True while initializing OAuth discovery/redirect. */
   oauthStarting?: boolean;
 }
@@ -35,10 +37,24 @@ export default function ServerModal({
   onClose,
   onSubmit,
   onStartOAuth,
+  onStartGithubOAuth,
   oauthStarting = false,
 }: ServerModalProps) {
   const errorId = formError ? "server-form-error" : undefined;
   const hasValidHttpUrl = /^https?:\/\/[^/\s]+/i.test(form.url.trim());
+  let urlHost = "";
+  try {
+    urlHost = new URL(form.url.trim()).hostname.toLowerCase();
+  } catch {
+    urlHost = "";
+  }
+  const isGithubMcp =
+    urlHost === "github.com" ||
+    urlHost.endsWith(".github.com") ||
+    urlHost === "githubcopilot.com" ||
+    urlHost.endsWith(".githubcopilot.com") ||
+    form.slug === "github-remote-mcp" ||
+    form.slug === "github-mcp";
   const oauthHinted =
     Boolean(form.authHint?.toLowerCase().includes("oauth")) ||
     /mcp\.cloudflare\.com/i.test(form.url);
@@ -177,6 +193,16 @@ export default function ServerModal({
               </p>
             ) : null}
             <div className="flex flex-wrap items-center gap-2">
+              {isGithubMcp && onStartGithubOAuth && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => onStartGithubOAuth()}
+                  className="bg-zinc-900 text-white hover:bg-zinc-800"
+                >
+                  Connect with GitHub OAuth (1-click)
+                </Button>
+              )}
               <Button
                 type="button"
                 size="sm"
@@ -196,6 +222,36 @@ export default function ServerModal({
                 </span>
               )}
             </div>
+            {isGithubMcp && (
+              <div className="flex flex-wrap items-center gap-3 text-[11px] text-indigo-900">
+                <span>
+                  GitHub does not support Dynamic Client Registration. Prefill GitHub App endpoints
+                  or use a Personal Access Token:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForm((f) => ({
+                      ...f,
+                      oauthAuthorizationEndpoint: "https://github.com/login/oauth/authorize",
+                      oauthTokenEndpoint: "https://github.com/login/oauth/access_token",
+                      oauthScope: f.oauthScope || "repo read:user",
+                    }));
+                    setAdvancedOAuthOpen(true);
+                  }}
+                  className="font-medium text-indigo-700 hover:underline"
+                >
+                  Prefill GitHub OAuth endpoints
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, authType: "bearer" }))}
+                  className="font-medium text-indigo-700 hover:underline"
+                >
+                  Use GitHub PAT instead &rarr;
+                </button>
+              </div>
+            )}
             {form.authHint && <p className="text-[11px] text-indigo-800">{form.authHint}</p>}
 
             <details
@@ -370,15 +426,26 @@ export default function ServerModal({
               className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
             />
             {form.authHint && <p className="mt-1 text-[11px] text-zinc-500">{form.authHint}</p>}
-            {oauthHinted && onStartOAuth && (
+            {isGithubMcp && onStartGithubOAuth ? (
               <button
                 type="button"
-                disabled={!hasValidHttpUrl}
-                onClick={() => onStartOAuth()}
-                className="mt-1.5 text-[11px] font-medium text-indigo-600 hover:underline disabled:opacity-50"
+                onClick={() => onStartGithubOAuth()}
+                className="mt-1.5 text-[11px] font-medium text-indigo-600 hover:underline"
               >
-                Or connect via one-click OAuth 2.1 instead &rarr;
+                Or connect via 1-click GitHub OAuth instead &rarr;
               </button>
+            ) : (
+              oauthHinted &&
+              onStartOAuth && (
+                <button
+                  type="button"
+                  disabled={!hasValidHttpUrl}
+                  onClick={() => onStartOAuth()}
+                  className="mt-1.5 text-[11px] font-medium text-indigo-600 hover:underline disabled:opacity-50"
+                >
+                  Or connect via one-click OAuth 2.1 instead &rarr;
+                </button>
+              )
             )}
           </div>
         )}

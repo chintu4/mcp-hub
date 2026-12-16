@@ -386,6 +386,32 @@ export async function registerOAuthClient(opts: {
   );
 }
 
+function formatOAuthTokenError(
+  status: number,
+  json: { error?: string; error_description?: string },
+  rawText: string,
+): string {
+  const code = String(json.error || "").trim();
+  const desc = String(json.error_description || "").trim();
+  const hints: Record<string, string> = {
+    bad_verification_code:
+      "Authorization code expired or was already used (bad_verification_code). Click Connect with OAuth again to start a fresh sign-in.",
+    redirect_uri_mismatch:
+      "Callback URL mismatch (redirect_uri_mismatch). Ensure the registered OAuth App callback URL matches this hub's Callback URI exactly.",
+    incorrect_client_credentials:
+      "Invalid OAuth Client ID or Client Secret (incorrect_client_credentials).",
+    unverified_user_email:
+      "Verify your primary email address on your provider account before connecting (unverified_user_email).",
+    application_suspended: "This OAuth application is currently suspended (application_suspended).",
+    access_denied:
+      "Authorization was canceled or blocked by an organization OAuth policy (access_denied).",
+  };
+  if (code && hints[code]) {
+    return desc ? `${hints[code]} (${desc})` : hints[code];
+  }
+  return `OAuth token request failed (${status}): ${desc || code || rawText.slice(0, 200)}`;
+}
+
 async function performTokenRequest(opts: {
   tokenEndpoint: string;
   clientId: string;
@@ -435,10 +461,8 @@ async function performTokenRequest(opts: {
     // non-JSON error
   }
 
-  if (!res.ok || !json.access_token) {
-    throw new Error(
-      `OAuth token request failed (${res.status}): ${json.error_description || json.error || text.slice(0, 200)}`,
-    );
+  if (!res.ok || json.error || !json.access_token) {
+    throw new Error(formatOAuthTokenError(res.status, json, text));
   }
 
   const expiresInSec = Number(json.expires_in);

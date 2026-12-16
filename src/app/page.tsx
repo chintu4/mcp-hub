@@ -657,6 +657,7 @@ export default function McpHubPage() {
         githubErrorMessage = mcpOAuthError;
       }
       const githubError = params.get("gh_error");
+      const githubErrorDetail = params.get("gh_error_detail");
       if (githubError) {
         const messages: Record<string, string> = {
           invalid_state: "GitHub connection could not be verified. Start the connection again.",
@@ -670,13 +671,38 @@ export default function McpHubPage() {
           token_exchange_failed:
             "GitHub authorization could not be completed. Retry the connection.",
           missing_access_token: "GitHub did not return an access token. Retry the connection.",
+          access_denied:
+            "GitHub authorization was canceled or blocked by an organization OAuth policy. Approve the app in your GitHub org settings or connect with a Personal Access Token.",
+          bad_verification_code:
+            "GitHub authorization code expired or was already used. Click Connect GitHub again to start a fresh sign-in.",
+          redirect_uri_mismatch:
+            "GitHub OAuth callback URL mismatch. Verify your GitHub OAuth App callback URL matches this hub.",
+          incorrect_client_credentials:
+            "GitHub OAuth App credentials are invalid or expired. Check your Client ID and Client Secret.",
+          unverified_user_email:
+            "Verify your primary email address on GitHub before authorizing this connection.",
+          application_suspended: "This GitHub OAuth App is currently suspended on GitHub.",
+          temporarily_unavailable:
+            "GitHub OAuth is temporarily unavailable. Please retry in a moment.",
         };
-        githubErrorMessage = messages[githubError] || `GitHub connection failed (${githubError}).`;
+        const baseMsg = messages[githubError] || `GitHub connection failed (${githubError}).`;
+        githubErrorMessage =
+          githubErrorDetail && !baseMsg.includes(githubErrorDetail)
+            ? `${baseMsg} (${githubErrorDetail})`
+            : baseMsg;
       }
-      if (ghUser || githubError || mcpOAuthConnected || mcpOAuthPending || mcpOAuthError) {
+      if (
+        ghUser ||
+        githubError ||
+        githubErrorDetail ||
+        mcpOAuthConnected ||
+        mcpOAuthPending ||
+        mcpOAuthError
+      ) {
         const cleanUrl = new URL(window.location.href);
         cleanUrl.searchParams.delete("gh_connected");
         cleanUrl.searchParams.delete("gh_error");
+        cleanUrl.searchParams.delete("gh_error_detail");
         cleanUrl.searchParams.delete("mcp_oauth");
         cleanUrl.searchParams.delete("mcp_oauth_connected");
         cleanUrl.searchParams.delete("mcp_oauth_error");
@@ -2942,6 +2968,16 @@ export default function McpHubPage() {
           onClose={() => setIsModalOpen(false)}
           onSubmit={handleSaveServer}
           onStartOAuth={() => void startMcpOAuth(form)}
+          onStartGithubOAuth={
+            authState?.workerGateway
+              ? () => {
+                  const returnTo = window.location.pathname.startsWith("/yantra") ? "/yantra" : "/";
+                  window.location.assign(
+                    `${getApiBase()}/oauth/github/login?return_to=${encodeURIComponent(returnTo)}`,
+                  );
+                }
+              : undefined
+          }
           oauthStarting={oauthStarting}
         />
       )}

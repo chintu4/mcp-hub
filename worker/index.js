@@ -5875,6 +5875,29 @@ async function registerWorkerOAuthClient({
   );
 }
 
+function formatWorkerOAuthTokenError(status, json, rawText) {
+  const code = String(json?.error || "").trim();
+  const desc = String(json?.error_description || "").trim();
+  const hints = {
+    bad_verification_code:
+      "Authorization code expired or was already used (bad_verification_code). Start the OAuth connection again.",
+    redirect_uri_mismatch:
+      "Callback URL mismatch (redirect_uri_mismatch). Ensure the registered OAuth App callback URL matches this hub's Callback URI exactly.",
+    incorrect_client_credentials:
+      "Invalid OAuth Client ID or Client Secret (incorrect_client_credentials).",
+    unverified_user_email:
+      "Verify your primary email address on your provider account before connecting (unverified_user_email).",
+    application_suspended: "This OAuth application is currently suspended (application_suspended).",
+    access_denied:
+      "Authorization was canceled or blocked by an organization OAuth policy (access_denied).",
+  };
+  if (code && hints[code]) {
+    return desc ? `${hints[code]} (${desc})` : hints[code];
+  }
+  const detail = desc || code || rawText.slice(0, 200);
+  return `OAuth token exchange failed (${status}): ${detail}`;
+}
+
 async function performWorkerMcpTokenRequest({
   tokenEndpoint,
   clientId,
@@ -5915,9 +5938,8 @@ async function performWorkerMcpTokenRequest({
   } catch {
     // ignore non-JSON token response
   }
-  if (!res.ok || !json.access_token) {
-    const detail = json.error_description || json.error || text.slice(0, 200);
-    throw new Error(`OAuth token exchange failed (${res.status}): ${detail}`);
+  if (!res.ok || json.error || !json.access_token) {
+    throw new Error(formatWorkerOAuthTokenError(res.status, json, text));
   }
   const expiresInSec = Number(json.expires_in);
   return {
@@ -10148,25 +10170,38 @@ export default {
         return jsonResponse({ error: "github_oauth_not_configured" }, 500);
       }
       const oauthError = url.searchParams.get("error");
-      if (oauthError) {
-        return Response.redirect(`${baseOrigin}?gh_error=${encodeURIComponent(oauthError)}`, 302);
-      }
-      const code = url.searchParams.get("code") || "";
+      const oauthErrorDesc = url.searchParams.get("error_description") || "";
       const stateToken = url.searchParams.get("state") || "";
       const statePayload = stateToken ? await verifyPayload(stateToken, secret) : null;
+      const safeReturnTo =
+        statePayload?.returnTo && String(statePayload.returnTo).startsWith("/yantra")
+          ? String(statePayload.returnTo)
+          : "/yantra";
+      const ghFailRedirect = (errCode, errDetail = "") => {
+        const dest = new URL(safeReturnTo, baseOrigin);
+        dest.searchParams.set("gh_error", String(errCode || "oauth_failed"));
+        if (errDetail) {
+          dest.searchParams.set("gh_error_detail", String(errDetail).slice(0, 220));
+        }
+        return Response.redirect(dest.toString(), 302);
+      };
+      if (oauthError) {
+        return ghFailRedirect(oauthError, oauthErrorDesc);
+      }
+      const code = url.searchParams.get("code") || "";
       if (!code || !statePayload || statePayload.type !== "github_oauth_state") {
-        return Response.redirect(`${baseOrigin}?gh_error=invalid_state`, 302);
+        return ghFailRedirect("invalid_state");
       }
       const githubUserSub = String(statePayload.userSub || "").trim();
       if (!githubUserSub) {
-        return Response.redirect(`${baseOrigin}?gh_error=yantra_signin_required`, 302);
+        return ghFailRedirect("yantra_signin_required");
       }
       const sessionUser = await getAuthenticatedUser(request, env);
       if (sessionUser?.sub && sessionUser.sub !== githubUserSub) {
-        return Response.redirect(`${baseOrigin}?gh_error=yantra_account_changed`, 302);
+        return ghFailRedirect("yantra_account_changed");
       }
       if (!getTidbConfig(env).enabled) {
-        return Response.redirect(`${baseOrigin}?gh_error=storage_unavailable`, 302);
+        return ghFailRedirect("storage_unavailable");
       }
 
       const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
@@ -10183,13 +10218,16 @@ export default {
           redirect_uri: `${baseOrigin}/api/oauth/github/callback`,
         }),
       });
-      if (!tokenRes.ok) {
-        return Response.redirect(`${baseOrigin}?gh_error=token_exchange_failed`, 302);
-      }
       const tokenJson = await tokenRes.json().catch(() => ({}));
+      if (tokenJson?.error) {
+        return ghFailRedirect(tokenJson.error, tokenJson.error_description || "");
+      }
+      if (!tokenRes.ok) {
+        return ghFailRedirect("token_exchange_failed", `HTTP ${tokenRes.status}`);
+      }
       const ghAccessToken = String(tokenJson.access_token || "").trim();
       if (!ghAccessToken) {
-        return Response.redirect(`${baseOrigin}?gh_error=missing_access_token`, 302);
+        return ghFailRedirect("missing_access_token");
       }
 
       let ghLogin = "github-user";
