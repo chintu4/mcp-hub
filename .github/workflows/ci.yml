@@ -1,0 +1,68 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run lint:oxlint
+      - run: npm test
+      - run: npm run deadcode
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  a11y:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Start the built app
+        run: |
+          npx next start -p 3111 > next-start.log 2>&1 &
+          echo $! > next-start.pid
+          for i in $(seq 1 90); do
+            if curl -sf -o /dev/null http://127.0.0.1:3111/; then break; fi
+            sleep 1
+          done
+          curl -sf -o /dev/null http://127.0.0.1:3111/
+      - name: Install Chrome for axe
+        run: |
+          npx -y @puppeteer/browsers@3.3.3 install chrome@stable --path "$RUNNER_TEMP/browsers"
+          echo "PUPPETEER_EXECUTABLE_PATH=$(find "$RUNNER_TEMP/browsers" -name chrome -type f | head -1)" >> "$GITHUB_ENV"
+      - run: npm run a11y
+      - name: Stop the app
+        if: always()
+        run: |
+          if [ -f next-start.pid ]; then kill "$(cat next-start.pid)" 2>/dev/null || true; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a11y-report
+          path: |
+            a11y-report.json
+            next-start.log

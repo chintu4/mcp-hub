@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { refreshMcpOAuthToken } from "@/lib/mcp-oauth";
+import { getOAuthCredential, refreshMcpOAuthToken } from "@/lib/mcp-oauth";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { UnsafeUrlError } from "@/lib/url-safety";
 
@@ -9,31 +9,43 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = (await req.json().catch(() => ({}))) as {
+      credentialId?: string;
       tokenEndpoint?: string;
       clientId?: string;
-      clientSecret?: string;
       tokenAuthMethod?: string;
       refreshToken?: string;
       resource?: string;
     };
 
-    const tokenEndpoint = String(body.tokenEndpoint || "").trim();
-    const clientId = String(body.clientId || "").trim();
     const refreshToken = String(body.refreshToken || "").trim();
-    if (!tokenEndpoint || !clientId || !refreshToken) {
+    if (!refreshToken) {
+      return NextResponse.json({ ok: false, error: "refreshToken is required." }, { status: 400 });
+    }
+
+    // Credentials are only redeemable through an id this server issued, so the
+    // endpoint cannot be used as an anonymous POST proxy to arbitrary hosts.
+    const credentialId = String(body.credentialId || "").trim();
+    const credential = credentialId ? getOAuthCredential(credentialId) : null;
+    if (!credential) {
       return NextResponse.json(
-        { ok: false, error: "tokenEndpoint, clientId, and refreshToken are required." },
-        { status: 400 },
+        {
+          ok: false,
+          error: "This server must be reconnected before its token can be refreshed.",
+        },
+        { status: 400, headers: { "Cache-Control": "no-store" } },
       );
     }
+
+    const tokenEndpoint = credential.tokenEndpoint;
+    const clientId = credential.clientId;
 
     const tokens = await refreshMcpOAuthToken({
       tokenEndpoint,
       clientId,
-      clientSecret: body.clientSecret,
-      tokenAuthMethod: body.tokenAuthMethod,
+      clientSecret: credential.clientSecret,
+      tokenAuthMethod: credential.tokenAuthMethod,
       refreshToken,
-      resource: body.resource,
+      resource: credential.resource,
     });
 
     return NextResponse.json({ ok: true, ...tokens }, { headers: { "Cache-Control": "no-store" } });

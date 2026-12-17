@@ -27,12 +27,16 @@ import Link from "next/link";
 import type React from "react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import CatalogSection from "@/components/hub/CatalogSection";
+import McpIcon from "@/components/hub/McpIcon";
 import PromoLanding from "@/components/hub/PromoLanding";
 import SkillsDirectorySection from "@/components/hub/SkillsDirectorySection";
 import SkillsSection from "@/components/hub/SkillsSection";
 import { Button } from "@/components/ui/button";
+import { getApiBase } from "@/lib/api-base";
 import { getAuthDisplay } from "@/lib/auth-display";
 import { MCP_CATALOG } from "@/lib/catalog";
+import { iconCandidates } from "@/lib/mcp-icon";
+import { describeServerStatus, describeTokenExpiry, isDestructiveTool } from "@/lib/server-health";
 import type { LoadedSkillsShResult } from "@/lib/skills-sh";
 import type {
   AgentSkillItem,
@@ -79,11 +83,6 @@ const EMPTY_FORM: ServerFormState = {
   oauthTokenEndpoint: "",
   oauthResource: "",
 };
-
-function getApiBase() {
-  if (typeof window === "undefined") return "/api";
-  return window.location.pathname.startsWith("/yantra") ? "/yantra/api" : "/api";
-}
 
 function sameOrigin(a: string, b: string): boolean {
   try {
@@ -143,6 +142,7 @@ export default function McpHubPage() {
   const [copyError, setCopyError] = useState<string | null>(null);
   const [includeSecretsInExport, setIncludeSecretsInExport] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [oauthStarting, setOauthStarting] = useState(false);
   const [quickGoal, setQuickGoal] = useState("");
   const [useAdvancedJsonArgs, setUseAdvancedJsonArgs] = useState(false);
@@ -153,6 +153,7 @@ export default function McpHubPage() {
   const toolsSentinelRef = useRef<HTMLDivElement | null>(null);
   const catalogSentinelRef = useRef<HTMLDivElement | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hydratedOnceRef = useRef(false);
   const tabRefs = useRef<Record<"tools" | "resources" | "prompts", HTMLButtonElement | null>>({
     tools: null,
     resources: null,
@@ -263,6 +264,7 @@ export default function McpHubPage() {
                 resources: Array.isArray(server.resources) ? server.resources : [],
                 prompts: Array.isArray(server.prompts) ? server.prompts : [],
                 lastError: typeof server.lastError === "string" ? server.lastError : undefined,
+                credentialsUnreadable: server.credentialsUnreadable === true,
                 tokenExpiresAt:
                   typeof server.tokenExpiresAt === "number" ? server.tokenExpiresAt : null,
               } as McpServerConfig;
@@ -441,6 +443,7 @@ export default function McpHubPage() {
       transport: McpTransport;
       oauthClientId?: string;
       oauthClientSecret?: string;
+      oauthCredentialId?: string;
       oauthTokenAuthMethod?: string;
       oauthScope?: string;
       oauthAuthorizationEndpoint?: string;
@@ -479,6 +482,7 @@ export default function McpHubPage() {
             scope: target.oauthScope?.trim() || undefined,
             clientId: target.oauthClientId?.trim() || undefined,
             clientSecret: target.oauthClientSecret?.trim() || undefined,
+            credentialId: target.oauthCredentialId || undefined,
             tokenAuthMethod: target.oauthTokenAuthMethod?.trim() || undefined,
             authorizationEndpoint: target.oauthAuthorizationEndpoint?.trim() || undefined,
             tokenEndpoint: target.oauthTokenEndpoint?.trim() || undefined,
@@ -537,12 +541,8 @@ export default function McpHubPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          tokenEndpoint: server.oauthTokenEndpoint,
-          clientId: server.oauthClientId,
-          clientSecret: server.oauthClientSecret,
-          tokenAuthMethod: server.oauthTokenAuthMethod,
+          credentialId: server.oauthCredentialId,
           refreshToken: server.refreshToken,
-          resource: server.oauthResource,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -552,7 +552,13 @@ export default function McpHubPage() {
         tokenExpiresAt?: number | null;
       };
       if (!res.ok || !data.ok || !data.accessToken) {
-        return server;
+        const message =
+          (data as { error?: string }).error ||
+          "Token refresh failed. Reconnect this server to continue.";
+        setServers((prev) =>
+          prev.map((s) => (s.id === server.id ? { ...s, status: "error", lastError: message } : s)),
+        );
+        return { ...server, status: "error", lastError: message };
       }
       const updated: McpServerConfig = {
         ...server,
@@ -569,7 +575,7 @@ export default function McpHubPage() {
   const handleConnect = useCallback(
     async (server: McpServerConfig) => {
       if (server.authType === "oauth" && !server.bearerToken && !server.hasCredentials) {
-        startMcpOAuth(server);
+        await startMcpOAuth(server);
         return;
       }
 
@@ -631,6 +637,14 @@ export default function McpHubPage() {
   );
 
   useEffect(() => {
+    const firstRun = !hydratedOnceRef.current;
+    hydratedOnceRef.current = true;
+    if (!firstRun) {
+      // Org switch: refresh the cloud list only. Re-reading the localStorage
+      // snapshot here would overwrite the live server list.
+      void loadWorkspaceContext();
+      return;
+    }
     let ghUserForSelection: string | undefined;
     let mcpOAuthConnectedName: string | undefined;
     let githubErrorMessage: string | null = null;
@@ -751,7 +765,7 @@ export default function McpHubPage() {
               refreshToken?: string;
               tokenExpiresAt?: number | null;
               oauthClientId?: string;
-              oauthClientSecret?: string;
+              oauthCredentialId?: string;
               oauthTokenAuthMethod?: string;
               oauthScope?: string;
               oauthAuthorizationEndpoint?: string;
@@ -781,7 +795,7 @@ export default function McpHubPage() {
                   refreshToken: conn.refreshToken || existing.refreshToken,
                   tokenExpiresAt: conn.tokenExpiresAt ?? existing.tokenExpiresAt,
                   oauthClientId: conn.oauthClientId || existing.oauthClientId,
-                  oauthClientSecret: conn.oauthClientSecret || existing.oauthClientSecret,
+                  oauthCredentialId: conn.oauthCredentialId || existing.oauthCredentialId,
                   oauthTokenAuthMethod: conn.oauthTokenAuthMethod || existing.oauthTokenAuthMethod,
                   oauthScope: conn.oauthScope || existing.oauthScope,
                   oauthAuthorizationEndpoint:
@@ -804,7 +818,7 @@ export default function McpHubPage() {
                   refreshToken: conn.refreshToken,
                   tokenExpiresAt: conn.tokenExpiresAt ?? null,
                   oauthClientId: conn.oauthClientId,
-                  oauthClientSecret: conn.oauthClientSecret,
+                  oauthCredentialId: conn.oauthCredentialId,
                   oauthTokenAuthMethod: conn.oauthTokenAuthMethod,
                   oauthScope: conn.oauthScope,
                   oauthAuthorizationEndpoint: conn.oauthAuthorizationEndpoint,
@@ -841,6 +855,14 @@ export default function McpHubPage() {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, [loadWorkspaceContext, handleConnect]);
+
+  // A pending "remove" confirmation lapses on its own, so a card cannot sit in a
+  // half-confirmed state for the rest of the session.
+  useEffect(() => {
+    if (!confirmDeleteId) return;
+    const timer = setTimeout(() => setConfirmDeleteId(null), 5000);
+    return () => clearTimeout(timer);
+  }, [confirmDeleteId]);
 
   useEffect(() => {
     if (!hydrated || activeOrgId) return;
@@ -1107,7 +1129,7 @@ export default function McpHubPage() {
         ? JSON.stringify(server.customHeaders, null, 2)
         : '{\n  "x-api-key": ""\n}',
       oauthClientId: server.oauthClientId ?? "",
-      oauthClientSecret: server.oauthClientSecret ?? "",
+      oauthClientSecret: "",
       oauthTokenAuthMethod: server.oauthTokenAuthMethod ?? "",
       oauthScope: server.oauthScope ?? "",
       oauthAuthorizationEndpoint: server.oauthAuthorizationEndpoint ?? "",
@@ -1165,9 +1187,10 @@ export default function McpHubPage() {
             : undefined,
       refreshToken: form.authType === "oauth" ? existingLocal?.refreshToken : undefined,
       tokenExpiresAt: form.authType === "oauth" ? existingLocal?.tokenExpiresAt : undefined,
-      oauthClientId: form.authType === "oauth" ? form.oauthClientId?.trim() || undefined : undefined,
-      oauthClientSecret:
-        form.authType === "oauth" ? form.oauthClientSecret?.trim() || undefined : undefined,
+      oauthClientId:
+        form.authType === "oauth" ? form.oauthClientId?.trim() || undefined : undefined,
+      oauthClientSecret: undefined,
+      oauthCredentialId: form.authType === "oauth" ? existingLocal?.oauthCredentialId : undefined,
       oauthTokenAuthMethod:
         form.authType === "oauth" ? form.oauthTokenAuthMethod?.trim() || undefined : undefined,
       oauthScope: form.authType === "oauth" ? form.oauthScope?.trim() || undefined : undefined,
@@ -2098,7 +2121,7 @@ export default function McpHubPage() {
               type="button"
               aria-label="Dismiss error"
               onClick={() => setWorkspaceError(null)}
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-light-on-error-container hover:bg-light-error/10"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-light-on-error-container hover:bg-light-error/10"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -2118,7 +2141,7 @@ export default function McpHubPage() {
               type="button"
               aria-label="Dismiss notification"
               onClick={() => setConnectedBanner(null)}
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-on-success-container hover:bg-success/20"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-on-success-container hover:bg-success/20"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -2305,11 +2328,30 @@ export default function McpHubPage() {
               </div>
             ) : (
               <div className="space-y-3">
+                <p className="text-xs text-light-on-surface-variant">
+                  {activeOrgId
+                    ? "Servers and skills for this workspace are synced to your Yantra account."
+                    : authState?.workerGateway
+                      ? "Saved to your Yantra account. Sign in on another device to see the same servers."
+                      : "Saved in this browser only. Sign in to sync across devices, or export a backup from Settings."}
+                </p>
+                <p className="text-xs text-light-on-surface-variant">
+                  Connected means the tools are live · Needs attention means the last attempt failed
+                  and the reason is on the card · Not connected means saved but idle.
+                </p>
                 {servers.map((server) => {
                   const isSelected = server.id === selectedServerId;
                   const isConnected = server.status === "connected";
                   const isConnecting = server.status === "connecting";
-                  const isError = server.status === "error";
+                  const isError =
+                    server.status === "error" || server.credentialsUnreadable === true;
+                  const statusNote = describeServerStatus(
+                    server.status,
+                    server.credentialsUnreadable,
+                  );
+                  const expiryNote = describeTokenExpiry(server.tokenExpiresAt);
+                  const catalogEntry = MCP_CATALOG.find((c) => c.slug === server.slug);
+                  const catalogDocsUrl = catalogEntry?.docsUrl;
 
                   return (
                     <article
@@ -2334,6 +2376,15 @@ export default function McpHubPage() {
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
+                              <McpIcon
+                                name={server.name}
+                                size={18}
+                                candidates={iconCandidates({
+                                  url: server.url,
+                                  serverIcons: server.serverInfo?.icons,
+                                  catalogIconUrl: catalogEntry?.iconUrl,
+                                })}
+                              />
                               <span className="truncate text-sm font-semibold text-light-on-surface">
                                 {server.name}
                               </span>
@@ -2346,6 +2397,38 @@ export default function McpHubPage() {
                               >
                                 {getAuthDisplay(server.authType).shortLabel}
                               </span>
+                              <span
+                                title="MCP transport — how the hub talks to this server"
+                                className="rounded bg-light-surface-container px-1.5 py-0.5 text-xs font-medium text-light-on-surface-variant"
+                              >
+                                {server.transport === "sse" ? "SSE" : "HTTP"}
+                              </span>
+                              {expiryNote && (
+                                <span
+                                  title={expiryNote.title}
+                                  className={`rounded border px-1.5 py-0.5 text-xs font-medium ${
+                                    expiryNote.tone === "error"
+                                      ? "border-light-error/30 bg-light-error-container text-light-on-error-container"
+                                      : expiryNote.tone === "warning"
+                                        ? "border-amber-200 bg-amber-50 text-amber-700"
+                                        : "border-light-outline-variant bg-light-surface-container text-light-on-surface-variant"
+                                  }`}
+                                >
+                                  {expiryNote.label}
+                                </span>
+                              )}
+                              {catalogDocsUrl && (
+                                <a
+                                  href={catalogDocsUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  aria-label={`Official documentation for ${server.name}`}
+                                  className="text-xs font-medium text-light-primary underline-offset-2 hover:underline"
+                                >
+                                  Docs
+                                </a>
+                              )}
                             </div>
                             <p className="mt-0.5 truncate text-xs text-light-on-surface-variant">
                               {server.url}
@@ -2353,6 +2436,7 @@ export default function McpHubPage() {
                           </div>
 
                           <span
+                            title={statusNote.title}
                             className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                               isConnected
                                 ? "border border-success/30 bg-success-container text-on-success-container"
@@ -2368,7 +2452,7 @@ export default function McpHubPage() {
                               <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />
                             )}
                             {isError && <AlertCircle className="h-3 w-3" aria-hidden="true" />}
-                            {server.status}
+                            {statusNote.label}
                           </span>
                         </div>
                       </button>
@@ -2380,7 +2464,7 @@ export default function McpHubPage() {
                             /\b401\b|oauth|unauthorized/i.test(server.lastError)) && (
                             <button
                               type="button"
-                              onClick={() => startMcpOAuth(server)}
+                              onClick={() => void startMcpOAuth(server)}
                               className="mt-1 inline-flex items-center font-medium text-light-primary underline hover:text-light-primary"
                             >
                               Connect with OAuth 2.1 &rarr;
@@ -2401,19 +2485,41 @@ export default function McpHubPage() {
                               type="button"
                               onClick={() => openEditModal(server)}
                               aria-label={`Edit ${server.name}`}
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface sm:h-7 sm:w-7"
                             >
                               <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteServer(server.id)}
-                            aria-label={`Remove ${server.name}`}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-light-on-surface-variant hover:bg-light-error-container hover:text-light-error"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
+                          {confirmDeleteId === server.id ? (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmDeleteId(null);
+                                  void handleDeleteServer(server.id);
+                                }}
+                                className="inline-flex h-9 items-center rounded-md bg-light-error-container px-2 text-xs font-medium text-light-on-error-container sm:h-7"
+                              >
+                                Remove
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="inline-flex h-9 items-center rounded-md px-2 text-xs text-light-on-surface-variant hover:text-light-on-surface sm:h-7"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(server.id)}
+                              aria-label={`Remove ${server.name}`}
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-light-on-surface-variant hover:bg-light-error-container hover:text-light-error sm:h-7 sm:w-7"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          )}
 
                           {isConnected ? (
                             <button
@@ -2600,8 +2706,16 @@ export default function McpHubPage() {
                                         : "border-light-outline-variant bg-light-surface-container-lowest hover:border-light-outline"
                                     }`}
                                   >
-                                    <p className="font-mono text-xs font-semibold text-light-primary">
+                                    <p className="flex flex-wrap items-center gap-1.5 font-mono text-xs font-semibold text-light-primary">
                                       {tool.name}
+                                      {isDestructiveTool(tool.name) && (
+                                        <span
+                                          title="This tool changes or removes data. Check the arguments before running it."
+                                          className="rounded border border-light-error/30 bg-light-error-container px-1.5 py-0.5 font-sans text-[10px] font-medium text-light-on-error-container"
+                                        >
+                                          Destructive
+                                        </span>
+                                      )}
                                     </p>
                                     {tool.description && (
                                       <p className="mt-1 line-clamp-2 text-xs text-light-on-surface-variant">

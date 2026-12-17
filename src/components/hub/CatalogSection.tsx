@@ -2,11 +2,13 @@
 
 import { Plus, Search } from "lucide-react";
 import type React from "react";
+import McpIcon from "@/components/hub/McpIcon";
 import { Button } from "@/components/ui/button";
-import { getAuthDisplay } from "@/lib/auth-display";
+import { describeAuthModes, getAuthDisplay } from "@/lib/auth-display";
+import { iconCandidates } from "@/lib/mcp-icon";
 import type { McpCatalogTemplate } from "@/types/mcp";
 
-export interface CatalogSectionProps {
+interface CatalogSectionProps {
   catalogSearch: string;
   setCatalogSearch: (v: string) => void;
   catalogCategory: string;
@@ -51,7 +53,9 @@ export default function CatalogSection({
             MCP Catalog ({totalFilteredCount})
           </h2>
           <p className="text-body-sm text-light-on-surface-variant">
-            Prebuilt connectors ready to configure in one click.
+            Prebuilt connectors ready to configure in one click. Each card is one MCP server; the
+            badge says how it signs in — OAuth opens a browser sign-in, API key means you paste a
+            token from that vendor&apos;s dashboard.
           </p>
         </div>
         <div className="relative w-full sm:w-64">
@@ -101,9 +105,18 @@ export default function CatalogSection({
             >
               <div className="min-w-0">
                 <div className="flex items-start justify-between gap-1.5">
-                  <h3 className="truncate font-title text-title-md text-light-on-surface">
-                    {item.name}
-                  </h3>
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <McpIcon
+                      name={item.name}
+                      candidates={iconCandidates({
+                        url: item.defaultUrl,
+                        catalogIconUrl: item.iconUrl,
+                      })}
+                    />
+                    <h3 className="truncate font-title text-title-md text-light-on-surface">
+                      {item.name}
+                    </h3>
+                  </div>
                   <span className="hidden shrink-0 rounded bg-light-surface-container px-2 py-0.5 text-label-sm text-light-on-surface-variant sm:inline-block">
                     {item.category}
                   </span>
@@ -114,15 +127,31 @@ export default function CatalogSection({
               </div>
 
               <div className="mt-3 flex items-center justify-between gap-2 border-t border-light-outline-variant/60 pt-2.5 sm:mt-4 sm:pt-3">
-                <div className="hidden flex-wrap items-center gap-1.5 sm:flex">
-                  <span className="text-label-sm text-light-on-surface-variant">
-                    {item.transport}
-                  </span>
+                <div className="hidden min-w-0 flex-col gap-1 sm:flex">
                   <span
-                    title={getAuthDisplay(item.authType).description}
-                    className={`rounded border px-1.5 py-0.5 text-label-sm ${getAuthDisplay(item.authType).badgeClass}`}
+                    className="truncate text-label-sm text-light-on-surface-variant"
+                    title={`MCP endpoint (${item.transport})`}
                   >
-                    {getAuthDisplay(item.authType).shortLabel}
+                    {item.defaultUrl.replace(/^https?:\/\//, "")}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      title={item.authNote || getAuthDisplay(item.authType).description}
+                      className={`rounded border px-1.5 py-0.5 text-label-sm ${getAuthDisplay(item.authType).badgeClass}`}
+                    >
+                      {describeAuthModes(item.authModes, item.authType)}
+                    </span>
+                    {item.docsUrl && (
+                      <a
+                        href={item.docsUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`Official documentation for ${item.name}`}
+                        className="rounded px-1 py-0.5 text-label-sm text-light-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary"
+                      >
+                        Docs
+                      </a>
+                    )}
                   </span>
                 </div>
                 <button

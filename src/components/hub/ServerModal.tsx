@@ -2,12 +2,16 @@
 
 import type React from "react";
 import { useState } from "react";
+import McpIcon from "@/components/hub/McpIcon";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { getApiBase } from "@/lib/api-base";
+import { MCP_CATALOG } from "@/lib/catalog";
+import { iconCandidates } from "@/lib/mcp-icon";
 import type { ServerFormState } from "@/types/hub-ui";
 import type { McpAuthType, McpTransport } from "@/types/mcp";
 
-export interface ServerModalProps {
+interface ServerModalProps {
   /** Current server creation or edit form state. */
   form: ServerFormState;
   setForm: React.Dispatch<React.SetStateAction<ServerFormState>>;
@@ -67,13 +71,92 @@ export default function ServerModal({
       form.oauthResource,
   );
   const [advancedOAuthOpen, setAdvancedOAuthOpen] = useState(hasCustomOAuthConfig);
+  const template = MCP_CATALOG.find((c) => c.slug === form.slug);
+  const templateDocsUrl = template?.docsUrl;
+  const [preflight, setPreflight] = useState<{
+    state: "idle" | "running" | "ok" | "error";
+    message: string;
+  }>({ state: "idle", message: "" });
+
+  const runPreflight = async () => {
+    const url = form.url.trim();
+    if (!/^https?:\/\//i.test(url)) {
+      setPreflight({ state: "error", message: "Enter an http(s) MCP endpoint first." });
+      return;
+    }
+    let customHeaders: Record<string, string> | undefined;
+    if (form.authType === "custom-headers") {
+      try {
+        const parsed = JSON.parse(form.customHeadersJson || "{}") as unknown;
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          customHeaders = parsed as Record<string, string>;
+        }
+      } catch {
+        setPreflight({ state: "error", message: "Custom headers must be valid JSON." });
+        return;
+      }
+    }
+    setPreflight({ state: "running", message: "Contacting the server…" });
+    try {
+      const res = await fetch(`${getApiBase()}/mcp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "connect",
+          url,
+          transport: form.transport,
+          authType: form.authType,
+          bearerToken: form.bearerToken || undefined,
+          customHeaders,
+        }),
+        signal: AbortSignal.timeout(20000),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        tools?: unknown[];
+      };
+      if (!res.ok || !data.ok) {
+        setPreflight({
+          state: "error",
+          message: data.error || `Connection failed (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      const count = Array.isArray(data.tools) ? data.tools.length : 0;
+      setPreflight({
+        state: "ok",
+        message: `Connected — ${count} tool${count === 1 ? "" : "s"} available. Nothing has been saved yet.`,
+      });
+    } catch (err) {
+      setPreflight({
+        state: "error",
+        message: err instanceof Error ? err.message : "Connection test failed.",
+      });
+    }
+  };
   const callbackUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}${window.location.pathname.startsWith("/yantra") ? "/yantra/api" : "/api"}/oauth/mcp/callback`
       : "/api/oauth/mcp/callback";
 
   return (
-    <Modal title={form.id ? "Edit MCP Server" : "Add MCP Server"} onClose={onClose}>
+    <Modal
+      title={
+        <span className="flex min-w-0 items-center gap-2">
+          <McpIcon
+            name={form.name || template?.name || "MCP"}
+            size={18}
+            candidates={iconCandidates({
+              url: form.url,
+              catalogIconUrl: template?.iconUrl,
+            })}
+          />
+          <span className="truncate">{form.id ? "Edit MCP Server" : "Add MCP Server"}</span>
+        </span>
+      }
+      onClose={onClose}
+    >
       <form onSubmit={onSubmit} className="space-y-4">
         {formError && (
           <div
@@ -165,7 +248,7 @@ export default function ServerModal({
               htmlFor="server-form-auth"
               className="mb-1 block text-xs font-medium text-zinc-700"
             >
-              Authentication
+              How this server authenticates
             </label>
             <select
               id="server-form-auth"
@@ -182,11 +265,21 @@ export default function ServerModal({
         </div>
 
         {form.authType === "oauth" && (
-          <div className="space-y-2.5 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3">
-            <p className="text-xs leading-relaxed text-indigo-950">
+          <div className="space-y-2.5 rounded-lg border border-light-outline-variant bg-light-surface-container p-3">
+            <p className="text-xs leading-relaxed text-light-on-surface">
               Uses OAuth 2.1 + PKCE with automatic RFC 9728 / 8414 discovery &amp; Dynamic Client
               Registration, or custom pre-registered client credentials below.
             </p>
+            {templateDocsUrl && (
+              <a
+                href={templateDocsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[11px] font-medium text-light-primary underline-offset-2 hover:underline"
+              >
+                Official docs for {form.name || "this server"} →
+              </a>
+            )}
             {form.bearerToken ? (
               <p className="text-[11px] font-medium text-emerald-700">
                 OAuth access token saved. Click Save or Reconnect OAuth to re-authorize.
@@ -208,7 +301,7 @@ export default function ServerModal({
                 size="sm"
                 disabled={!hasValidHttpUrl || !onStartOAuth || oauthStarting}
                 onClick={() => onStartOAuth?.()}
-                className="bg-indigo-600 text-white hover:bg-indigo-500"
+                className="bg-light-primary text-light-on-primary hover:bg-light-primary/90"
               >
                 {oauthStarting
                   ? "Starting OAuth..."
@@ -217,13 +310,13 @@ export default function ServerModal({
                     : "Connect with OAuth"}
               </Button>
               {!hasValidHttpUrl && (
-                <span className="text-[11px] text-indigo-800">
+                <span className="text-[11px] text-light-on-surface-variant">
                   Enter a valid https:// MCP endpoint URL first.
                 </span>
               )}
             </div>
             {isGithubMcp && (
-              <div className="flex flex-wrap items-center gap-3 text-[11px] text-indigo-900">
+              <div className="flex flex-wrap items-center gap-3 text-[11px] text-light-on-surface">
                 <span>
                   GitHub does not support Dynamic Client Registration. Prefill GitHub App endpoints
                   or use a Personal Access Token:
@@ -239,27 +332,29 @@ export default function ServerModal({
                     }));
                     setAdvancedOAuthOpen(true);
                   }}
-                  className="font-medium text-indigo-700 hover:underline"
+                  className="font-medium text-light-primary hover:underline"
                 >
                   Prefill GitHub OAuth endpoints
                 </button>
                 <button
                   type="button"
                   onClick={() => setForm((f) => ({ ...f, authType: "bearer" }))}
-                  className="font-medium text-indigo-700 hover:underline"
+                  className="font-medium text-light-primary hover:underline"
                 >
                   Use GitHub PAT instead &rarr;
                 </button>
               </div>
             )}
-            {form.authHint && <p className="text-[11px] text-indigo-800">{form.authHint}</p>}
+            {form.authHint && (
+              <p className="text-[11px] text-light-on-surface-variant">{form.authHint}</p>
+            )}
 
             <details
               open={advancedOAuthOpen}
               onToggle={(e) => setAdvancedOAuthOpen(e.currentTarget.open)}
-              className="rounded-md border border-indigo-200/80 bg-white/80 px-2.5 py-2"
+              className="rounded-md border border-light-outline-variant bg-white/80 px-2.5 py-2"
             >
-              <summary className="cursor-pointer select-none text-[11px] font-semibold text-indigo-900">
+              <summary className="cursor-pointer select-none text-[11px] font-semibold text-light-on-surface">
                 Advanced OAuth settings (static Client ID, Secret, Scopes, Endpoints)
               </summary>
               <div className="mt-2.5 space-y-2.5">
@@ -302,6 +397,7 @@ export default function ServerModal({
                     <input
                       id="server-form-oauth-client-secret"
                       type="password"
+                      autoComplete="new-password"
                       value={form.oauthClientSecret ?? ""}
                       onChange={(e) =>
                         setForm((f) => ({ ...f, oauthClientSecret: e.target.value }))
@@ -430,7 +526,7 @@ export default function ServerModal({
               <button
                 type="button"
                 onClick={() => onStartGithubOAuth()}
-                className="mt-1.5 text-[11px] font-medium text-indigo-600 hover:underline"
+                className="mt-1.5 text-[11px] font-medium text-light-primary hover:underline"
               >
                 Or connect via 1-click GitHub OAuth instead &rarr;
               </button>
@@ -441,7 +537,7 @@ export default function ServerModal({
                   type="button"
                   disabled={!hasValidHttpUrl}
                   onClick={() => onStartOAuth()}
-                  className="mt-1.5 text-[11px] font-medium text-indigo-600 hover:underline disabled:opacity-50"
+                  className="mt-1.5 text-[11px] font-medium text-light-primary hover:underline disabled:opacity-50"
                 >
                   Or connect via one-click OAuth 2.1 instead &rarr;
                 </button>
@@ -468,6 +564,39 @@ export default function ServerModal({
           </div>
         )}
 
+        {template?.setupNote && (
+          <div className="rounded-lg border border-light-outline-variant bg-light-surface-container px-3 py-2 text-[11px] leading-relaxed text-light-on-surface">
+            <span className="font-semibold">Before you connect: </span>
+            {template.setupNote}
+          </div>
+        )}
+
+        <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] text-zinc-600">
+              Opens a session and lists the tools without saving anything, so a wrong URL or token
+              shows up now instead of after the next step.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void runPreflight()}
+              disabled={preflight.state === "running"}
+            >
+              {preflight.state === "running" ? "Testing…" : "Test connection"}
+            </Button>
+          </div>
+          {(preflight.state === "ok" || preflight.state === "error") && (
+            <p
+              role="status"
+              className={`mt-1.5 text-[11px] ${preflight.state === "ok" ? "text-emerald-700" : "text-rose-700"}`}
+            >
+              {preflight.message}
+            </p>
+          )}
+        </div>
+
         {!activeOrgId && form.authType !== "none" && (
           <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
             In Personal (local) mode, credentials are stored unencrypted in browser localStorage.
@@ -479,7 +608,11 @@ export default function ServerModal({
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" className="bg-indigo-600 text-white hover:bg-indigo-500">
+          <Button
+            type="submit"
+            size="sm"
+            className="bg-light-primary text-light-on-primary hover:bg-light-primary/90"
+          >
             {form.id ? "Save Changes" : "Save MCP Server"}
           </Button>
         </div>

@@ -8,12 +8,13 @@ Sentry.init({
   dsn: "https://eeff2d3f7f19cc1fbc54f0a5fcea6e76@o4512612591992832.ingest.us.sentry.io/4512612685643776",
 
   // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
-  tracesSampleRate: 1,
+  tracesSampleRate: 0.1,
 
   dataCollection: {
-    // To disable sending user data and HTTP bodies, uncomment the lines below. For more info visit:
+    // This hub's request bodies carry OAuth codes, client secrets and bearer
+    // tokens, so user data and HTTP bodies stay off. See
     // https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/options/#dataCollection
-    // userInfo: false,
-    // httpBodies: [],
+    userInfo: false,
+    httpBodies: [],
   },
 });

@@ -1,6 +1,12 @@
 import crypto from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
-import { signPayload, timingSafeEqualStr, validateRedirectUri, verifyPayload } from "@/lib/oauth";
+import {
+  signPayload,
+  timingSafeEqualStr,
+  validateRedirectUri,
+  verifyClientId,
+  verifyPayload,
+} from "@/lib/oauth";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 
 const TX_COOKIE_NAME = "mcp_oauth_tx";
@@ -56,6 +62,29 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  // RFC 6749 §3.1.2.3: the redirect_uri must exactly match a value registered for
+  // this client. An unregistered client gets a JSON error, never a redirect.
+  const registeredClient = verifyClientId(clientId);
+  if (!registeredClient) {
+    return NextResponse.json(
+      {
+        error: "invalid_client",
+        error_description:
+          "Unknown client_id. Register with /api/oauth/register and pass the returned client_id.",
+      },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+  if (!registeredClient.redirectUris.includes(redirectUri)) {
+    return NextResponse.json(
+      {
+        error: "invalid_request",
+        error_description: "redirect_uri is not registered for this client_id.",
+      },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   if (!codeChallenge || codeChallengeMethod !== "S256") {
     return NextResponse.json(
       {
@@ -66,6 +95,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const redirectTarget = new URL(redirectUri).origin;
   const csrf = crypto.randomBytes(24).toString("base64url");
   const accessKey = process.env.MCP_HUB_ACCESS_KEY?.trim() || "";
   if (process.env.NODE_ENV === "production" && !accessKey) {
@@ -114,7 +144,8 @@ export async function GET(req: NextRequest) {
     <h1>Connect to MCP Hub</h1>
     <p>An application is requesting permission to connect to your MCP Hub tools and catalog.</p>
     <div class="meta">
-      <div><strong>Client:</strong> ${escapeHtml(clientId)}</div>
+      <div><strong>Client:</strong> ${escapeHtml(registeredClient.clientName)}</div>
+      <div style="margin-top:6px;"><strong>Redirects to:</strong> ${escapeHtml(redirectTarget)}</div>
       <div style="margin-top:6px;"><strong>Scope:</strong> ${escapeHtml(scope)}</div>
     </div>
     <form method="POST" action="/api/oauth/authorize">

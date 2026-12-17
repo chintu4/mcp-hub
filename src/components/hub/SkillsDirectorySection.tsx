@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import type { LoadedSkillsShResult, SkillsShEntry } from "@/lib/skills-sh";
 
-export interface SkillsDirectorySectionProps {
+interface SkillsDirectorySectionProps {
   /** Base API prefix (`/api` or `/yantra/api`). */
   apiBase: string;
   /** Called after importing a skills.sh skill so parent state persists it to Yantra Skills. */

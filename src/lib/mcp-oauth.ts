@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
+import { openSealedPayload, sealPayload } from "@/lib/oauth";
 import { assertSafeRemoteUrl } from "@/lib/url-safety";
 
-export interface McpOAuthDiscovery {
+interface McpOAuthDiscovery {
   mcpUrl: string;
   resource?: string;
   issuer?: string;
@@ -13,19 +14,19 @@ export interface McpOAuthDiscovery {
   scope?: string;
 }
 
-export interface McpOAuthClientCredentials {
+interface McpOAuthClientCredentials {
   clientId: string;
   clientSecret?: string;
   tokenAuthMethod: string;
 }
 
-export interface McpOAuthTokenResult {
+interface McpOAuthTokenResult {
   accessToken: string;
   refreshToken?: string;
   tokenExpiresAt: number | null;
 }
 
-export interface McpOAuthPendingResult {
+interface McpOAuthPendingResult {
   serverId?: string;
   name: string;
   slug?: string;
@@ -35,7 +36,8 @@ export interface McpOAuthPendingResult {
   refreshToken?: string;
   tokenExpiresAt: number | null;
   oauthClientId: string;
-  oauthClientSecret?: string;
+  /** Server-side reference to the client secret; the secret itself never leaves the server. */
+  oauthCredentialId?: string;
   oauthTokenAuthMethod: string;
   oauthScope?: string;
   oauthAuthorizationEndpoint?: string;
@@ -44,37 +46,95 @@ export interface McpOAuthPendingResult {
   exp: number;
 }
 
-const globalForOAuth = globalThis as typeof globalThis & {
-  __yantraMcpOAuthResults?: Map<string, McpOAuthPendingResult>;
-};
-
-function getResultStore(): Map<string, McpOAuthPendingResult> {
-  if (!globalForOAuth.__yantraMcpOAuthResults) {
-    globalForOAuth.__yantraMcpOAuthResults = new Map<string, McpOAuthPendingResult>();
-  }
-  return globalForOAuth.__yantraMcpOAuthResults;
+interface McpOAuthTxRecord {
+  nonce: string;
+  codeVerifier: string;
+  clientId: string;
+  clientSecret?: string;
+  tokenAuthMethod: string;
+  scope?: string;
+  authorizationEndpoint?: string;
+  tokenEndpoint: string;
+  redirectUri: string;
+  mcpUrl: string;
+  serverId?: string;
+  name: string;
+  slug?: string;
+  transport: "streamable-http" | "sse";
+  resource?: string;
+  returnTo: string;
+  exp: number;
 }
 
+/** A client secret kept server-side, referenced from the browser by id only. */
+interface McpOAuthCredentialRecord {
+  clientId: string;
+  clientSecret?: string;
+  tokenEndpoint: string;
+  tokenAuthMethod?: string;
+  resource?: string;
+  exp: number;
+}
+
+// OAuth state is stateless: every record is AES-256-GCM sealed with OAUTH_SECRET
+// and handed back only as ciphertext. This survives serverless instance
+// recycling (no in-process Map), while client secrets and tokens stay opaque in
+// the browser. Single use is enforced by the provider's one-time code and by
+// deleting the result cookie after redemption.
 export function storeMcpOAuthResult(
   entry: Omit<McpOAuthPendingResult, "exp">,
   ttlMs = 5 * 60 * 1000,
 ): string {
-  const store = getResultStore();
-  const now = Date.now();
-  for (const [key, val] of store.entries()) {
-    if (val.exp <= now) store.delete(key);
-  }
-  const id = crypto.randomBytes(24).toString("base64url");
-  store.set(id, { ...entry, exp: now + ttlMs });
-  return id;
+  return sealPayload({
+    type: "mcp_oauth_result",
+    ...entry,
+    exp: Date.now() + ttlMs,
+  });
 }
 
 export function consumeMcpOAuthResult(id: string): McpOAuthPendingResult | null {
-  const store = getResultStore();
-  const entry = store.get(id);
-  if (!entry) return null;
-  store.delete(id);
-  if (entry.exp <= Date.now()) return null;
+  const entry = openSealedPayload<McpOAuthPendingResult & { type?: string }>(id);
+  if (!entry || entry.type !== "mcp_oauth_result") return null;
+  return entry;
+}
+
+export function createOAuthTx(
+  entry: Omit<McpOAuthTxRecord, "exp">,
+  ttlMs = 10 * 60 * 1000,
+): string {
+  return sealPayload({
+    type: "mcp_oauth_tx",
+    ...entry,
+    exp: Date.now() + ttlMs,
+  });
+}
+
+export function getOAuthTx(id: string): McpOAuthTxRecord | null {
+  const entry = openSealedPayload<McpOAuthTxRecord & { type?: string }>(id);
+  if (!entry || entry.type !== "mcp_oauth_tx") return null;
+  return entry;
+}
+
+/** Stateless sealed records cannot be revoked server-side; the provider's
+ * one-time authorization code and short TTL bound replay. */
+export function deleteOAuthTx(_id: string): void {
+  // no-op: tx payload is self-contained and expires on its own.
+}
+
+export function createOAuthCredential(
+  entry: Omit<McpOAuthCredentialRecord, "exp">,
+  ttlMs = 30 * 24 * 60 * 60 * 1000,
+): string {
+  return sealPayload({
+    type: "mcp_oauth_credential",
+    ...entry,
+    exp: Date.now() + ttlMs,
+  });
+}
+
+export function getOAuthCredential(id: string): McpOAuthCredentialRecord | null {
+  const entry = openSealedPayload<McpOAuthCredentialRecord & { type?: string }>(id);
+  if (!entry || entry.type !== "mcp_oauth_credential") return null;
   return entry;
 }
 
@@ -144,7 +204,7 @@ async function fetchSafeJson<T>(rawUrl: string): Promise<T | null> {
   }
 }
 
-export interface McpOAuthOverrides {
+interface McpOAuthOverrides {
   authorizationEndpoint?: string;
   tokenEndpoint?: string;
   resource?: string;
@@ -211,7 +271,7 @@ export async function discoverMcpOAuth(
     scopes_supported?: string[];
   } | null = null;
 
-  for (const candidate of [...new Set(prCandidates)]) {
+  for (const candidate of new Set(prCandidates)) {
     const json = await fetchSafeJson<{
       resource?: string;
       authorization_servers?: string[];
@@ -487,6 +547,32 @@ function isCloudflareOAuthTokenEndpoint(tokenEndpoint: string): boolean {
   }
 }
 
+async function performTokenRequestWithGrantRetry(
+  opts: Parameters<typeof performTokenRequest>[0],
+  retryDelays: number[],
+): Promise<McpOAuthTokenResult> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+    try {
+      return await performTokenRequest(opts);
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err || "");
+      const isGrantNotFound = /grant not found/i.test(msg);
+      if (!isGrantNotFound || attempt === retryDelays.length) {
+        if (isGrantNotFound) {
+          throw new Error(
+            `${msg} (Cloudflare OAuth KV propagation delay or expired code — wait a moment and retry, click Connect with OAuth again, or switch to Bearer Token with a scoped Cloudflare API token.)`,
+          );
+        }
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, retryDelays[attempt]));
+    }
+  }
+  throw lastErr;
+}
+
 export async function exchangeMcpOAuthCode(opts: {
   tokenEndpoint: string;
   clientId: string;
@@ -507,39 +593,22 @@ export async function exchangeMcpOAuthCode(opts: {
     params.resource = opts.resource;
   }
 
-  // Cloudflare workers-oauth-provider stores grants in KV; reading before global
-  // propagation can negative-cache "Grant not found" at the edge for up to 60s.
-  if (isCloudflareOAuthTokenEndpoint(opts.tokenEndpoint)) {
-    await new Promise((r) => setTimeout(r, 1500));
-  }
-
-  const retryDelays = [1500, 2500];
-  let lastErr: unknown;
-  for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
-    try {
-      return await performTokenRequest({
-        tokenEndpoint: opts.tokenEndpoint,
-        clientId: opts.clientId,
-        clientSecret: opts.clientSecret,
-        tokenAuthMethod: opts.tokenAuthMethod,
-        params,
-      });
-    } catch (err) {
-      lastErr = err;
-      const msg = err instanceof Error ? err.message : String(err || "");
-      const isGrantNotFound = /\b400\b/i.test(msg) && /grant not found/i.test(msg);
-      if (!isGrantNotFound || attempt === retryDelays.length) {
-        if (isGrantNotFound) {
-          throw new Error(
-            `${msg} (Cloudflare OAuth KV propagation delay or expired code — click Connect with OAuth again, or switch to Bearer Token with a scoped Cloudflare API token.)`,
-          );
-        }
-        throw err;
-      }
-      await new Promise((r) => setTimeout(r, retryDelays[attempt]));
-    }
-  }
-  throw lastErr;
+  // Cloudflare workers-oauth-provider stores grants in KV; changes can take up
+  // to ~60s to propagate, so early reads may return "Grant not found". Retry
+  // with backoff (~27.5s total) within the callback route's 60s budget.
+  const retryDelays = isCloudflareOAuthTokenEndpoint(opts.tokenEndpoint)
+    ? [500, 1000, 2000, 4000, 8000, 12000]
+    : [];
+  return performTokenRequestWithGrantRetry(
+    {
+      tokenEndpoint: opts.tokenEndpoint,
+      clientId: opts.clientId,
+      clientSecret: opts.clientSecret,
+      tokenAuthMethod: opts.tokenAuthMethod,
+      params,
+    },
+    retryDelays,
+  );
 }
 
 export async function refreshMcpOAuthToken(opts: {
@@ -557,11 +626,17 @@ export async function refreshMcpOAuthToken(opts: {
   if (opts.resource) {
     params.resource = opts.resource;
   }
-  return performTokenRequest({
-    tokenEndpoint: opts.tokenEndpoint,
-    clientId: opts.clientId,
-    clientSecret: opts.clientSecret,
-    tokenAuthMethod: opts.tokenAuthMethod,
-    params,
-  });
+  const retryDelays = isCloudflareOAuthTokenEndpoint(opts.tokenEndpoint)
+    ? [500, 1000, 2000, 4000, 8000]
+    : [];
+  return performTokenRequestWithGrantRetry(
+    {
+      tokenEndpoint: opts.tokenEndpoint,
+      clientId: opts.clientId,
+      clientSecret: opts.clientSecret,
+      tokenAuthMethod: opts.tokenAuthMethod,
+      params,
+    },
+    retryDelays,
+  );
 }

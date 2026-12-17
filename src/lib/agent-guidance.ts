@@ -3,7 +3,7 @@ import type { McpCatalogTemplate, McpTool } from "@/types/mcp";
 
 export type SkillTier = "low" | "weak" | "high" | "max";
 
-export interface AgentGuidance {
+interface AgentGuidance {
   skillTier: SkillTier;
   tierReason: string;
   recommendedSkills: string[];

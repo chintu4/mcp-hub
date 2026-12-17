@@ -43,3 +43,16 @@ CREATE TABLE IF NOT EXISTS `yantra_hub`.`user_access_tokens` (
   INDEX `idx_user_tokens_sub` (`user_sub`),
   INDEX `idx_user_tokens_hash` (`token_hash`)
 );
+
+CREATE TABLE IF NOT EXISTS `yantra_hub`.`user_mcp_tools` (
+  `id` VARCHAR(128) PRIMARY KEY,
+  `user_sub` VARCHAR(128) NOT NULL,
+  `server_id` VARCHAR(128) NOT NULL,
+  `server_name` VARCHAR(255) NOT NULL DEFAULT '',
+  `tool_name` VARCHAR(255) NOT NULL,
+  `description` TEXT,
+  `input_schema_json` MEDIUMTEXT,
+  `updated_at` BIGINT NOT NULL,
+  INDEX `idx_user_tools_sub` (`user_sub`),
+  INDEX `idx_user_tools_server` (`user_sub`, `server_id`)
+);

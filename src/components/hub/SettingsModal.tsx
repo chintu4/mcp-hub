@@ -26,9 +26,9 @@ import type {
   PersonalAccessTokenItem,
 } from "@/types/hub-ui";
 
-export type SettingsTab = "observability" | "b2b" | "tokens";
+type SettingsTab = "observability" | "b2b" | "tokens";
 
-export interface SettingsModalProps {
+interface SettingsModalProps {
   onClose: () => void;
   settingsTab: SettingsTab;
   setSettingsTab: (tab: SettingsTab) => void;

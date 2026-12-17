@@ -5,7 +5,7 @@ import type React from "react";
 import { useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
 
-export interface ModalProps {
+interface ModalProps {
   /** Visible heading displayed in the dialog header and bound via `aria-labelledby`. */
   title: React.ReactNode;
   /** Optional leading icon rendered beside the modal title. */
@@ -79,9 +79,9 @@ export function Modal({ title, icon, onClose, className, bodyClassName, children
       <div className="flex items-center justify-between border-b border-zinc-200 px-6 py-4">
         <div className="flex min-w-0 items-center gap-2">
           {icon}
-          <h1 id={titleId} className="truncate text-base font-semibold text-zinc-900">
+          <h2 id={titleId} className="truncate text-base font-semibold text-zinc-900">
             {title}
-          </h1>
+          </h2>
         </div>
         <button
           type="button"

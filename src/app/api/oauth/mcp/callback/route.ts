@@ -1,8 +1,19 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { exchangeMcpOAuthCode, sanitizeReturnTo, storeMcpOAuthResult } from "@/lib/mcp-oauth";
+import {
+  createOAuthCredential,
+  deleteOAuthTx,
+  exchangeMcpOAuthCode,
+  getOAuthTx,
+  sanitizeReturnTo,
+  storeMcpOAuthResult,
+} from "@/lib/mcp-oauth";
 import { getOrigin, signPayload, timingSafeEqualStr, verifyPayload } from "@/lib/oauth";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import type { McpOAuthTxCookie } from "../start/route";
+
+// Cloudflare KV propagation can take up to ~60s; exchangeMcpOAuthCode retries
+// with backoff within this route budget.
+export const maxDuration = 60;
 
 const TX_COOKIE_NAME = "mcp_remote_oauth_tx";
 const RESULT_COOKIE_NAME = "mcp_remote_oauth_result";
@@ -20,12 +31,15 @@ export async function GET(req: NextRequest) {
   const origin = getOrigin(req);
   const sp = req.nextUrl.searchParams;
   const txCookie = req.cookies.get(TX_COOKIE_NAME)?.value || "";
-  const tx = txCookie ? verifyPayload<McpOAuthTxCookie>(txCookie) : null;
+  const txCookiePayload = txCookie ? verifyPayload<McpOAuthTxCookie>(txCookie) : null;
+  const txId = txCookiePayload?.type === "mcp_remote_oauth_tx" ? txCookiePayload.txId : "";
+  const tx = txId ? getOAuthTx(txId) : null;
   const returnTo = sanitizeReturnTo(tx?.returnTo, "/");
 
   const redirectWithError = (message: string) => {
     const dest = new URL(returnTo, origin);
     dest.searchParams.set("mcp_oauth_error", message.slice(0, 260));
+    if (txId) deleteOAuthTx(txId);
     const res = NextResponse.redirect(dest.toString(), 302);
     res.cookies.delete({ name: TX_COOKIE_NAME, path: "/" });
     return res;
@@ -39,7 +53,7 @@ export async function GET(req: NextRequest) {
 
   const code = (sp.get("code") || "").trim();
   const state = (sp.get("state") || "").trim();
-  if (tx?.type !== "mcp_remote_oauth_tx") {
+  if (!tx) {
     return redirectWithError("OAuth session expired or invalid. Please try connecting again.");
   }
   if (!state || !timingSafeEqualStr(state, tx.nonce)) {
@@ -61,6 +75,18 @@ export async function GET(req: NextRequest) {
       resource: tx.resource,
     });
 
+    // The client secret stays on the server; the browser gets an opaque id that
+    // /api/oauth/mcp/refresh can redeem for a token refresh.
+    const oauthCredentialId = tx.clientSecret
+      ? createOAuthCredential({
+          clientId: tx.clientId,
+          clientSecret: tx.clientSecret,
+          tokenEndpoint: tx.tokenEndpoint,
+          tokenAuthMethod: tx.tokenAuthMethod,
+          resource: tx.resource,
+        })
+      : undefined;
+
     const resultId = storeMcpOAuthResult({
       serverId: tx.serverId,
       name: tx.name,
@@ -71,13 +97,12 @@ export async function GET(req: NextRequest) {
       refreshToken: tokens.refreshToken,
       tokenExpiresAt: tokens.tokenExpiresAt,
       oauthClientId: tx.clientId,
-      oauthClientSecret: tx.clientSecret,
+      oauthCredentialId,
       oauthTokenAuthMethod: tx.tokenAuthMethod,
-      oauthScope: tx.scope,
-      oauthAuthorizationEndpoint: tx.authorizationEndpoint,
       oauthTokenEndpoint: tx.tokenEndpoint,
       oauthResource: tx.resource,
     });
+    deleteOAuthTx(txId);
 
     const resultCookieToken = signPayload<McpOAuthResultCookie>({
       type: "mcp_remote_oauth_result",

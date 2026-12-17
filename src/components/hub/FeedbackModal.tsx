@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import type { FeedbackCategory } from "@/lib/feedback-form";
 
-export interface FeedbackModalProps {
+interface FeedbackModalProps {
   apiBase: string;
   accountEmail?: string;
   onClose: () => void;

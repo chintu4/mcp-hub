@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import {
+  createOAuthTx,
   discoverMcpOAuth,
   generatePkcePair,
+  getOAuthCredential,
   registerOAuthClient,
   sanitizeReturnTo,
 } from "@/lib/mcp-oauth";
@@ -14,22 +16,8 @@ const TX_COOKIE_NAME = "mcp_remote_oauth_tx";
 
 export interface McpOAuthTxCookie {
   type: "mcp_remote_oauth_tx";
-  nonce: string;
-  codeVerifier: string;
-  clientId: string;
-  clientSecret?: string;
-  tokenAuthMethod: string;
-  scope?: string;
-  authorizationEndpoint?: string;
-  tokenEndpoint: string;
-  redirectUri: string;
-  mcpUrl: string;
-  serverId?: string;
-  name: string;
-  slug?: string;
-  transport: "streamable-http" | "sse";
-  resource?: string;
-  returnTo: string;
+  /** Opaque id; the authorization request itself is stored server-side. */
+  txId: string;
   exp: number;
 }
 
@@ -42,6 +30,7 @@ interface McpOAuthStartInput {
   scope?: string;
   clientId?: string;
   clientSecret?: string;
+  credentialId?: string;
   tokenAuthMethod?: string;
   authorizationEndpoint?: string;
   tokenEndpoint?: string;
@@ -76,21 +65,21 @@ async function prepareMcpOAuthStart(req: NextRequest, input: McpOAuthStartInput)
   });
   const callbackUrl = `${origin}/api/oauth/mcp/callback`;
   const clientMetadataUrl = `${origin}/api/oauth/mcp/client-metadata`;
+  const storedCredential = input.credentialId ? getOAuthCredential(input.credentialId) : null;
   const creds = await registerOAuthClient({
     discovery,
     callbackUrl,
     clientMetadataUrl,
-    clientId: input.clientId,
-    clientSecret: input.clientSecret,
-    tokenAuthMethod: input.tokenAuthMethod,
+    clientId: input.clientId || storedCredential?.clientId,
+    clientSecret: input.clientSecret || storedCredential?.clientSecret,
+    tokenAuthMethod: input.tokenAuthMethod || storedCredential?.tokenAuthMethod,
   });
 
   const { codeVerifier, codeChallenge } = generatePkcePair();
   const nonce = crypto.randomBytes(24).toString("base64url");
   const scopeToUse = explicitScope || discovery.scope;
 
-  const txToken = signPayload<McpOAuthTxCookie>({
-    type: "mcp_remote_oauth_tx",
+  const txId = createOAuthTx({
     nonce,
     codeVerifier,
     clientId: creds.clientId,
@@ -107,6 +96,10 @@ async function prepareMcpOAuthStart(req: NextRequest, input: McpOAuthStartInput)
     transport,
     resource: discovery.resource,
     returnTo,
+  });
+  const txToken = signPayload<McpOAuthTxCookie>({
+    type: "mcp_remote_oauth_tx",
+    txId,
     exp: Date.now() + 10 * 60 * 1000,
   });
 
@@ -165,6 +158,7 @@ export async function GET(req: NextRequest) {
       transport: sp.get("transport") || undefined,
       scope: sp.get("scope") || undefined,
       clientId: sp.get("clientId") || undefined,
+      credentialId: sp.get("credentialId") || undefined,
       tokenAuthMethod: sp.get("tokenAuthMethod") || undefined,
       authorizationEndpoint: sp.get("authorizationEndpoint") || undefined,
       tokenEndpoint: sp.get("tokenEndpoint") || undefined,
@@ -199,6 +193,7 @@ export async function POST(req: NextRequest) {
       scope: typeof body.scope === "string" ? body.scope : undefined,
       clientId: typeof body.clientId === "string" ? body.clientId : undefined,
       clientSecret: typeof body.clientSecret === "string" ? body.clientSecret : undefined,
+      credentialId: typeof body.credentialId === "string" ? body.credentialId : undefined,
       tokenAuthMethod: typeof body.tokenAuthMethod === "string" ? body.tokenAuthMethod : undefined,
       authorizationEndpoint:
         typeof body.authorizationEndpoint === "string" ? body.authorizationEndpoint : undefined,

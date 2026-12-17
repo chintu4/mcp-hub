@@ -4563,6 +4563,8 @@ async function getSigningSecret(env) {
   return b64urlEncode(new Uint8Array(digest));
 }
 
+let warnedAesFallback = false;
+
 async function getAesCryptoKey(env) {
   const aesSecret = (env?.YANTRA_AES_KEY || "").trim();
   const tidbPw = (env?.TIDB_PASSWORD || "").trim();
@@ -4572,6 +4574,12 @@ async function getAesCryptoKey(env) {
   if (!base) {
     throw new Error(
       "Encryption key not configured (set YANTRA_AES_KEY or TIDB_PASSWORD + GOOGLE_CLIENT_SECRET)",
+    );
+  }
+  if (!aesSecret && !warnedAesFallback) {
+    warnedAesFallback = true;
+    console.warn(
+      "[yantra] YANTRA_AES_KEY is not set: stored credentials are encrypted with a key derived from TIDB_PASSWORD + GOOGLE_CLIENT_SECRET. Rotating either one makes existing credentials unreadable.",
     );
   }
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(base));
@@ -4598,8 +4606,25 @@ async function decryptSecretJson(encryptedSecret, ivStr, env) {
     const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
     return JSON.parse(new TextDecoder().decode(plain));
   } catch {
-    return {};
+    // The row exists but cannot be read: almost always a rotated
+    // YANTRA_AES_KEY/TIDB_PASSWORD. Return null so the caller can say so instead
+    // of silently reporting an empty credential set.
+    return null;
   }
+}
+
+async function sealOAuthPayload(obj, env) {
+  const { encryptedSecret, iv } = await encryptSecretJson(obj, env);
+  return `sealed1.${iv}.${encryptedSecret}`;
+}
+
+async function openOAuthPayload(token, env) {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 3 || parts[0] !== "sealed1") return null;
+  const data = await decryptSecretJson(parts[2], parts[1], env);
+  if (!data || typeof data !== "object" || !data.type) return null;
+  if (data.exp !== undefined && Date.now() > Number(data.exp)) return null;
+  return data;
 }
 
 function sqlVal(v) {
@@ -5226,6 +5251,25 @@ async function listUserSavedMcps(env, userSub) {
   const out = [];
   for (const row of rows) {
     const creds = await decryptSecretJson(row.encrypted_secret, row.iv, env);
+    if (creds === null) {
+      out.push({
+        id: row.id,
+        slug: row.mcp_slug,
+        name: row.display_name,
+        url: row.server_url,
+        transport: row.transport || "streamable-http",
+        authType: row.auth_type || "none",
+        status: "error",
+        credentialsUnreadable: true,
+        lastError:
+          "Stored credentials could not be decrypted (the encryption key changed). Reconnect this server.",
+        tools: [],
+        resources: [],
+        prompts: [],
+        synced: true,
+      });
+      continue;
+    }
     out.push({
       id: row.id,
       slug: row.mcp_slug,
@@ -5398,7 +5442,9 @@ async function getAuthContext(request, env) {
     return { authorized: false, userSub: "" };
   }
   if (allowPublic && !token) return { authorized: true, userSub: "" };
-  if (staticKey && token === staticKey) return { authorized: true, userSub: "" };
+  if (staticKey && token && timingSafeEqualStr(token, staticKey)) {
+    return { authorized: true, userSub: "" };
+  }
 
   if (token) {
     const pat = await verifyPersonalAccessToken(env, token);
@@ -5732,7 +5778,7 @@ async function discoverWorkerMcpOAuth(rawMcpUrl, overrides = {}) {
     ...buildWorkerWellKnownCandidates(safeMcpUrl, "oauth-protected-resource"),
   ];
   let protectedResource = null;
-  for (const candidate of [...new Set(prCandidates)]) {
+  for (const candidate of new Set(prCandidates)) {
     const json = await fetchWorkerSafeJson(candidate);
     if (json && (Array.isArray(json.authorization_servers) || json.resource)) {
       protectedResource = json;
@@ -5954,9 +6000,7 @@ function isCloudflareOAuthTokenEndpoint(tokenEndpoint) {
   try {
     const host = new URL(tokenEndpoint).hostname.toLowerCase();
     return (
-      host === "cloudflare.com" ||
-      host.endsWith(".cloudflare.com") ||
-      host.endsWith(".workers.dev")
+      host === "cloudflare.com" || host.endsWith(".cloudflare.com") || host.endsWith(".workers.dev")
     );
   } catch {
     return false;
@@ -6302,7 +6346,7 @@ async function executeBuiltinToolByName(toolName, args, env, userSub, fallbackTo
   const token = String(fallbackToken || "").trim();
   const withToken =
     token && !args?.token && !toolName.startsWith("unsplash_") && !toolName.startsWith("wikimedia_")
-      ? { ...(args || {}), token }
+      ? { ...args, token }
       : args || {};
 
   if (toolName.startsWith("telegram_"))
@@ -6315,7 +6359,7 @@ async function executeBuiltinToolByName(toolName, args, env, userSub, fallbackTo
   if (toolName.startsWith("gsheets_")) return executeGsheetsTool(toolName, withToken, env, userSub);
   if (toolName.startsWith("gslides_")) return executeGslidesTool(toolName, withToken, env, userSub);
   if (toolName.startsWith("unsplash_")) {
-    const withKey = token && !args?.accessKey ? { ...(args || {}), accessKey: token } : args || {};
+    const withKey = token && !args?.accessKey ? { ...args, accessKey: token } : args || {};
     return executeUnsplashTool(toolName, withKey, env, userSub);
   }
   if (toolName.startsWith("wikimedia_")) return executeWikimediaTool(toolName, args || {});
@@ -9119,6 +9163,8 @@ export default {
               tokenEndpoint: oauthTokenEndpoint,
               oauthResource,
               githubRefreshError,
+              credentialsUnreadable,
+              lastError: storedLastError,
             }) => {
               const indexedTools = toolsByServer.get(sid) || [];
               const builtin = getBuiltinConnectorInfo({ id: sid, slug, url });
@@ -9152,8 +9198,10 @@ export default {
                 transport,
                 authType,
                 hasCredentials,
+                credentialsUnreadable: credentialsUnreadable === true,
                 status: effectiveStatus,
                 lastError:
+                  storedLastError ||
                   githubRefreshError ||
                   (effectiveStatus === "error"
                     ? slug.includes("github")
@@ -9788,12 +9836,11 @@ export default {
     if (subPath === "/api/oauth/mcp/start") {
       const isPost = request.method === "POST";
       const body = isPost ? await request.json().catch(() => ({})) : {};
-      const targetUrl = String(
-        isPost ? body.url || "" : url.searchParams.get("url") || "",
-      ).trim();
+      const targetUrl = String(isPost ? body.url || "" : url.searchParams.get("url") || "").trim();
       const rawReturnTo = String(
-        (isPost ? body.returnTo || body.return_to : url.searchParams.get("returnTo") || url.searchParams.get("return_to")) ||
-          "/yantra",
+        (isPost
+          ? body.returnTo || body.return_to
+          : url.searchParams.get("returnTo") || url.searchParams.get("return_to")) || "/yantra",
       );
       const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra";
       const failRedirect = (msg, status = 400) => {
@@ -9878,9 +9925,7 @@ export default {
           (isPost ? body.scope : url.searchParams.get("scope")) ?? savedOAuth?.oauthScope ?? "",
         ).trim();
         const manualClientId = String(
-          (isPost ? body.clientId : url.searchParams.get("clientId")) ??
-            savedOAuth?.clientId ??
-            "",
+          (isPost ? body.clientId : url.searchParams.get("clientId")) ?? savedOAuth?.clientId ?? "",
         ).trim();
         const manualClientSecret = String(
           (isPost ? body.clientSecret : "") || savedOAuth?.clientSecret || "",
@@ -9927,7 +9972,7 @@ export default {
         crypto.getRandomValues(nonceBytes);
         const nonce = b64urlEncode(nonceBytes);
         const scopeToUse = explicitScope || discovery.scope;
-        const txToken = await signPayload(
+        const txToken = await sealOAuthPayload(
           {
             type: "mcp_remote_oauth_tx",
             nonce,
@@ -9950,7 +9995,7 @@ export default {
             returnTo,
             exp: Date.now() + 10 * 60 * 1000,
           },
-          secret,
+          env,
         );
         const authUrl = new URL(discovery.authorizationEndpoint);
         authUrl.searchParams.set("response_type", "code");
@@ -9964,14 +10009,10 @@ export default {
 
         const cookieHeader = `yantra_mcp_oauth_tx=${encodeURIComponent(txToken)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`;
         if (isPost) {
-          return jsonResponse(
-            { ok: true, authorizeUrl: authUrl.toString() },
-            200,
-            {
-              "Cache-Control": "no-store",
-              "Set-Cookie": cookieHeader,
-            },
-          );
+          return jsonResponse({ ok: true, authorizeUrl: authUrl.toString() }, 200, {
+            "Cache-Control": "no-store",
+            "Set-Cookie": cookieHeader,
+          });
         }
         return new Response(null, {
           status: 302,
@@ -9987,7 +10028,7 @@ export default {
 
     if (subPath === "/api/oauth/mcp/callback") {
       const txCookie = getCookie(request, "yantra_mcp_oauth_tx");
-      const tx = txCookie ? await verifyPayload(txCookie, secret) : null;
+      const tx = txCookie ? await openOAuthPayload(txCookie, env) : null;
       const returnTo =
         tx?.returnTo && String(tx.returnTo).startsWith("/yantra") ? String(tx.returnTo) : "/yantra";
       const failRedirect = (msg) => {
@@ -10107,6 +10148,59 @@ export default {
         return new Response(null, { status: 302, headers });
       } catch (err) {
         return failRedirect(err instanceof Error ? err.message : "OAuth token exchange failed.");
+      }
+    }
+
+    if (subPath === "/api/oauth/mcp/refresh") {
+      if (request.method !== "POST") {
+        return jsonResponse({ ok: false, error: "Method not allowed" }, 405, {
+          "Cache-Control": "no-store",
+        });
+      }
+      try {
+        const body = await request.json().catch(() => ({}));
+        const refreshToken = String(body.refreshToken || "").trim();
+        if (!refreshToken) {
+          return jsonResponse({ ok: false, error: "refreshToken is required." }, 400, {
+            "Cache-Control": "no-store",
+          });
+        }
+        // credentialId is an AES-GCM sealed record issued by this worker; the
+        // endpoint is never an anonymous POST proxy to arbitrary token hosts.
+        const credentialId = String(body.credentialId || "").trim();
+        const credential = credentialId ? await openOAuthPayload(credentialId, env) : null;
+        if (
+          !credential ||
+          credential.type !== "mcp_oauth_credential" ||
+          !credential.clientId ||
+          !credential.tokenEndpoint
+        ) {
+          return jsonResponse(
+            {
+              ok: false,
+              error: "This server must be reconnected before its token can be refreshed.",
+            },
+            400,
+            { "Cache-Control": "no-store" },
+          );
+        }
+        const tokens = await refreshWorkerMcpOAuthToken({
+          tokenEndpoint: String(credential.tokenEndpoint),
+          clientId: String(credential.clientId),
+          clientSecret: credential.clientSecret ? String(credential.clientSecret) : undefined,
+          tokenAuthMethod: credential.tokenAuthMethod
+            ? String(credential.tokenAuthMethod)
+            : undefined,
+          refreshToken,
+          resource: credential.resource ? String(credential.resource) : undefined,
+        });
+        return jsonResponse({ ok: true, ...tokens }, 200, { "Cache-Control": "no-store" });
+      } catch (err) {
+        return jsonResponse(
+          { ok: false, error: err instanceof Error ? err.message : "OAuth refresh failed." },
+          500,
+          { "Cache-Control": "no-store" },
+        );
       }
     }
 
@@ -10531,13 +10625,32 @@ export default {
           );
         }
       }
-      const bytes = crypto.getRandomValues(new Uint8Array(12));
-      const hex = Array.from(bytes)
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
+      if (redirectUris.length === 0) {
+        return jsonResponse(
+          {
+            error: "invalid_redirect_uri",
+            error_description:
+              "redirect_uris must contain at least one https URI for authorization_code grants.",
+          },
+          400,
+        );
+      }
+      // RFC 7591 registration with no server state: the client_id carries its own
+      // redirect_uris as an HMAC-signed payload so /api/oauth/authorize can
+      // enforce RFC 6749 3.1.2.3 (exact match) on a stateless worker.
+      const clientId = await signPayload(
+        {
+          type: "client_registration",
+          clientName: body.client_name || "MCP Client",
+          redirectUris,
+          tokenEndpointAuthMethod: body.token_endpoint_auth_method || "none",
+          iat: Date.now(),
+        },
+        secret,
+      );
       return jsonResponse(
         {
-          client_id: `mcp_client_${hex}`,
+          client_id: clientId,
           client_id_issued_at: Math.floor(Date.now() / 1000),
           client_name: body.client_name || "MCP Client",
           redirect_uris: redirectUris,
@@ -10568,6 +10681,31 @@ export default {
             {
               error: "invalid_request",
               error_description: err instanceof Error ? err.message : "Invalid redirect_uri",
+            },
+            400,
+          );
+        }
+
+        const rawClientId = sp.get("client_id") || "";
+        const registeredClient = rawClientId ? await verifyPayload(rawClientId, secret) : null;
+        if (registeredClient?.type !== "client_registration") {
+          return jsonResponse(
+            {
+              error: "invalid_client",
+              error_description:
+                "Unknown client_id. Register with /api/oauth/register and pass the returned client_id.",
+            },
+            400,
+          );
+        }
+        if (
+          !Array.isArray(registeredClient.redirectUris) ||
+          !registeredClient.redirectUris.includes(redirectUri)
+        ) {
+          return jsonResponse(
+            {
+              error: "invalid_request",
+              error_description: "redirect_uri is not registered for this client_id.",
             },
             400,
           );
@@ -10629,7 +10767,8 @@ export default {
         const keyField = accessKey
           ? '<input name="hub_key" type="password" required autocomplete="current-password" placeholder="Hub access key" style="width:100%;box-sizing:border-box;background:#fafafa;border:1px solid #e4e4e7;border-radius:10px;padding:10px;margin-bottom:12px;color:#18181b"/>'
           : "";
-        const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Vidhak · Yantra — Authorize MCP Hub</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#ffffff;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;max-width:420px;width:100%;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,0.06)}.brand{display:flex;align-items:center;gap:10px;margin-bottom:16px}.badge{display:inline-flex;align-items:center;gap:6px;background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:600;letter-spacing:0.01em}h2{margin:0 0 8px 0;font-size:20px;color:#09090b}p{margin:0 0 18px 0;color:#52525b;font-size:14px;line-height:1.5}button{width:100%;background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;cursor:pointer}button:hover{background:#4338ca}</style></head><body><div class="card"><div class="brand"><span class="badge">Vidhak &times; Yantra</span></div><h2>Connect to Yantra MCP Hub</h2><p>Allow this client to access your Vidhak Yantra MCP tools and catalog.</p>${userBadge}${keyField}<form method="POST" action="${baseOrigin}/api/oauth/authorize"><input type="hidden" name="csrf" value="${escapeHtml(csrf)}"/><input type="hidden" name="state" value="${escapeHtml(state)}"/><button type="submit">Approve &amp; Connect</button></form></div></body></html>`;
+        const clientInfo = `<div style="background:#fafafa;border:1px solid #e4e4e7;border-radius:10px;padding:12px;font-size:12px;color:#3f3f46;margin-bottom:16px;word-break:break-all"><div><strong>Client:</strong> ${escapeHtml(registeredClient.clientName || "MCP Client")}</div><div style="margin-top:6px"><strong>Redirects to:</strong> ${escapeHtml(new URL(redirectUri).origin)}</div></div>`;
+        const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Vidhak · Yantra — Authorize MCP Hub</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#ffffff;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;max-width:420px;width:100%;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,0.06)}.brand{display:flex;align-items:center;gap:10px;margin-bottom:16px}.badge{display:inline-flex;align-items:center;gap:6px;background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:600;letter-spacing:0.01em}h2{margin:0 0 8px 0;font-size:20px;color:#09090b}p{margin:0 0 18px 0;color:#52525b;font-size:14px;line-height:1.5}button{width:100%;background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;cursor:pointer}button:hover{background:#4338ca}</style></head><body><div class="card"><div class="brand"><span class="badge">Vidhak &times; Yantra</span></div><h2>Connect to Yantra MCP Hub</h2><p>Allow this client to access your Vidhak Yantra MCP tools and catalog.</p>${clientInfo}${userBadge}${keyField}<form method="POST" action="${baseOrigin}/api/oauth/authorize"><input type="hidden" name="csrf" value="${escapeHtml(csrf)}"/><input type="hidden" name="state" value="${escapeHtml(state)}"/><button type="submit">Approve &amp; Connect</button></form></div></body></html>`;
         const headers = new Headers({
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "no-store",

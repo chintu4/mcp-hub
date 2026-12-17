@@ -1,6 +1,6 @@
 export type FeedbackCategory = "suggestion" | "error" | "other";
 
-export interface FeedbackSubmissionInput {
+interface FeedbackSubmissionInput {
   category: FeedbackCategory;
   message: string;
   email?: string;
@@ -8,12 +8,12 @@ export interface FeedbackSubmissionInput {
   userName?: string;
 }
 
-export interface GoogleFormChoice {
+interface GoogleFormChoice {
   label: string;
   isOther: boolean;
 }
 
-export interface GoogleFormField {
+interface GoogleFormField {
   entryId: string;
   title: string;
   itemType: number;
@@ -21,7 +21,7 @@ export interface GoogleFormField {
   choices: GoogleFormChoice[];
 }
 
-export interface GoogleFormMetadata {
+interface GoogleFormMetadata {
   fields: GoogleFormField[];
   emailCollectionType: number;
   fvv: string;
@@ -29,21 +29,21 @@ export interface GoogleFormMetadata {
   pageHistory: string;
 }
 
-export interface FeedbackEnvOverrides {
+interface FeedbackEnvOverrides {
   formUrl?: string;
   typeEntry?: string;
   messageEntry?: string;
   emailEntry?: string;
 }
 
-export interface FeedbackSubmitResult {
+interface FeedbackSubmitResult {
   ok: boolean;
   status: number;
   code?: string;
   error?: string;
 }
 
-export const DEFAULT_FEEDBACK_FORM_ID = "1FAIpQLSfHije8-xu1qOv_Ew8QWLfcCaVJESOJuo2bM2GUBWBNz--7Bg";
+const DEFAULT_FEEDBACK_FORM_ID = "1FAIpQLSfHije8-xu1qOv_Ew8QWLfcCaVJESOJuo2bM2GUBWBNz--7Bg";
 
 const CATEGORY_LABELS: Record<FeedbackCategory, string> = {
   suggestion: "Suggestion",
@@ -57,7 +57,7 @@ const CATEGORY_KEYWORDS: Record<FeedbackCategory, string[]> = {
   other: ["something else", "other", "general", "question", "misc"],
 };
 
-export function normalizeFeedbackCategory(raw: unknown): FeedbackCategory | null {
+function normalizeFeedbackCategory(raw: unknown): FeedbackCategory | null {
   const val = String(raw || "")
     .trim()
     .toLowerCase();
@@ -67,7 +67,7 @@ export function normalizeFeedbackCategory(raw: unknown): FeedbackCategory | null
   return null;
 }
 
-export function resolveFeedbackFormUrls(overrideUrl?: string): {
+function resolveFeedbackFormUrls(overrideUrl?: string): {
   viewformUrl: string;
   formResponseUrl: string;
 } {
@@ -95,7 +95,7 @@ function extractHiddenInput(html: string, name: string): string {
   return html.match(revRe)?.[1] || "";
 }
 
-export function parseGoogleFormHtml(html: string): GoogleFormMetadata {
+function parseGoogleFormHtml(html: string): GoogleFormMetadata {
   const fvv = extractHiddenInput(html, "fvv") || "1";
   const fbzx = extractHiddenInput(html, "fbzx");
   const pageHistory = extractHiddenInput(html, "pageHistory") || "0";
@@ -187,7 +187,7 @@ function pickChoiceForCategory(
   return null;
 }
 
-export function buildGoogleFormPayload(
+function buildGoogleFormPayload(
   meta: GoogleFormMetadata,
   input: FeedbackSubmissionInput,
   overrides?: FeedbackEnvOverrides,

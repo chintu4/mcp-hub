@@ -10,3 +10,8 @@ tsconfig.tsbuildinfo
 next-env.d.ts
 .data/
 plan-confirm.log
+.fallow/
+a11y-report.json
+next-start.log
+next-start.pid
+mcp-hub-production-readiness.patch
