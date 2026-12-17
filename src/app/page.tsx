@@ -7,6 +7,7 @@ import {
   Copy,
   KeyRound,
   Layers,
+  LogOut,
   MessageCircle,
   Play,
   Plug,
@@ -149,6 +150,11 @@ export default function McpHubPage() {
   const [endpointCopied, setEndpointCopied] = useState(false);
   const [endpointCopyError, setEndpointCopyError] = useState<string | null>(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [avatarFailedUrl, setAvatarFailedUrl] = useState<string | null>(null);
+  const accountWrapperRef = useRef<HTMLDivElement | null>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const accountMenuFocusModeRef = useRef<"pointer" | "keyboard">("pointer");
   const [copyError, setCopyError] = useState<string | null>(null);
   const [includeSecretsInExport, setIncludeSecretsInExport] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
@@ -1094,6 +1100,106 @@ export default function McpHubPage() {
     observer.observe(node);
     return () => observer.disconnect();
   }, [catalogExpanded, visibleCatalogCount, filteredCatalog.length]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    if (accountMenuFocusModeRef.current === "keyboard") {
+      const frame = requestAnimationFrame(() => {
+        const firstItem = accountMenuRef.current?.querySelector<HTMLElement>(
+          '[role="menuitem"]:not([disabled])',
+        );
+        firstItem?.focus();
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [accountMenuOpen]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (accountWrapperRef.current && !accountWrapperRef.current.contains(event.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleFocusIn = (event: FocusEvent) => {
+      if (accountWrapperRef.current && !accountWrapperRef.current.contains(event.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setAccountMenuOpen(false);
+      requestAnimationFrame(() => accountTriggerRef.current?.focus());
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("focusin", handleFocusIn);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("focusin", handleFocusIn);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [accountMenuOpen]);
+
+  const handleAccountTriggerKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      accountMenuFocusModeRef.current = "keyboard";
+      if (!accountMenuOpen) {
+        setAccountMenuOpen(true);
+      } else {
+        const firstItem = accountMenuRef.current?.querySelector<HTMLElement>(
+          '[role="menuitem"]:not([disabled])',
+        );
+        firstItem?.focus();
+      }
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      accountMenuFocusModeRef.current = "keyboard";
+    }
+  };
+
+  const handleAccountMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Tab") {
+      setAccountMenuOpen(false);
+      return;
+    }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    const items = Array.from(
+      accountMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ??
+        [],
+    );
+    if (items.length === 0) return;
+    event.preventDefault();
+    const currentIndex = items.indexOf(document.activeElement as HTMLElement);
+    let nextIndex = 0;
+    if (event.key === "End") {
+      nextIndex = items.length - 1;
+    } else if (event.key === "ArrowDown") {
+      nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % items.length;
+    } else if (event.key === "ArrowUp") {
+      nextIndex = currentIndex <= 0 ? items.length - 1 : currentIndex - 1;
+    }
+    items[nextIndex]?.focus();
+  };
+
+  const handleSignOut = async () => {
+    setAccountMenuOpen(false);
+    setWorkspaceError(null);
+    try {
+      await fetch(`${getApiBase()}/oauth/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch {
+      // still refresh workspace context below
+    }
+    setOrgs([]);
+    setActiveOrgId("");
+    await loadWorkspaceContext();
+  };
 
   async function handleSwitchWorkspace(nextOrgId: string) {
     setActiveOrgId(nextOrgId);
@@ -2083,30 +2189,60 @@ export default function McpHubPage() {
               Import / Export
             </button>
 
-            <div className="relative flex items-center border-l border-light-outline-variant pl-gutter-sm">
+            <div
+              ref={accountWrapperRef}
+              className="relative flex items-center border-l border-light-outline-variant pl-gutter-sm"
+            >
               <button
+                ref={accountTriggerRef}
+                id="account-trigger"
                 type="button"
                 aria-controls="account-menu"
                 aria-expanded={accountMenuOpen}
                 aria-haspopup="menu"
                 aria-label={`Account (${authState?.user?.email ?? "signed in"})`}
                 title={authState?.user?.email ?? "Account"}
+                onPointerDown={() => {
+                  accountMenuFocusModeRef.current = "pointer";
+                }}
+                onKeyDown={handleAccountTriggerKeyDown}
                 onClick={() => setAccountMenuOpen((v) => !v)}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container-low text-light-primary transition-colors hover:bg-light-surface-container"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-light-outline-variant bg-light-surface-container-low text-light-primary transition-colors hover:bg-light-surface-container"
               >
-                <UserRound className="h-4 w-4" aria-hidden="true" />
+                {authState?.user?.picture && avatarFailedUrl !== authState.user.picture ? (
+                  // biome-ignore lint/performance/noImgElement: Google OAuth profile avatar is an external URL
+                  <img
+                    src={authState.user.picture}
+                    alt=""
+                    width={32}
+                    height={32}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarFailedUrl(authState.user?.picture ?? null)}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <UserRound className="h-4 w-4" aria-hidden="true" />
+                )}
               </button>
               {accountMenuOpen && (
                 <div
+                  ref={accountMenuRef}
                   id="account-menu"
                   role="menu"
-                  className="absolute right-0 top-full z-40 mt-gutter-xs flex w-64 flex-col gap-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md"
+                  aria-labelledby="account-trigger"
+                  onKeyDown={handleAccountMenuKeyDown}
+                  className="absolute right-0 top-full z-40 mt-gutter-xs flex w-64 flex-col gap-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md shadow-sm"
                 >
                   <div className="border-b border-light-outline-variant pb-gutter-sm">
                     <p className="font-label text-label-sm text-light-on-surface-variant">
                       Signed in as
                     </p>
-                    <p className="truncate font-body text-body-sm text-light-on-surface">
+                    {authState?.user?.name && (
+                      <p className="truncate font-label text-label-lg text-light-on-surface">
+                        {authState.user.name}
+                      </p>
+                    )}
+                    <p className="truncate font-body text-body-sm text-light-on-surface-variant">
                       {authState?.user?.email ?? "Local workspace"}
                     </p>
                   </div>
@@ -2143,6 +2279,22 @@ export default function McpHubPage() {
                     <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                     API Tokens
                   </button>
+                  {authState?.workerGateway && (
+                    <>
+                      <hr className="border-light-outline-variant" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          void handleSignOut();
+                        }}
+                        className="inline-flex w-full items-center gap-gutter-sm rounded px-gutter-sm py-gutter-xs text-left font-label text-label-lg text-light-error transition-colors hover:bg-light-error-container"
+                      >
+                        <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                        Sign out
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
