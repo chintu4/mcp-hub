@@ -5711,7 +5711,7 @@ async function discoverWorkerMcpOAuth(rawMcpUrl) {
     ...buildWorkerWellKnownCandidates(safeMcpUrl, "oauth-protected-resource"),
   ];
   let protectedResource = null;
-  for (const candidate of [...new Set(prCandidates)]) {
+  for (const candidate of new Set(prCandidates)) {
     const json = await fetchWorkerSafeJson(candidate);
     if (json && (Array.isArray(json.authorization_servers) || json.resource)) {
       protectedResource = json;
@@ -6196,7 +6196,7 @@ async function executeBuiltinToolByName(toolName, args, env, userSub, fallbackTo
   const token = String(fallbackToken || "").trim();
   const withToken =
     token && !args?.token && !toolName.startsWith("unsplash_") && !toolName.startsWith("wikimedia_")
-      ? { ...(args || {}), token }
+      ? { ...args, token }
       : args || {};
 
   if (toolName.startsWith("telegram_"))
@@ -6209,7 +6209,7 @@ async function executeBuiltinToolByName(toolName, args, env, userSub, fallbackTo
   if (toolName.startsWith("gsheets_")) return executeGsheetsTool(toolName, withToken, env, userSub);
   if (toolName.startsWith("gslides_")) return executeGslidesTool(toolName, withToken, env, userSub);
   if (toolName.startsWith("unsplash_")) {
-    const withKey = token && !args?.accessKey ? { ...(args || {}), accessKey: token } : args || {};
+    const withKey = token && !args?.accessKey ? { ...args, accessKey: token } : args || {};
     return executeUnsplashTool(toolName, withKey, env, userSub);
   }
   if (toolName.startsWith("wikimedia_")) return executeWikimediaTool(toolName, args || {});

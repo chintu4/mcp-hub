@@ -396,8 +396,8 @@ export default function PromoLanding({
             <div className="mx-auto mt-12 max-w-4xl overflow-hidden rounded border border-light-outline-variant bg-light-surface-container-lowest text-left shadow-xl shadow-light-on-surface/5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-variant bg-light-surface-container-low/80 px-4 py-3 sm:px-5">
                 <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-rose-400" aria-hidden="true" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-amber-400" aria-hidden="true" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-light-error/80" aria-hidden="true" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-warning/80" aria-hidden="true" />
                   <span className="h-2.5 w-2.5 rounded-full bg-success/80" aria-hidden="true" />
                   <span className="ml-2 text-xs font-semibold text-light-on-surface">
                     How Yantra Supercharges Your Agents

@@ -838,7 +838,7 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json(res.payload, {
       status: res.status,
-      headers: { ...CORS_HEADERS, ...(res.headers ?? {}) },
+      headers: res.headers ? { ...CORS_HEADERS, ...res.headers } : CORS_HEADERS,
     });
   } catch (err) {
     return jsonRpcError(

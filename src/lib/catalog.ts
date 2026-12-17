@@ -504,6 +504,19 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     authType: "none",
     authHint: "Protect tunnel with Bearer token or custom header",
   },
+  {
+    slug: "tidb-mcp",
+    name: "TiDB MCP Server",
+    category: "Databases",
+    publisherType: "official",
+    description:
+      "[Official / Self-hosted] Query TiDB databases, list/switch databases and tables, run read-only SQL (db_query) or DML/DDL (db_execute), and manage database users via PingCAP's open-source TiDB MCP Server (pytidb[mcp]).",
+    defaultUrl: "https://your-tidb-mcp-proxy.example.com/mcp",
+    transport: "streamable-http",
+    authType: "none",
+    authHint:
+      'Official docs: Streamable HTTP requires pytidb[mcp] v0.0.15+. Run `uvx --from "pytidb[mcp]" tidb-mcp-server --transport streamable-http --host 127.0.0.1 --port 8000` with TIDB_HOST, TIDB_PORT, TIDB_USERNAME, TIDB_PASSWORD, and TIDB_DATABASE set. Default endpoint: http://127.0.0.1:8000/mcp. For remote access, put it behind an authenticating HTTPS reverse proxy/tunnel and preserve the upstream Host header as 127.0.0.1:8000 (otherwise it returns 421/403). No built-in OAuth/auth. Docs: https://docs.pingcap.com/ai/tidb-mcp-server/',
+  },
 
   // Productivity
   {

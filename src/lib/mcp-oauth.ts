@@ -183,7 +183,7 @@ export async function discoverMcpOAuth(rawMcpUrl: string): Promise<McpOAuthDisco
     scopes_supported?: string[];
   } | null = null;
 
-  for (const candidate of [...new Set(prCandidates)]) {
+  for (const candidate of new Set(prCandidates)) {
     const json = await fetchSafeJson<{
       resource?: string;
       authorization_servers?: string[];
