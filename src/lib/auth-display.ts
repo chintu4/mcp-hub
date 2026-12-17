@@ -1,6 +1,6 @@
 import type { McpAuthType } from "@/types/mcp";
 
-export interface AuthDisplayInfo {
+interface AuthDisplayInfo {
   label: string;
   shortLabel: string;
   badgeClass: string;
@@ -37,4 +37,25 @@ const AUTH_DISPLAY_MAP: Record<McpAuthType, AuthDisplayInfo> = {
 
 export function getAuthDisplay(authType: McpAuthType | undefined): AuthDisplayInfo {
   return AUTH_DISPLAY_MAP[authType ?? "none"] ?? AUTH_DISPLAY_MAP.none;
+}
+
+const AUTH_SHORT: Record<McpAuthType, string> = {
+  none: "No auth",
+  bearer: "API key",
+  "custom-headers": "Custom headers",
+  oauth: "OAuth",
+};
+
+/**
+ * "OAuth or API key" — the vendor's documented sign-in methods, so the badge
+ * answers "how does this MCP server authenticate" instead of naming a product.
+ */
+export function describeAuthModes(
+  modes: McpAuthType[] | undefined,
+  fallback: McpAuthType | undefined,
+): string {
+  const source = modes && modes.length > 0 ? modes : [fallback ?? "none"];
+  const labels = [...new Set(source.map((mode) => AUTH_SHORT[mode] ?? "No auth"))];
+  if (labels.length === 1) return labels[0];
+  return `${labels.slice(0, -1).join(", ")} or ${labels[labels.length - 1]}`;
 }

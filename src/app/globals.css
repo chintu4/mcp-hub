@@ -33,10 +33,6 @@
     --radius: 0.65rem;
   }
 
-  * {
-    @apply border-border;
-  }
-
   body {
     @apply bg-light-background text-light-on-background font-body;
     accent-color: hsl(var(--primary));
@@ -47,9 +43,15 @@
     color: hsl(var(--foreground));
   }
 
+  /* Keyboard users get a visible focus ring everywhere; components do not each
+     have to remember one. */
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus:not(:focus-visible) {
+    outline: none;
   }
 
   :where(input, textarea, select):not([type="range"]):user-invalid {

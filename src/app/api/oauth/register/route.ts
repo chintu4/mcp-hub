@@ -1,6 +1,5 @@
-import crypto from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
-import { validateRedirectUri } from "@/lib/oauth";
+import { issueClientId, validateRedirectUri } from "@/lib/oauth";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
@@ -34,7 +33,22 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const clientId = `mcp_client_${crypto.randomBytes(12).toString("hex")}`;
+    if (redirectUris.length === 0) {
+      return NextResponse.json(
+        {
+          error: "invalid_redirect_uri",
+          error_description:
+            "redirect_uris must contain at least one https URI for authorization_code grants.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const clientId = issueClientId({
+      clientName: body.client_name || "MCP Client",
+      redirectUris,
+      tokenEndpointAuthMethod: body.token_endpoint_auth_method || "none",
+    });
     const response = {
       client_id: clientId,
       client_id_issued_at: Math.floor(Date.now() / 1000),

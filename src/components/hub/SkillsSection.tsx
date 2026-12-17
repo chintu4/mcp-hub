@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { AgentSkillItem } from "@/types/hub-ui";
 
-export interface SkillsSectionProps {
+interface SkillsSectionProps {
   skills: AgentSkillItem[];
   onCreateSkill: () => void;
   onEditSkill: (skill: AgentSkillItem) => void;

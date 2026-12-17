@@ -27,11 +27,22 @@ export interface McpPrompt {
   }>;
 }
 
+/** MCP spec `Icon` (SEP-973): an https URL or a data: URI. */
+export interface McpIconRef {
+  src?: string;
+  mimeType?: string;
+  sizes?: string[];
+  theme?: "light" | "dark";
+}
+
 export interface McpServerInfo {
   name?: string;
   version?: string;
   protocolVersion?: string;
   capabilities?: Record<string, unknown>;
+  /** Icons the server publishes in its initialize result. */
+  icons?: McpIconRef[];
+  websiteUrl?: string;
 }
 
 export interface McpServerConfig {
@@ -51,7 +62,15 @@ export interface McpServerConfig {
   tokenExpiresAt?: number | null;
   oauthClientId?: string;
   oauthClientSecret?: string;
+  /** Server-side reference used to refresh a confidential client's token. */
+  oauthCredentialId?: string;
+  /** Stored credentials could not be decrypted (encryption key changed). */
+  credentialsUnreadable?: boolean;
+  /** First icon the server published at connect time, if any. */
+  iconUrl?: string;
   oauthTokenAuthMethod?: string;
+  oauthScope?: string;
+  oauthAuthorizationEndpoint?: string;
   oauthTokenEndpoint?: string;
   oauthResource?: string;
   status: McpConnectionStatus;
@@ -74,4 +93,14 @@ export interface McpCatalogTemplate {
   transport: McpTransport;
   authType: McpAuthType;
   authHint?: string;
+  /** Official documentation, verified against the vendor's own docs. */
+  docsUrl?: string;
+  /** Auth methods the vendor documents; `authType` is the recommended default. */
+  authModes?: McpAuthType[];
+  /** One-line, docs-sourced note shown next to the auth badge. */
+  authNote?: string;
+  /** What the vendor's docs say to do before/after connecting. */
+  setupNote?: string;
+  /** Bundled logo path, e.g. "/logos/github.svg". */
+  iconUrl?: string;
 }

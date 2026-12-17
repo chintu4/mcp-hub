@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
+import { openSealedPayload, sealPayload } from "@/lib/oauth";
 import { assertSafeRemoteUrl } from "@/lib/url-safety";
 
-export interface McpOAuthDiscovery {
+interface McpOAuthDiscovery {
   mcpUrl: string;
   resource?: string;
   issuer?: string;
@@ -13,19 +14,19 @@ export interface McpOAuthDiscovery {
   scope?: string;
 }
 
-export interface McpOAuthClientCredentials {
+interface McpOAuthClientCredentials {
   clientId: string;
   clientSecret?: string;
   tokenAuthMethod: string;
 }
 
-export interface McpOAuthTokenResult {
+interface McpOAuthTokenResult {
   accessToken: string;
   refreshToken?: string;
   tokenExpiresAt: number | null;
 }
 
-export interface McpOAuthPendingResult {
+interface McpOAuthPendingResult {
   serverId?: string;
   name: string;
   slug?: string;
@@ -35,44 +36,105 @@ export interface McpOAuthPendingResult {
   refreshToken?: string;
   tokenExpiresAt: number | null;
   oauthClientId: string;
-  oauthClientSecret?: string;
+  /** Server-side reference to the client secret; the secret itself never leaves the server. */
+  oauthCredentialId?: string;
   oauthTokenAuthMethod: string;
+  oauthScope?: string;
+  oauthAuthorizationEndpoint?: string;
   oauthTokenEndpoint: string;
   oauthResource?: string;
   exp: number;
 }
 
-const globalForOAuth = globalThis as typeof globalThis & {
-  __yantraMcpOAuthResults?: Map<string, McpOAuthPendingResult>;
-};
-
-function getResultStore(): Map<string, McpOAuthPendingResult> {
-  if (!globalForOAuth.__yantraMcpOAuthResults) {
-    globalForOAuth.__yantraMcpOAuthResults = new Map<string, McpOAuthPendingResult>();
-  }
-  return globalForOAuth.__yantraMcpOAuthResults;
+interface McpOAuthTxRecord {
+  nonce: string;
+  codeVerifier: string;
+  clientId: string;
+  clientSecret?: string;
+  tokenAuthMethod: string;
+  scope?: string;
+  authorizationEndpoint?: string;
+  tokenEndpoint: string;
+  redirectUri: string;
+  mcpUrl: string;
+  serverId?: string;
+  name: string;
+  slug?: string;
+  transport: "streamable-http" | "sse";
+  resource?: string;
+  returnTo: string;
+  exp: number;
 }
 
+/** A client secret kept server-side, referenced from the browser by id only. */
+interface McpOAuthCredentialRecord {
+  clientId: string;
+  clientSecret?: string;
+  tokenEndpoint: string;
+  tokenAuthMethod?: string;
+  resource?: string;
+  exp: number;
+}
+
+// OAuth state is stateless: every record is AES-256-GCM sealed with OAUTH_SECRET
+// and handed back only as ciphertext. This survives serverless instance
+// recycling (no in-process Map), while client secrets and tokens stay opaque in
+// the browser. Single use is enforced by the provider's one-time code and by
+// deleting the result cookie after redemption.
 export function storeMcpOAuthResult(
   entry: Omit<McpOAuthPendingResult, "exp">,
   ttlMs = 5 * 60 * 1000,
 ): string {
-  const store = getResultStore();
-  const now = Date.now();
-  for (const [key, val] of store.entries()) {
-    if (val.exp <= now) store.delete(key);
-  }
-  const id = crypto.randomBytes(24).toString("base64url");
-  store.set(id, { ...entry, exp: now + ttlMs });
-  return id;
+  return sealPayload({
+    type: "mcp_oauth_result",
+    ...entry,
+    exp: Date.now() + ttlMs,
+  });
 }
 
 export function consumeMcpOAuthResult(id: string): McpOAuthPendingResult | null {
-  const store = getResultStore();
-  const entry = store.get(id);
-  if (!entry) return null;
-  store.delete(id);
-  if (entry.exp <= Date.now()) return null;
+  const entry = openSealedPayload<McpOAuthPendingResult & { type?: string }>(id);
+  if (!entry || entry.type !== "mcp_oauth_result") return null;
+  return entry;
+}
+
+export function createOAuthTx(
+  entry: Omit<McpOAuthTxRecord, "exp">,
+  ttlMs = 10 * 60 * 1000,
+): string {
+  return sealPayload({
+    type: "mcp_oauth_tx",
+    ...entry,
+    exp: Date.now() + ttlMs,
+  });
+}
+
+export function getOAuthTx(id: string): McpOAuthTxRecord | null {
+  const entry = openSealedPayload<McpOAuthTxRecord & { type?: string }>(id);
+  if (!entry || entry.type !== "mcp_oauth_tx") return null;
+  return entry;
+}
+
+/** Stateless sealed records cannot be revoked server-side; the provider's
+ * one-time authorization code and short TTL bound replay. */
+export function deleteOAuthTx(_id: string): void {
+  // no-op: tx payload is self-contained and expires on its own.
+}
+
+export function createOAuthCredential(
+  entry: Omit<McpOAuthCredentialRecord, "exp">,
+  ttlMs = 30 * 24 * 60 * 60 * 1000,
+): string {
+  return sealPayload({
+    type: "mcp_oauth_credential",
+    ...entry,
+    exp: Date.now() + ttlMs,
+  });
+}
+
+export function getOAuthCredential(id: string): McpOAuthCredentialRecord | null {
+  const entry = openSealedPayload<McpOAuthCredentialRecord & { type?: string }>(id);
+  if (!entry || entry.type !== "mcp_oauth_credential") return null;
   return entry;
 }
 
@@ -142,8 +204,34 @@ async function fetchSafeJson<T>(rawUrl: string): Promise<T | null> {
   }
 }
 
-export async function discoverMcpOAuth(rawMcpUrl: string): Promise<McpOAuthDiscovery> {
+interface McpOAuthOverrides {
+  authorizationEndpoint?: string;
+  tokenEndpoint?: string;
+  resource?: string;
+  scope?: string;
+}
+
+export async function discoverMcpOAuth(
+  rawMcpUrl: string,
+  overrides?: McpOAuthOverrides,
+): Promise<McpOAuthDiscovery> {
   const safeMcpUrl = await assertSafeRemoteUrl(rawMcpUrl);
+  const overrideAuth = overrides?.authorizationEndpoint?.trim();
+  const overrideToken = overrides?.tokenEndpoint?.trim();
+  const overrideResource = overrides?.resource?.trim();
+  const overrideScope = overrides?.scope?.trim();
+
+  if (overrideAuth && overrideToken) {
+    const authorizationEndpoint = (await assertSafeRemoteUrl(overrideAuth)).toString();
+    const tokenEndpoint = (await assertSafeRemoteUrl(overrideToken)).toString();
+    return {
+      mcpUrl: safeMcpUrl.toString(),
+      resource: overrideResource || undefined,
+      authorizationEndpoint,
+      tokenEndpoint,
+      scope: overrideScope || undefined,
+    };
+  }
 
   let wwwInfo: { resourceMetadata?: string; scope?: string } = {};
   try {
@@ -225,21 +313,27 @@ export async function discoverMcpOAuth(rawMcpUrl: string): Promise<McpOAuthDisco
     }
   }
 
-  if (!asMeta?.authorization_endpoint || !asMeta?.token_endpoint) {
+  if (
+    (!asMeta?.authorization_endpoint && !overrideAuth) ||
+    (!asMeta?.token_endpoint && !overrideToken)
+  ) {
     throw new Error(
-      `Remote server (${safeMcpUrl.hostname}) did not advertise OAuth 2.1 metadata endpoints.`,
+      `Remote server (${safeMcpUrl.hostname}) did not advertise OAuth 2.1 metadata endpoints. You can specify Authorization and Token endpoints manually under Advanced OAuth settings.`,
     );
   }
 
   const authorizationEndpoint = (
-    await assertSafeRemoteUrl(asMeta.authorization_endpoint)
+    await assertSafeRemoteUrl(overrideAuth || asMeta?.authorization_endpoint || "")
   ).toString();
-  const tokenEndpoint = (await assertSafeRemoteUrl(asMeta.token_endpoint)).toString();
-  const registrationEndpoint = asMeta.registration_endpoint
+  const tokenEndpoint = (
+    await assertSafeRemoteUrl(overrideToken || asMeta?.token_endpoint || "")
+  ).toString();
+  const registrationEndpoint = asMeta?.registration_endpoint
     ? (await assertSafeRemoteUrl(asMeta.registration_endpoint)).toString()
     : undefined;
 
   const baseScope = (
+    overrideScope ||
     wwwInfo.scope ||
     (Array.isArray(protectedResource?.scopes_supported)
       ? protectedResource.scopes_supported.join(" ")
@@ -247,7 +341,8 @@ export async function discoverMcpOAuth(rawMcpUrl: string): Promise<McpOAuthDisco
   ).trim();
   const scopeParts = baseScope ? baseScope.split(/\s+/).filter(Boolean) : [];
   if (
-    Array.isArray(asMeta.scopes_supported) &&
+    !overrideScope &&
+    Array.isArray(asMeta?.scopes_supported) &&
     asMeta.scopes_supported.includes("offline_access") &&
     !scopeParts.includes("offline_access")
   ) {
@@ -256,13 +351,13 @@ export async function discoverMcpOAuth(rawMcpUrl: string): Promise<McpOAuthDisco
 
   return {
     mcpUrl: safeMcpUrl.toString(),
-    resource: protectedResource?.resource || safeMcpUrl.toString(),
-    issuer: asMeta.issuer,
+    resource: overrideResource || protectedResource?.resource || safeMcpUrl.toString(),
+    issuer: asMeta?.issuer,
     authorizationEndpoint,
     tokenEndpoint,
     registrationEndpoint,
-    tokenAuthMethodsSupported: asMeta.token_endpoint_auth_methods_supported,
-    clientIdMetadataDocumentSupported: Boolean(asMeta.client_id_metadata_document_supported),
+    tokenAuthMethodsSupported: asMeta?.token_endpoint_auth_methods_supported,
+    clientIdMetadataDocumentSupported: Boolean(asMeta?.client_id_metadata_document_supported),
     scope: scopeParts.length > 0 ? scopeParts.join(" ") : undefined,
   };
 }
@@ -271,7 +366,22 @@ export async function registerOAuthClient(opts: {
   discovery: McpOAuthDiscovery;
   callbackUrl: string;
   clientMetadataUrl: string;
+  clientId?: string;
+  clientSecret?: string;
+  tokenAuthMethod?: string;
 }): Promise<McpOAuthClientCredentials> {
+  const manualClientId = opts.clientId?.trim();
+  if (manualClientId) {
+    const manualSecret = opts.clientSecret?.trim() || undefined;
+    const manualMethod =
+      opts.tokenAuthMethod?.trim() || (manualSecret ? "client_secret_post" : "none");
+    return {
+      clientId: manualClientId,
+      clientSecret: manualSecret,
+      tokenAuthMethod: manualMethod,
+    };
+  }
+
   const { discovery, callbackUrl, clientMetadataUrl } = opts;
   const supported = discovery.tokenAuthMethodsSupported || [];
   const preferredAuthMethod =
@@ -332,8 +442,34 @@ export async function registerOAuthClient(opts: {
   }
 
   throw new Error(
-    "Remote MCP OAuth server does not support Dynamic Client Registration or Client ID Metadata Documents.",
+    "Remote MCP OAuth server does not support Dynamic Client Registration or Client ID Metadata Documents. Enter a pre-registered Client ID under Advanced OAuth settings.",
   );
+}
+
+function formatOAuthTokenError(
+  status: number,
+  json: { error?: string; error_description?: string },
+  rawText: string,
+): string {
+  const code = String(json.error || "").trim();
+  const desc = String(json.error_description || "").trim();
+  const hints: Record<string, string> = {
+    bad_verification_code:
+      "Authorization code expired or was already used (bad_verification_code). Click Connect with OAuth again to start a fresh sign-in.",
+    redirect_uri_mismatch:
+      "Callback URL mismatch (redirect_uri_mismatch). Ensure the registered OAuth App callback URL matches this hub's Callback URI exactly.",
+    incorrect_client_credentials:
+      "Invalid OAuth Client ID or Client Secret (incorrect_client_credentials).",
+    unverified_user_email:
+      "Verify your primary email address on your provider account before connecting (unverified_user_email).",
+    application_suspended: "This OAuth application is currently suspended (application_suspended).",
+    access_denied:
+      "Authorization was canceled or blocked by an organization OAuth policy (access_denied).",
+  };
+  if (code && hints[code]) {
+    return desc ? `${hints[code]} (${desc})` : hints[code];
+  }
+  return `OAuth token request failed (${status}): ${desc || code || rawText.slice(0, 200)}`;
 }
 
 async function performTokenRequest(opts: {
@@ -385,10 +521,8 @@ async function performTokenRequest(opts: {
     // non-JSON error
   }
 
-  if (!res.ok || !json.access_token) {
-    throw new Error(
-      `OAuth token request failed (${res.status}): ${json.error_description || json.error || text.slice(0, 200)}`,
-    );
+  if (!res.ok || json.error || !json.access_token) {
+    throw new Error(formatOAuthTokenError(res.status, json, text));
   }
 
   const expiresInSec = Number(json.expires_in);
@@ -400,6 +534,43 @@ async function performTokenRequest(opts: {
     refreshToken: json.refresh_token || undefined,
     tokenExpiresAt,
   };
+}
+
+function isCloudflareOAuthTokenEndpoint(tokenEndpoint: string): boolean {
+  try {
+    const host = new URL(tokenEndpoint).hostname.toLowerCase();
+    return (
+      host === "cloudflare.com" || host.endsWith(".cloudflare.com") || host.endsWith(".workers.dev")
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function performTokenRequestWithGrantRetry(
+  opts: Parameters<typeof performTokenRequest>[0],
+  retryDelays: number[],
+): Promise<McpOAuthTokenResult> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+    try {
+      return await performTokenRequest(opts);
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err || "");
+      const isGrantNotFound = /grant not found/i.test(msg);
+      if (!isGrantNotFound || attempt === retryDelays.length) {
+        if (isGrantNotFound) {
+          throw new Error(
+            `${msg} (Cloudflare OAuth KV propagation delay or expired code — wait a moment and retry, click Connect with OAuth again, or switch to Bearer Token with a scoped Cloudflare API token.)`,
+          );
+        }
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, retryDelays[attempt]));
+    }
+  }
+  throw lastErr;
 }
 
 export async function exchangeMcpOAuthCode(opts: {
@@ -421,13 +592,23 @@ export async function exchangeMcpOAuthCode(opts: {
   if (opts.resource) {
     params.resource = opts.resource;
   }
-  return performTokenRequest({
-    tokenEndpoint: opts.tokenEndpoint,
-    clientId: opts.clientId,
-    clientSecret: opts.clientSecret,
-    tokenAuthMethod: opts.tokenAuthMethod,
-    params,
-  });
+
+  // Cloudflare workers-oauth-provider stores grants in KV; changes can take up
+  // to ~60s to propagate, so early reads may return "Grant not found". Retry
+  // with backoff (~27.5s total) within the callback route's 60s budget.
+  const retryDelays = isCloudflareOAuthTokenEndpoint(opts.tokenEndpoint)
+    ? [500, 1000, 2000, 4000, 8000, 12000]
+    : [];
+  return performTokenRequestWithGrantRetry(
+    {
+      tokenEndpoint: opts.tokenEndpoint,
+      clientId: opts.clientId,
+      clientSecret: opts.clientSecret,
+      tokenAuthMethod: opts.tokenAuthMethod,
+      params,
+    },
+    retryDelays,
+  );
 }
 
 export async function refreshMcpOAuthToken(opts: {
@@ -445,11 +626,17 @@ export async function refreshMcpOAuthToken(opts: {
   if (opts.resource) {
     params.resource = opts.resource;
   }
-  return performTokenRequest({
-    tokenEndpoint: opts.tokenEndpoint,
-    clientId: opts.clientId,
-    clientSecret: opts.clientSecret,
-    tokenAuthMethod: opts.tokenAuthMethod,
-    params,
-  });
+  const retryDelays = isCloudflareOAuthTokenEndpoint(opts.tokenEndpoint)
+    ? [500, 1000, 2000, 4000, 8000]
+    : [];
+  return performTokenRequestWithGrantRetry(
+    {
+      tokenEndpoint: opts.tokenEndpoint,
+      clientId: opts.clientId,
+      clientSecret: opts.clientSecret,
+      tokenAuthMethod: opts.tokenAuthMethod,
+      params,
+    },
+    retryDelays,
+  );
 }

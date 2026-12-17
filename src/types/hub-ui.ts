@@ -14,6 +14,13 @@ export interface ServerFormState {
   authHint?: string;
   bearerToken: string;
   customHeadersJson: string;
+  oauthClientId?: string;
+  oauthClientSecret?: string;
+  oauthTokenAuthMethod?: string;
+  oauthScope?: string;
+  oauthAuthorizationEndpoint?: string;
+  oauthTokenEndpoint?: string;
+  oauthResource?: string;
 }
 
 export interface AuthState {

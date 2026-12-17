@@ -2,10 +2,13 @@
 
 import { Plus, Search } from "lucide-react";
 import type React from "react";
+import McpIcon from "@/components/hub/McpIcon";
 import { Button } from "@/components/ui/button";
+import { describeAuthModes, getAuthDisplay } from "@/lib/auth-display";
+import { iconCandidates } from "@/lib/mcp-icon";
 import type { McpCatalogTemplate } from "@/types/mcp";
 
-export interface CatalogSectionProps {
+interface CatalogSectionProps {
   catalogSearch: string;
   setCatalogSearch: (v: string) => void;
   catalogCategory: string;
@@ -44,6 +47,7 @@ export default function CatalogSection({
 }: CatalogSectionProps) {
   const hasMore = visibleCatalog.length < totalFilteredCount;
 
+
   const searchInput = (
     <div className="relative w-full sm:w-64">
       <Search
@@ -60,6 +64,7 @@ export default function CatalogSection({
       />
     </div>
   );
+
 
   const categoryPills = (
     <fieldset className="m-0 flex flex-wrap gap-1.5 border-0 p-0" aria-label="Catalog categories">
@@ -103,7 +108,9 @@ export default function CatalogSection({
                 MCP Catalog ({totalFilteredCount})
               </h2>
               <p className="text-body-sm text-light-on-surface-variant">
-                Prebuilt connectors ready to configure in one click.
+                Prebuilt connectors ready to configure in one click. Each card is one MCP server;
+                the badge says how it signs in &mdash; OAuth opens a browser sign-in, API key means
+                you paste a token from that vendor&apos;s dashboard.
               </p>
             </div>
             {searchInput}
@@ -126,12 +133,13 @@ export default function CatalogSection({
               <div className="flex min-w-0 flex-col gap-gutter-sm">
                 <div className="flex items-start justify-between gap-gutter-sm">
                   <div className="flex min-w-0 items-center gap-gutter-sm">
-                    <span
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-light-outline-variant bg-light-secondary-container font-title text-title-md text-light-on-secondary-container"
-                      aria-hidden="true"
-                    >
-                      {item.name.charAt(0).toUpperCase()}
-                    </span>
+                    <McpIcon
+                      name={item.name}
+                      candidates={iconCandidates({
+                        url: item.defaultUrl,
+                        catalogIconUrl: item.iconUrl,
+                      })}
+                    />
                     <h3 className="truncate font-title text-title-md text-light-on-surface">
                       {item.name}
                     </h3>
@@ -146,9 +154,33 @@ export default function CatalogSection({
               </div>
 
               <div className="flex items-center justify-between gap-gutter-sm border-t border-light-outline-variant pt-gutter-md">
-                <span className="truncate font-mono text-mono-sm text-light-on-surface-variant">
-                  {item.defaultUrl}
-                </span>
+                <div className="hidden min-w-0 flex-col gap-1 sm:flex">
+                  <span
+                    className="truncate text-label-sm text-light-on-surface-variant"
+                    title={`MCP endpoint (${item.transport})`}
+                  >
+                    {item.defaultUrl.replace(/^https?:\/\//, "")}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      title={item.authNote || getAuthDisplay(item.authType).description}
+                      className={`rounded border px-1.5 py-0.5 text-label-sm ${getAuthDisplay(item.authType).badgeClass}`}
+                    >
+                      {describeAuthModes(item.authModes, item.authType)}
+                    </span>
+                    {item.docsUrl && (
+                      <a
+                        href={item.docsUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`Official documentation for ${item.name}`}
+                        className="rounded px-1 py-0.5 text-label-sm text-light-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary"
+                      >
+                        Docs
+                      </a>
+                    )}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => onConfigureTemplate(item)}

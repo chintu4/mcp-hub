@@ -11,7 +11,7 @@ export interface SkillMcpAttachment {
   toolNames?: string[];
 }
 
-export interface AgentSkill {
+interface AgentSkill {
   id: string;
   name: string;
   description: string;
@@ -25,6 +25,14 @@ export interface AgentSkill {
 const DATA_FILE = process.env.MCP_HUB_DATA_DIR
   ? path.join(process.env.MCP_HUB_DATA_DIR, "skills.json")
   : path.join(process.cwd(), ".data", "skills.json");
+/** Raised when a skill could not be persisted, so callers can report it. */
+export class SkillStorageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SkillStorageError";
+  }
+}
+
 let memorySkills: AgentSkill[] = [];
 let loadedFromDisk = false;
 let warnedPersistFailure = false;
@@ -39,7 +47,7 @@ function withLock<T>(fn: () => Promise<T>): Promise<T> {
   return result;
 }
 
-export function urlsMatch(a?: string, b?: string): boolean {
+function urlsMatch(a?: string, b?: string): boolean {
   const left = (a || "").trim();
   const right = (b || "").trim();
   if (!left || !right) return false;
@@ -96,22 +104,24 @@ async function readSkills(): Promise<AgentSkill[]> {
 }
 
 async function persistSkills(next: AgentSkill[]): Promise<void> {
-  memorySkills = next;
-  loadedFromDisk = true;
   const tmpFile = `${DATA_FILE}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
   try {
     await fs.mkdir(path.dirname(DATA_FILE), { recursive: true });
     await fs.writeFile(tmpFile, JSON.stringify(next, null, 2), "utf8");
     await fs.rename(tmpFile, DATA_FILE);
+    // Only adopt the new list once it is on disk, so a failed write cannot make
+    // the in-memory copy disagree with what a restart will read.
+    memorySkills = next;
+    loadedFromDisk = true;
   } catch (err) {
+    await fs.rm(tmpFile, { force: true }).catch(() => {});
     if (!warnedPersistFailure) {
       warnedPersistFailure = true;
-      console.warn(
-        "[skills-store] Could not persist skills to disk; using in-memory store only:",
-        err instanceof Error ? err.message : err,
-      );
+      console.warn("[skills-store] Could not persist skills:", err);
     }
-    await fs.rm(tmpFile, { force: true }).catch(() => {});
+    throw new SkillStorageError(
+      "Skills could not be saved because this deployment has no writable data directory. Use the Yantra worker gateway (TiDB) for persistent skills.",
+    );
   }
 }
 

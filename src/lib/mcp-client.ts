@@ -1,6 +1,7 @@
 import { assertSafeRemoteUrl } from "@/lib/url-safety";
 import type {
   McpAuthType,
+  McpIconRef,
   McpPrompt,
   McpResource,
   McpServerInfo,
@@ -500,12 +501,26 @@ async function withLegacySseSession<T>(
 
       const requestOpts =
         method === "initialize" ? opts : { ...opts, protocolVersion: negotiatedProtocolVersion };
-      const postRes = await safeFetch(safeEndpoint, {
-        method: "POST",
-        headers: buildHeaders(requestOpts),
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
+      // Retrying tools/call can execute the remote tool twice; only the
+      // idempotent MCP methods are safe to resend after a 429/5xx.
+      const retryableSsePost =
+        isNotification ||
+        method === "initialize" ||
+        method === "ping" ||
+        method === "tools/list" ||
+        method === "resources/list" ||
+        method === "prompts/list";
+      const postRes = await safeFetch(
+        safeEndpoint,
+        {
+          method: "POST",
+          headers: buildHeaders(requestOpts),
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        },
+        0,
+        retryableSsePost,
+      );
 
       if (!postRes.ok) {
         if (id !== undefined) {
@@ -590,7 +605,7 @@ async function initStreamableSession(opts: McpRequestOptions): Promise<{
     data: {
       protocolVersion?: string;
       capabilities?: Record<string, unknown>;
-      serverInfo?: { name?: string; version?: string };
+      serverInfo?: { name?: string; version?: string; websiteUrl?: string; icons?: McpIconRef[] };
     } | null;
     sessionId?: string;
   };
@@ -600,7 +615,7 @@ async function initStreamableSession(opts: McpRequestOptions): Promise<{
   const initRes = await sendJsonRpc<{
     protocolVersion?: string;
     capabilities?: Record<string, unknown>;
-    serverInfo?: { name?: string; version?: string };
+    serverInfo?: { name?: string; version?: string; websiteUrl?: string; icons?: McpIconRef[] };
   }>({ ...opts, sessionId: undefined }, "initialize", {
     protocolVersion: PROTOCOL_VERSION,
     capabilities: {
@@ -648,7 +663,12 @@ export async function connectMcpServer(opts: McpRequestOptions): Promise<{
         const initData = await request<{
           protocolVersion?: string;
           capabilities?: Record<string, unknown>;
-          serverInfo?: { name?: string; version?: string };
+          serverInfo?: {
+            name?: string;
+            version?: string;
+            websiteUrl?: string;
+            icons?: McpIconRef[];
+          };
         }>("initialize", {
           protocolVersion: PROTOCOL_VERSION,
           capabilities: {
@@ -680,6 +700,8 @@ export async function connectMcpServer(opts: McpRequestOptions): Promise<{
             version: initData?.serverInfo?.version,
             protocolVersion: initData?.protocolVersion,
             capabilities: initData?.capabilities,
+            websiteUrl: initData?.serverInfo?.websiteUrl,
+            icons: initData?.serverInfo?.icons,
           },
           tools: toolsData?.tools ?? [],
           resources: resourcesData?.resources ?? [],
@@ -710,6 +732,8 @@ export async function connectMcpServer(opts: McpRequestOptions): Promise<{
         version: initRes.data?.serverInfo?.version,
         protocolVersion: initRes.data?.protocolVersion,
         capabilities: initRes.data?.capabilities,
+        websiteUrl: initRes.data?.serverInfo?.websiteUrl,
+        icons: initRes.data?.serverInfo?.icons,
       },
       tools: toolsRes.data?.tools ?? [],
       resources: resourcesRes.data?.resources ?? [],
@@ -827,13 +851,4 @@ export async function callMcpToolWithSession(
     );
     return { data: retryRes.data, sessionId: retryRes.sessionId ?? freshSessionId };
   }
-}
-
-export async function callMcpTool(
-  opts: McpRequestOptions,
-  toolName: string,
-  args: Record<string, unknown>,
-): Promise<unknown> {
-  const res = await callMcpToolWithSession(opts, toolName, args);
-  return res.data;
 }

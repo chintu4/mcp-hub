@@ -26,6 +26,9 @@ interface JsonRpcRequest {
   params?: Record<string, unknown>;
 }
 
+/** Upper bound on a JSON-RPC batch, so one request cannot fan out without limit. */
+const MAX_BATCH_SIZE = 20;
+
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
@@ -823,6 +826,14 @@ export async function POST(req: NextRequest) {
     if (Array.isArray(rawBody)) {
       if (rawBody.length === 0) {
         return jsonRpcError(null, -32600, "Empty JSON-RPC batch", 400);
+      }
+      if (rawBody.length > MAX_BATCH_SIZE) {
+        return jsonRpcError(
+          null,
+          -32600,
+          `Batch too large: at most ${MAX_BATCH_SIZE} requests per call.`,
+          413,
+        );
       }
       const results = await Promise.all(rawBody.map((item) => handleSingleRpc(req, item)));
       const payloads = results.map((r) => r.payload).filter(Boolean);

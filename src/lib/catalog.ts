@@ -1,6 +1,6 @@
 import type { McpCatalogTemplate } from "@/types/mcp";
 
-export const MCP_CATALOG: McpCatalogTemplate[] = [
+const RAW_CATALOG: McpCatalogTemplate[] = [
   // Aggregators (1,000+ tools via single endpoint)
   {
     slug: "composio-mcp",
@@ -874,3 +874,198 @@ export const MCP_CATALOG: McpCatalogTemplate[] = [
     authHint: "Leave as None or add custom header if tunnel is protected",
   },
 ];
+
+/**
+ * Verified against each vendor's official documentation (checked 17 Dec 2026).
+ * `authType` on an entry stays the recommended default; `authModes` lists every
+ * method the vendor documents, so the dashboard can show "OAuth or API key"
+ * instead of making OAuth look like a separate product.
+ */
+const OFFICIAL_DOCS: Record<string, Partial<McpCatalogTemplate>> = {
+  "composio-mcp": {
+    docsUrl: "https://docs.composio.dev/docs/composio-connect",
+    // Composio documents the x-consumer-api-key header for generic MCP clients;
+    // Authorization: Bearer is not a documented auth path for this endpoint.
+    authType: "custom-headers",
+    authModes: ["oauth", "custom-headers"],
+    authNote:
+      "OAuth sign-in in the browser, or the x-consumer-api-key header with a ck_ consumer key from the Composio Connect dashboard.",
+  },
+  "zapier-mcp": {
+    docsUrl: "https://docs.zapier.com/mcp/overview/how-connections-work",
+    authType: "oauth",
+    authModes: ["oauth", "bearer"],
+    authNote:
+      "Streamable HTTP only. OAuth from the client, or a connection token sent as Authorization: Bearer.",
+  },
+  "pipedream-mcp": {
+    docsUrl: "https://pipedream.com/docs/connect/mcp",
+    authType: "oauth",
+    authModes: ["oauth", "custom-headers"],
+    authNote:
+      "mcp.pipedream.net/v2 signs in with OAuth; remote.mcp.pipedream.net/v3 needs Bearer plus x-pd-* headers.",
+  },
+  "cloudflare-api-mcp": {
+    docsUrl:
+      "https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/",
+    authModes: ["oauth"],
+    authNote: "One Cloudflare API MCP server covering 2,500+ endpoints, authorised by OAuth.",
+  },
+  "cloudflare-docs-mcp": {
+    docsUrl:
+      "https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/",
+    authModes: ["oauth"],
+    authNote: "Cloudflare documentation search server; OAuth.",
+  },
+  "cloudflare-browser-mcp": {
+    docsUrl:
+      "https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/",
+    authModes: ["oauth"],
+    authNote: "Browser Run server (fetch pages, markdown, screenshots); OAuth.",
+  },
+  "cloudflare-observability-mcp": {
+    docsUrl: "https://github.com/cloudflare/mcp-server-cloudflare",
+    authModes: ["oauth"],
+    authNote: "Deprecated product server — Cloudflare recommends the API MCP server instead.",
+  },
+  "cloudflare-builds-mcp": {
+    docsUrl: "https://github.com/cloudflare/mcp-server-cloudflare",
+    authModes: ["oauth"],
+    authNote: "Deprecated product server — Cloudflare recommends the API MCP server instead.",
+  },
+  "cloudflare-radar-mcp": {
+    docsUrl: "https://github.com/cloudflare/mcp-server-cloudflare",
+    authModes: ["oauth"],
+    authNote: "Deprecated product server — Cloudflare recommends the API MCP server instead.",
+  },
+  "cloudflare-containers-mcp": {
+    docsUrl:
+      "https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/",
+    authModes: ["oauth"],
+    authNote: "Container sandbox server; OAuth.",
+  },
+  "cloudflare-dex-mcp": {
+    docsUrl:
+      "https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/",
+    authModes: ["oauth"],
+    authNote: "Digital Experience Monitoring server; OAuth.",
+  },
+  "cloudflare-casb-mcp": {
+    docsUrl:
+      "https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/",
+    authModes: ["oauth"],
+    authNote: "Cloudflare One CASB server; OAuth.",
+  },
+  "cloudflare-agents-sdk-mcp": {
+    docsUrl:
+      "https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/",
+    authModes: ["oauth"],
+    authNote: "Agents SDK documentation search server; OAuth.",
+  },
+  "github-remote-mcp": {
+    docsUrl:
+      "https://docs.github.com/en/copilot/how-tos/copilot-in-your-ide/customize-copilot/extend-copilot-with-tools-and-context/set-up-the-github-mcp-server",
+    authModes: ["oauth", "bearer"],
+    authNote:
+      "GitHub's remote server at api.githubcopilot.com/mcp signs in with OAuth by default, or a PAT as Authorization: Bearer.",
+  },
+  "supabase-mcp": {
+    docsUrl: "https://supabase.com/docs/guides/ai-tools/mcp",
+    authType: "oauth",
+    authModes: ["oauth", "bearer"],
+    authNote:
+      "Hosted server signs in with OAuth (dynamic client registration); a Supabase PAT works for CI.",
+  },
+  "sentry-mcp": {
+    docsUrl: "https://mcp.sentry.dev/",
+    authType: "oauth",
+    authModes: ["oauth"],
+    authNote: "All connections use OAuth; scope with /mcp/{org}/{project}.",
+  },
+  "notion-mcp": {
+    docsUrl: "https://developers.notion.com/guides/mcp/get-started-with-mcp",
+    authType: "oauth",
+    authModes: ["oauth", "bearer"],
+    authNote:
+      "Streamable HTTP at mcp.notion.com/mcp with OAuth + PKCE; Business/Enterprise can use an MCP token instead.",
+  },
+  "linear-mcp": {
+    docsUrl: "https://linear.app/docs/mcp",
+    authType: "oauth",
+    authModes: ["oauth", "bearer"],
+    authNote:
+      "OAuth 2.1 with dynamic client registration; /mcp/readonly or a read-only API key for read access.",
+  },
+};
+
+// Four more vendors verified on 17 Dec 2026, appended here so the map above
+// stays readable.
+Object.assign(OFFICIAL_DOCS, {
+  "vercel-platform-mcp": {
+    docsUrl: "https://vercel.com/docs/agent-resources/vercel-mcp",
+    authType: "oauth",
+    authModes: ["oauth"],
+    authNote: "Vercel's own MCP server at mcp.vercel.com, authorised by OAuth.",
+  },
+  "neon-mcp": {
+    docsUrl: "https://neon.com/docs/ai/neon-mcp-server",
+    authType: "oauth",
+    authModes: ["oauth", "bearer"],
+    authNote: "OAuth in the browser, or a Neon API key as Authorization: Bearer.",
+  },
+  "figma-mcp": {
+    docsUrl: "https://developers.figma.com/docs/figma-mcp-server/remote-server-installation/",
+    authType: "oauth",
+    authModes: ["oauth"],
+    authNote: "Remote server; sign in with your Figma account on first connect.",
+  },
+  "gitlab-mcp": {
+    docsUrl: "https://docs.gitlab.com/user/model_context_protocol/mcp_server/",
+    authType: "oauth",
+    authModes: ["oauth", "bearer"],
+    authNote:
+      "OAuth with the mcp scope, or a fine-grained PAT with the MCP tool resource. Legacy, project and group tokens are rejected.",
+  },
+} satisfies Record<string, Partial<McpCatalogTemplate>>);
+
+/**
+ * Distilled from each vendor's own setup page: the one thing a user needs to
+ * know before the first connect, so they are not sent to the docs to find out
+ * what a token needs or which endpoint variant to use.
+ */
+const SETUP_NOTES: Record<string, string> = {
+  "github-remote-mcp":
+    "OAuth needs no setup. A PAT needs the repo scope (add read:org for organisation data); the endpoint is api.githubcopilot.com/mcp/.",
+  "cloudflare-api-mcp":
+    "Sign in and pick the account and permissions on Cloudflare's consent screen; this one server covers the whole Cloudflare API.",
+  "composio-mcp":
+    "Use the x-consumer-api-key header with a ck_ key from the Composio Connect dashboard, or finish the OAuth prompt when Composio asks for an app.",
+  "zapier-mcp":
+    "Create a server at mcp.zapier.com first. Zapier MCP is Streamable HTTP only, and the connection token is shown once.",
+  "pipedream-mcp":
+    "mcp.pipedream.net/v2 is the end-user endpoint and signs in with OAuth; remote.mcp.pipedream.net/v3 needs a Bearer token plus x-pd-project-id, x-pd-environment and x-pd-external-user-id.",
+  "supabase-mcp":
+    "Add ?project_ref=<ref> to scope the connection and ?read_only=true while exploring. No PAT is needed unless you are headless.",
+  "sentry-mcp":
+    "Scope the URL to /mcp/{org}/{project} to hide the discovery tools and default every call to that project.",
+  "notion-mcp":
+    "OAuth needs the page or database shared with the connection; Business and Enterprise plans can use an MCP token instead.",
+  "linear-mcp":
+    "Use /mcp/readonly (or request only the read scope) for read-only access; OAuth tokens refresh on a 25-day window.",
+  "vercel-platform-mcp":
+    "The shared endpoint is mcp.vercel.com; mcp.vercel.com/<team>/<project> scopes the session to one project.",
+  "neon-mcp":
+    "Append ?readonly=true to explore safely, ?projectId=<id> to scope to one project, and ?secrets=none to keep credentials out of tool results.",
+  "figma-mcp":
+    "Only clients in Figma's MCP catalogue can connect; ask the agent to run the whoami tool to confirm which Figma account is linked.",
+  "gitlab-mcp":
+    "Enable the MCP server for the top-level group (or the instance) first; a token needs the MCP tool resource with Execute permission.",
+  "vercel-mcp":
+    "This is a template for your own deployment: replace the placeholder with your app's MCP URL once you have deployed one.",
+};
+
+export const MCP_CATALOG: McpCatalogTemplate[] = RAW_CATALOG.map((template) => ({
+  ...template,
+  ...OFFICIAL_DOCS[template.slug],
+  ...(SETUP_NOTES[template.slug] ? { setupNote: SETUP_NOTES[template.slug] } : {}),
+}));

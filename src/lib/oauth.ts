@@ -73,7 +73,7 @@ export function signPayload<T extends object>(payload: T): string {
   return `${data}.${sig}`;
 }
 
-export function verifyPayload<T extends { exp?: number }>(token: string): T | null {
+export function verifyPayload<T extends object>(token: string): T | null {
   try {
     const secret = getOAuthSecret();
     const parts = token.split(".");
@@ -84,7 +84,9 @@ export function verifyPayload<T extends { exp?: number }>(token: string): T | nu
     if (!timingSafeEqualStr(sig, expectedSig)) {
       return null;
     }
-    const parsed = JSON.parse(Buffer.from(data, "base64url").toString("utf8")) as T;
+    const parsed = JSON.parse(Buffer.from(data, "base64url").toString("utf8")) as T & {
+      exp?: number;
+    };
     if (parsed.exp && Date.now() > parsed.exp) {
       return null;
     }
@@ -94,7 +96,88 @@ export function verifyPayload<T extends { exp?: number }>(token: string): T | nu
   }
 }
 
+function getSealKey(): Buffer {
+  // Domain-separated from the HMAC signing key so one secret can safely serve
+  // both signing and AEAD encryption.
+  return crypto.createHash("sha256").update(`mcp-hub-seal-v1:${getOAuthSecret()}`).digest();
+}
+
+/**
+ * Encrypts a JSON payload with AES-256-GCM. OAuth state (including client
+ * secrets) travels through the browser only as ciphertext, so no server-side
+ * store is needed across serverless instances and the secret stays unreadable
+ * to the browser. `exp` is checked by `openSealedPayload`.
+ */
+export function sealPayload<T extends object>(payload: T): string {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", getSealKey(), iv);
+  cipher.setAAD(Buffer.from("mcp-hub-sealed-v1", "utf8"));
+  const plaintext = Buffer.from(JSON.stringify(payload), "utf8");
+  const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `sealed1.${iv.toString("base64url")}.${ciphertext.toString("base64url")}.${tag.toString("base64url")}`;
+}
+
+export function openSealedPayload<T extends object>(token: string): T | null {
+  try {
+    const parts = String(token || "").split(".");
+    if (parts.length !== 4 || parts[0] !== "sealed1") return null;
+    const [, ivRaw, cipherRaw, tagRaw] = parts;
+    if (!ivRaw || !cipherRaw || !tagRaw) return null;
+    const decipher = crypto.createDecipheriv(
+      "aes-256-gcm",
+      getSealKey(),
+      Buffer.from(ivRaw, "base64url"),
+    );
+    decipher.setAAD(Buffer.from("mcp-hub-sealed-v1", "utf8"));
+    decipher.setAuthTag(Buffer.from(tagRaw, "base64url"));
+    const plaintext = Buffer.concat([
+      decipher.update(Buffer.from(cipherRaw, "base64url")),
+      decipher.final(),
+    ]);
+    const parsed = JSON.parse(plaintext.toString("utf8")) as T & { exp?: number };
+    if (parsed.exp !== undefined && Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 export function verifyPkceS256(codeVerifier: string, codeChallenge: string): boolean {
   const digest = crypto.createHash("sha256").update(codeVerifier).digest("base64url");
   return timingSafeEqualStr(digest, codeChallenge);
+}
+
+interface RegisteredClient {
+  type: "client_registration";
+  clientName: string;
+  redirectUris: string[];
+  tokenEndpointAuthMethod: string;
+  iat: number;
+  exp?: number;
+}
+
+/**
+ * RFC 7591 dynamic client registration without server state: the registration
+ * (including its exact redirect_uris) is carried inside the client_id as an
+ * HMAC-signed payload, so /api/oauth/authorize can enforce RFC 6749 §3.1.2.3
+ * (redirect_uri MUST match a registered value) on a stateless deployment.
+ */
+export function issueClientId(reg: Omit<RegisteredClient, "type" | "iat">): string {
+  return signPayload<RegisteredClient>({
+    type: "client_registration",
+    ...reg,
+    iat: Date.now(),
+    // 30-day registration lifetime; clients re-register when it lapses.
+    exp: Date.now() + 30 * 24 * 60 * 60 * 1000,
+  });
+}
+
+export function verifyClientId(clientId: string): RegisteredClient | null {
+  const parsed = verifyPayload<RegisteredClient>(clientId);
+  if (parsed?.type !== "client_registration") return null;
+  if (!Array.isArray(parsed.redirectUris) || parsed.redirectUris.length === 0) {
+    return null;
+  }
+  return parsed;
 }

@@ -5,6 +5,7 @@ import {
   listSkills,
   normalizeSkillTier,
   type SkillMcpAttachment,
+  SkillStorageError,
   upsertSkill,
 } from "@/lib/skills-store";
 
@@ -62,6 +63,9 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ ok: true, skill });
   } catch (err) {
+    if (err instanceof SkillStorageError) {
+      return NextResponse.json({ ok: false, error: err.message }, { status: 503 });
+    }
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : "Failed to save skill" },
       { status: 500 },
@@ -77,6 +81,16 @@ export async function DELETE(req: NextRequest) {
   if (!id) {
     return NextResponse.json({ ok: false, error: "Skill id is required" }, { status: 400 });
   }
-  const deleted = await deleteSkill(id);
-  return NextResponse.json({ ok: true, deleted });
+  try {
+    const deleted = await deleteSkill(id);
+    return NextResponse.json({ ok: true, deleted });
+  } catch (err) {
+    if (err instanceof SkillStorageError) {
+      return NextResponse.json({ ok: false, error: err.message }, { status: 503 });
+    }
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "Failed to delete skill" },
+      { status: 500 },
+    );
+  }
 }

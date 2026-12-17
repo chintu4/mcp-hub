@@ -4,7 +4,7 @@ import { Copy, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 
-export interface ImportExportModalProps {
+interface ImportExportModalProps {
   /** Serialized `mcp.json` configuration for currently connected servers. */
   exportedJson: string;
   /** Whether exported output includes unredacted bearer tokens and custom headers. */

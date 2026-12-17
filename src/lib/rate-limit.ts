@@ -8,7 +8,7 @@ interface Bucket {
 const buckets = new Map<string, Bucket>();
 const MAX_BUCKETS = 5000;
 
-export interface RateLimitResult {
+interface RateLimitResult {
   ok: boolean;
   retryAfter: number;
 }

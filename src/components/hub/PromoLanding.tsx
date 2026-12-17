@@ -7,12 +7,17 @@ import {
   CheckCircle2,
   CloudDownload,
   Copy,
+  FileCode2,
   KeyRound,
   Lock,
+  MousePointer2,
+  PanelsTopLeft,
   Play,
   Plug,
   ShieldCheck,
   Sparkles,
+  SquareTerminal,
+  Terminal,
   Zap,
 } from "lucide-react";
 import Image from "next/image";
@@ -534,7 +539,7 @@ export default function PromoLanding({
           </div>
         </section>
 
-        {/* Agent Logos Showcase: Zed, Claude Code, Codex, VS Code, Cursor */}
+        {/* Agent compatibility showcase: generic glyphs, no vendor marks */}
         <section id="agents" className="border-b border-light-outline-variant bg-light-surface-container-low/70">
           <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
             <div className="mx-auto max-w-2xl text-center">
@@ -552,24 +557,10 @@ export default function PromoLanding({
 
             <div className="mt-9 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
               {/* Zed */}
-              <Card className="border-light-outline-variant bg-light-surface-container-lowest transition hover:-translate-y-0.5 hover:shadow-md">
+              <Card className="border-light-outline-variant bg-light-surface-container-lowest transition hover:-translate-y-0.5 hover:shadow-md motion-reduce:hover:translate-y-0">
                 <CardContent className="flex flex-col items-center p-5 text-center">
-                  <div className="flex h-12 w-12 items-center justify-center rounded bg-[#084CCF]/10 text-[#084CCF] ring-1 ring-[#084CCF]/20">
-                    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" aria-hidden="true">
-                      <path
-                        d="M4 5.5h15.5L8.5 18.5H20"
-                        stroke="currentColor"
-                        strokeWidth="2.4"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                      <path
-                        d="M4 10.5h7.5M12.5 13.5H20"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                      />
-                    </svg>
+                  <div className="flex h-12 w-12 items-center justify-center rounded bg-light-surface-container text-light-on-surface-variant ring-1 ring-light-outline-variant">
+                    <PanelsTopLeft className="h-6 w-6" aria-hidden="true" />
                   </div>
                   <span className="mt-3 text-sm font-semibold text-light-on-surface">Zed</span>
                   <span className="mt-0.5 text-xs text-light-on-surface-variant">Zed Editor</span>
@@ -577,17 +568,10 @@ export default function PromoLanding({
               </Card>
 
               {/* Claude Code */}
-              <Card className="border-light-outline-variant bg-light-surface-container-lowest transition hover:-translate-y-0.5 hover:shadow-md">
+              <Card className="border-light-outline-variant bg-light-surface-container-lowest transition hover:-translate-y-0.5 hover:shadow-md motion-reduce:hover:translate-y-0">
                 <CardContent className="flex flex-col items-center p-5 text-center">
-                  <div className="flex h-12 w-12 items-center justify-center rounded bg-[#D97757]/10 text-[#D97757] ring-1 ring-[#D97757]/25">
-                    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" aria-hidden="true">
-                      <path
-                        d="M12 2.5v19M2.5 12h19M5.3 5.3l13.4 13.4M18.7 5.3L5.3 18.7"
-                        stroke="currentColor"
-                        strokeWidth="2.2"
-                        strokeLinecap="round"
-                      />
-                    </svg>
+                  <div className="flex h-12 w-12 items-center justify-center rounded bg-light-surface-container text-light-on-surface-variant ring-1 ring-light-outline-variant">
+                    <Terminal className="h-6 w-6" aria-hidden="true" />
                   </div>
                   <span className="mt-3 text-sm font-semibold text-light-on-surface">Claude Code</span>
                   <span className="mt-0.5 text-xs text-light-on-surface-variant">CLI &amp; Desktop</span>
@@ -595,24 +579,10 @@ export default function PromoLanding({
               </Card>
 
               {/* Codex */}
-              <Card className="border-light-outline-variant bg-light-surface-container-lowest transition hover:-translate-y-0.5 hover:shadow-md">
+              <Card className="border-light-outline-variant bg-light-surface-container-lowest transition hover:-translate-y-0.5 hover:shadow-md motion-reduce:hover:translate-y-0">
                 <CardContent className="flex flex-col items-center p-5 text-center">
-                  <div className="flex h-12 w-12 items-center justify-center rounded bg-success-container text-on-success-container ring-1 ring-success/30">
-                    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" aria-hidden="true">
-                      <path
-                        d="M12 3a4.5 4.5 0 0 1 4.24 3 4.5 4.5 0 0 1 3.76 6.75A4.5 4.5 0 0 1 16.5 20a4.5 4.5 0 0 1-8.74-1A4.5 4.5 0 0 1 4 12.25 4.5 4.5 0 0 1 7.76 6 4.5 4.5 0 0 1 12 3Z"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinejoin="round"
-                      />
-                      <path
-                        d="M9.5 10.5 7.5 12l2 1.5M14.5 10.5l2 1.5-2 1.5"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
+                  <div className="flex h-12 w-12 items-center justify-center rounded bg-light-surface-container text-light-on-surface-variant ring-1 ring-light-outline-variant">
+                    <SquareTerminal className="h-6 w-6" aria-hidden="true" />
                   </div>
                   <span className="mt-3 text-sm font-semibold text-light-on-surface">Codex</span>
                   <span className="mt-0.5 text-xs text-light-on-surface-variant">OpenAI Codex CLI</span>
@@ -620,18 +590,10 @@ export default function PromoLanding({
               </Card>
 
               {/* VS Code */}
-              <Card className="border-light-outline-variant bg-light-surface-container-lowest transition hover:-translate-y-0.5 hover:shadow-md">
+              <Card className="border-light-outline-variant bg-light-surface-container-lowest transition hover:-translate-y-0.5 hover:shadow-md motion-reduce:hover:translate-y-0">
                 <CardContent className="flex flex-col items-center p-5 text-center">
-                  <div className="flex h-12 w-12 items-center justify-center rounded bg-[#007ACC]/10 text-[#007ACC] ring-1 ring-[#007ACC]/20">
-                    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" aria-hidden="true">
-                      <path
-                        d="M16.8 3.2 20.5 5v14l-3.7 1.8L4 14.5l2.2-2.5 10.6 5.2V6.8L6.2 12 4 9.5l12.8-6.3Z"
-                        stroke="currentColor"
-                        strokeWidth="1.9"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
+                  <div className="flex h-12 w-12 items-center justify-center rounded bg-light-surface-container text-light-on-surface-variant ring-1 ring-light-outline-variant">
+                    <FileCode2 className="h-6 w-6" aria-hidden="true" />
                   </div>
                   <span className="mt-3 text-sm font-semibold text-light-on-surface">VS Code</span>
                   <span className="mt-0.5 text-xs text-light-on-surface-variant">Copilot &amp; MCP</span>
@@ -639,29 +601,20 @@ export default function PromoLanding({
               </Card>
 
               {/* Cursor */}
-              <Card className="col-span-2 border-light-outline-variant bg-light-surface-container-lowest transition hover:-translate-y-0.5 hover:shadow-md sm:col-span-1">
+              <Card className="col-span-2 border-light-outline-variant bg-light-surface-container-lowest transition hover:-translate-y-0.5 hover:shadow-md motion-reduce:hover:translate-y-0 sm:col-span-1">
                 <CardContent className="flex flex-col items-center p-5 text-center">
-                  <div className="flex h-12 w-12 items-center justify-center rounded bg-light-inverse-surface text-light-on-primary shadow-sm">
-                    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" aria-hidden="true">
-                      <path
-                        d="M12 3 20 7.5v9L12 21l-8-4.5v-9L12 3Z"
-                        stroke="currentColor"
-                        strokeWidth="1.9"
-                        strokeLinejoin="round"
-                      />
-                      <path
-                        d="M12 12 20 7.5M12 12v9M12 12 4 7.5"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                      />
-                    </svg>
+                  <div className="flex h-12 w-12 items-center justify-center rounded bg-light-surface-container text-light-on-surface-variant ring-1 ring-light-outline-variant">
+                    <MousePointer2 className="h-6 w-6" aria-hidden="true" />
                   </div>
                   <span className="mt-3 text-sm font-semibold text-light-on-surface">Cursor</span>
                   <span className="mt-0.5 text-xs text-light-on-surface-variant">Cursor IDE</span>
                 </CardContent>
               </Card>
             </div>
+            <p className="mt-6 text-center text-[11px] leading-relaxed text-light-on-surface-variant">
+              Product names identify compatible tools and are trademarks of their respective owners.
+              The icons above are generic and are not vendor logos.
+            </p>
           </div>
         </section>
 

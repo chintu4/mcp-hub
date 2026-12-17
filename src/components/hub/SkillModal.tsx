@@ -6,7 +6,7 @@ import { Modal } from "@/components/ui/modal";
 import type { SkillTier } from "@/types/hub-ui";
 import type { McpServerConfig } from "@/types/mcp";
 
-export interface SkillModalProps {
+interface SkillModalProps {
   skillFormId?: string;
   skillName: string;
   setSkillName: (v: string) => void;
