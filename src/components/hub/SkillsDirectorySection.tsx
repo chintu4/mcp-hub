@@ -382,31 +382,31 @@ export default function SkillsDirectorySection({
       {previewSkill && (
         <Modal
           title={previewSkill.name}
-          icon={<Sparkles className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />}
+          icon={<Sparkles className="h-4 w-4 shrink-0 text-light-primary" aria-hidden="true" />}
           onClose={() => setPreviewSkill(null)}
           className="max-w-2xl"
         >
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-600">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-light-on-surface-variant">
               <span className="font-mono">{previewSkill.source}</span>
               <a
                 href={previewSkill.rawUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="font-medium text-indigo-600 hover:underline"
+                className="font-medium text-light-primary hover:underline"
               >
                 View raw SKILL.md ↗
               </a>
             </div>
             {previewSkill.description && (
-              <p className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-3 text-xs text-zinc-700">
+              <p className="rounded-lg border border-light-primary/20 bg-light-primary/5 p-3 text-xs text-light-on-surface">
                 {previewSkill.description}
               </p>
             )}
-            <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-mono text-[11px] text-zinc-800">
+            <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-lg border border-light-outline-variant bg-light-surface-container-low p-3 font-mono text-[11px] text-light-on-surface">
               {previewSkill.markdown}
             </pre>
-            <div className="flex justify-end gap-2 border-t border-zinc-200 pt-3">
+            <div className="flex justify-end gap-2 border-t border-light-outline-variant pt-3">
               <Button
                 type="button"
                 variant="outline"
@@ -422,7 +422,7 @@ export default function SkillsDirectorySection({
                   await onImportSkill(previewSkill);
                   setPreviewSkill(null);
                 }}
-                className="bg-indigo-600 text-white hover:bg-indigo-500"
+                className="bg-light-primary text-light-on-primary hover:bg-light-primary-container"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 Save to Yantra Skills
