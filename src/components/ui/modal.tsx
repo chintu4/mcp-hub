@@ -72,14 +72,14 @@ export function Modal({ title, icon, onClose, className, bodyClassName, children
         pressedOutsideRef.current = false;
       }}
       className={cn(
-        "m-auto hidden max-h-[90vh] w-[calc(100%-2rem)] max-w-lg flex-col rounded-2xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl open:flex backdrop:bg-black/35 backdrop:backdrop-blur-sm",
+        "m-auto hidden max-h-[90vh] w-[calc(100%-2rem)] max-w-lg flex-col rounded border border-light-outline-variant bg-light-surface-container-lowest p-0 text-light-on-surface shadow-lg open:flex backdrop:bg-light-on-surface/40",
         className,
       )}
     >
-      <div className="flex items-center justify-between border-b border-zinc-200 px-6 py-4">
+      <div className="flex items-center justify-between gap-gutter-md border-b border-light-outline-variant px-gutter-2xl py-gutter-lg">
         <div className="flex min-w-0 items-center gap-2">
           {icon}
-          <h1 id={titleId} className="truncate text-base font-semibold text-zinc-900">
+          <h1 id={titleId} className="truncate font-headline text-headline-md text-light-on-surface">
             {title}
           </h1>
         </div>
@@ -87,12 +87,14 @@ export function Modal({ title, icon, onClose, className, bodyClassName, children
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="Close modal"
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface transition-colors hover:bg-light-surface-container"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
-      <div className={cn("flex-1 overflow-y-auto px-6 py-5", bodyClassName)}>{children}</div>
+      <div className={cn("flex-1 overflow-y-auto px-gutter-2xl py-gutter-xl", bodyClassName)}>
+        {children}
+      </div>
     </dialog>
   );
 }

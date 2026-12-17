@@ -12,6 +12,7 @@ export interface SkillsDirectorySectionProps {
   apiBase: string;
   /** Called after importing a skills.sh skill so parent state persists it to Yantra Skills. */
   onImportSkill: (skill: LoadedSkillsShResult) => Promise<void>;
+  embedded?: boolean;
 }
 
 const QUICK_TOPICS = ["react", "nextjs", "typescript", "tailwind", "supabase", "mcp"];
@@ -25,6 +26,7 @@ const SKILLS_SH_MAX_LIMIT = 36;
 export default function SkillsDirectorySection({
   apiBase,
   onImportSkill,
+  embedded = false,
 }: SkillsDirectorySectionProps) {
   const [query, setQuery] = useState("react");
   const [results, setResults] = useState<SkillsShEntry[]>([]);
@@ -172,113 +174,129 @@ export default function SkillsDirectorySection({
     ? results.slice(0, visibleCount)
     : results.slice(0, SKILLS_SH_PAGE_SIZE);
 
+  const searchForm = (
+    <form onSubmit={handleSubmit} className="flex w-full gap-2 sm:w-auto">
+      <div className="relative flex-1 sm:w-64">
+        <Search
+          className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-light-outline"
+          aria-hidden="true"
+        />
+        <input
+          type="text"
+          aria-label="Search skills.sh directory"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Discover from skills.sh..."
+          className="w-full rounded border border-light-outline-variant bg-light-surface-container-low py-gutter-xs pl-8 pr-gutter-md font-body text-body-sm text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none"
+        />
+      </div>
+      <Button
+        type="submit"
+        size="sm"
+        disabled={loading}
+        className="bg-light-primary text-label-lg text-light-on-primary hover:bg-light-primary-container"
+      >
+        {loading ? "Searching..." : "Search"}
+      </Button>
+    </form>
+  );
+
+  const topicPills = (
+    <fieldset
+      className="m-0 flex flex-wrap gap-1.5 border-0 p-0"
+      aria-label="Popular skills.sh topics"
+    >
+      {QUICK_TOPICS.map((topic) => (
+        <button
+          type="button"
+          key={topic}
+          aria-pressed={query.trim().toLowerCase() === topic}
+          onClick={() => {
+            setQuery(topic);
+            setExpanded(false);
+            setVisibleCount(SKILLS_SH_PAGE_SIZE);
+            runSearch(topic, SKILLS_SH_PAGE_SIZE, false);
+          }}
+          className={`rounded-full border px-gutter-md py-gutter-xs font-label text-label-lg transition duration-state-change ease-state-change ${
+            query.trim().toLowerCase() === topic
+              ? "border-light-primary bg-light-primary text-light-on-primary"
+              : "border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container"
+          }`}
+        >
+          {topic}
+        </button>
+      ))}
+    </fieldset>
+  );
+
   return (
     <section
       id="skills-directory-section"
-      className="space-y-4 border-t border-light-outline-variant pt-8"
+      className={
+        embedded
+          ? "space-y-gutter-xl"
+          : "space-y-4 border-t border-light-outline-variant pt-8"
+      }
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-headline text-headline-md font-semibold text-light-on-background">
-            Discover Skills from skills.sh
-          </h2>
-          <p className="text-body-sm text-light-on-surface-variant">
-            Preview <code className="font-mono text-mono-sm">SKILL.md</code> playbooks or import in
-            one click.
-          </p>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+          {topicPills}
+          {searchForm}
         </div>
-
-        <form onSubmit={handleSubmit} className="flex w-full gap-2 sm:w-auto">
-          <div className="relative flex-1 sm:w-64">
-            <Search
-              className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-light-outline"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              aria-label="Search skills.sh directory"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search skills.sh..."
-              className="w-full rounded-md border border-light-outline-variant bg-light-surface-container-lowest py-1.5 pl-8 pr-3 text-body-sm text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none"
-            />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-headline text-headline-md font-semibold text-light-on-background">
+                Discover Skills from skills.sh
+              </h2>
+              <p className="text-body-sm text-light-on-surface-variant">
+                Preview <code className="font-mono text-mono-sm">SKILL.md</code> playbooks or import
+                in one click.
+              </p>
+            </div>
+            {searchForm}
           </div>
-          <Button
-            type="submit"
-            size="sm"
-            disabled={loading}
-            className="bg-light-primary text-label-lg text-light-on-primary hover:bg-light-primary-container"
-          >
-            {loading ? "Searching..." : "Search"}
-          </Button>
-        </form>
-      </div>
-
-      <fieldset
-        className="m-0 flex flex-wrap gap-1.5 border-0 p-0"
-        aria-label="Popular skills.sh topics"
-      >
-        {QUICK_TOPICS.map((topic) => (
-          <button
-            type="button"
-            key={topic}
-            aria-pressed={query.trim().toLowerCase() === topic}
-            onClick={() => {
-              setQuery(topic);
-              setExpanded(false);
-              setVisibleCount(SKILLS_SH_PAGE_SIZE);
-              runSearch(topic, SKILLS_SH_PAGE_SIZE, false);
-            }}
-            className={`rounded-full border px-3 py-1 text-label-lg transition duration-state-change ease-state-change ${
-              query.trim().toLowerCase() === topic
-                ? "border-light-primary bg-light-primary text-light-on-primary"
-                : "border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:border-light-outline hover:text-light-on-surface"
-            }`}
-          >
-            {topic}
-          </button>
-        ))}
-      </fieldset>
+          {topicPills}
+        </>
+      )}
 
       {error && (
         <div
           role="alert"
-          className="rounded-md border border-light-error bg-light-error-container px-3 py-2 text-body-sm text-light-on-error-container"
+          className="rounded border border-light-error bg-light-error-container px-3 py-2 text-body-sm text-light-on-error-container"
         >
           {error}
         </div>
       )}
 
       {visibleEntries.length === 0 && !loading ? (
-        <div className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-6 text-center text-body-sm text-light-on-surface-variant">
+        <div className="rounded border border-dashed border-light-outline-variant bg-light-surface-container-low p-gutter-xl text-center font-body text-body-md text-light-on-surface-variant">
           No matching skills found on skills.sh. Try another keyword (2+ characters).
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 items-stretch gap-gutter-lg md:grid-cols-2 lg:grid-cols-3">
             {visibleEntries.map((entry, index) => (
               <article
                 key={entry.id}
-                className={`flex min-w-0 flex-col justify-between rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-3 shadow-sm sm:p-4 ${index >= SKILLS_SH_PAGE_SIZE ? "deferred-card" : ""}`}
+                className={`flex min-w-0 flex-col justify-between gap-gutter-lg rounded border border-light-outline-variant bg-light-surface-container-low p-gutter-xl transition duration-state-change ease-state-change hover:border-light-outline ${index >= SKILLS_SH_PAGE_SIZE ? "deferred-card" : ""}`}
               >
-                <div className="min-w-0">
-                  <div className="flex items-start justify-between gap-1.5">
+                <div className="flex min-w-0 flex-col gap-gutter-sm">
+                  <div className="flex items-start justify-between gap-gutter-sm">
                     <h3 className="truncate font-title text-title-md text-light-on-surface">
                       {entry.name}
                     </h3>
-                    <span className="hidden shrink-0 rounded bg-success-container px-1.5 py-0.5 text-label-sm text-on-success-container sm:inline-block">
+                    <span className="hidden shrink-0 rounded bg-success-container px-gutter-sm py-gutter-xs font-label text-label-sm tabular-nums text-on-success-container sm:inline-block">
                       {entry.installs.toLocaleString()} installs
                     </span>
                   </div>
-                  <p className="mt-1 truncate font-mono text-mono-sm text-light-on-surface-variant">
+                  <p className="truncate font-body text-body-sm text-light-on-surface-variant">
                     {entry.source}
                   </p>
-                  <code className="mt-2 hidden truncate rounded bg-light-surface-container-low px-2 py-1 font-mono text-mono-sm text-light-on-surface-variant sm:block">
-                    {entry.cliCommand}
-                  </code>
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5 border-t border-light-outline-variant/60 pt-2.5 sm:mt-4 sm:pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-t border-light-outline-variant pt-gutter-md">
                   <div className="flex items-center gap-1">
                     <Button
                       type="button"
@@ -318,7 +336,7 @@ export default function SkillsDirectorySection({
                     className="h-7 bg-light-primary px-2 text-label-sm text-light-on-primary hover:bg-light-primary-container sm:px-2.5"
                   >
                     <Download className="h-3 w-3" aria-hidden="true" />
-                    {busyKey === `import:${entry.id}` ? "Adding..." : "Add"}
+                    {busyKey === `import:${entry.id}` ? "Saving..." : "Save"}
                   </Button>
                 </div>
               </article>
@@ -382,31 +400,31 @@ export default function SkillsDirectorySection({
       {previewSkill && (
         <Modal
           title={previewSkill.name}
-          icon={<Sparkles className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />}
+          icon={<Sparkles className="h-4 w-4 shrink-0 text-light-primary" aria-hidden="true" />}
           onClose={() => setPreviewSkill(null)}
           className="max-w-2xl"
         >
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-600">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-light-on-surface-variant">
               <span className="font-mono">{previewSkill.source}</span>
               <a
                 href={previewSkill.rawUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="font-medium text-indigo-600 hover:underline"
+                className="font-medium text-light-primary hover:underline"
               >
                 View raw SKILL.md ↗
               </a>
             </div>
             {previewSkill.description && (
-              <p className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-3 text-xs text-zinc-700">
+              <p className="rounded border border-light-outline-variant bg-light-secondary-container/50 p-3 text-xs text-light-on-surface">
                 {previewSkill.description}
               </p>
             )}
-            <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-mono text-[11px] text-zinc-800">
+            <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded border border-light-outline-variant bg-light-surface-container-low p-3 font-mono text-[11px] text-light-on-surface">
               {previewSkill.markdown}
             </pre>
-            <div className="flex justify-end gap-2 border-t border-zinc-200 pt-3">
+            <div className="flex justify-end gap-2 border-t border-light-outline-variant pt-3">
               <Button
                 type="button"
                 variant="outline"
@@ -422,7 +440,7 @@ export default function SkillsDirectorySection({
                   await onImportSkill(previewSkill);
                   setPreviewSkill(null);
                 }}
-                className="bg-indigo-600 text-white hover:bg-indigo-500"
+                className="bg-light-primary text-light-on-primary hover:bg-light-primary-container"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 Save to Yantra Skills

@@ -46,7 +46,7 @@ export default function ServerModal({
           <div
             id="server-form-error"
             role="alert"
-            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+            className="rounded border border-light-error/30 bg-light-error-container px-3 py-2 text-xs text-light-on-error-container"
           >
             {formError}
           </div>
@@ -56,7 +56,7 @@ export default function ServerModal({
           <div>
             <label
               htmlFor="server-form-name"
-              className="mb-1 block text-xs font-medium text-zinc-700"
+              className="mb-1 block text-xs font-medium text-light-on-surface"
             >
               Name
             </label>
@@ -70,13 +70,13 @@ export default function ServerModal({
               aria-invalid={Boolean(formError)}
               aria-describedby={errorId}
               placeholder="e.g. Cloudflare API MCP"
-              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
             />
           </div>
           <div>
             <label
               htmlFor="server-form-category"
-              className="mb-1 block text-xs font-medium text-zinc-700"
+              className="mb-1 block text-xs font-medium text-light-on-surface"
             >
               Category
             </label>
@@ -86,13 +86,13 @@ export default function ServerModal({
               value={form.category}
               onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
               placeholder="Custom"
-              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
             />
           </div>
         </div>
 
         <div>
-          <label htmlFor="server-form-url" className="mb-1 block text-xs font-medium text-zinc-700">
+          <label htmlFor="server-form-url" className="mb-1 block text-xs font-medium text-light-on-surface">
             MCP Endpoint URL
           </label>
           <input
@@ -103,7 +103,7 @@ export default function ServerModal({
             aria-invalid={Boolean(formError)}
             aria-describedby={errorId}
             placeholder="https://mcp.cloudflare.com/mcp"
-            className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 font-mono text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
           />
         </div>
 
@@ -111,7 +111,7 @@ export default function ServerModal({
           <div>
             <label
               htmlFor="server-form-transport"
-              className="mb-1 block text-xs font-medium text-zinc-700"
+              className="mb-1 block text-xs font-medium text-light-on-surface"
             >
               Connection Method (keep default if unsure)
             </label>
@@ -121,7 +121,7 @@ export default function ServerModal({
               onChange={(e) =>
                 setForm((f) => ({ ...f, transport: e.target.value as McpTransport }))
               }
-              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
             >
               <option value="streamable-http">Streamable HTTP</option>
               <option value="sse">SSE</option>
@@ -130,7 +130,7 @@ export default function ServerModal({
           <div>
             <label
               htmlFor="server-form-auth"
-              className="mb-1 block text-xs font-medium text-zinc-700"
+              className="mb-1 block text-xs font-medium text-light-on-surface"
             >
               Authentication
             </label>
@@ -138,7 +138,7 @@ export default function ServerModal({
               id="server-form-auth"
               value={form.authType}
               onChange={(e) => setForm((f) => ({ ...f, authType: e.target.value as McpAuthType }))}
-              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
             >
               <option value="none">None</option>
               <option value="oauth">OAuth 2.1 (Cloudflare / Auto-Discover)</option>
@@ -149,13 +149,13 @@ export default function ServerModal({
         </div>
 
         {form.authType === "oauth" && (
-          <div className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3">
-            <p className="text-xs leading-relaxed text-indigo-950">
+          <div className="space-y-2 rounded border border-light-outline-variant bg-light-secondary-container/70 p-3">
+            <p className="text-xs leading-relaxed text-light-on-secondary-container">
               Uses standard MCP OAuth 2.1 + PKCE with Dynamic Client Registration (recommended for
               Cloudflare MCP servers).
             </p>
             {form.bearerToken ? (
-              <p className="text-[11px] font-medium text-emerald-700">
+              <p className="text-[11px] font-medium text-on-success-container">
                 OAuth access token saved. Click Save or Reconnect OAuth to re-authorize.
               </p>
             ) : null}
@@ -165,17 +165,17 @@ export default function ServerModal({
                 size="sm"
                 disabled={!hasValidHttpUrl || !onStartOAuth}
                 onClick={() => onStartOAuth?.()}
-                className="bg-indigo-600 text-white hover:bg-indigo-500"
+                className="bg-light-primary text-light-on-primary hover:bg-light-primary-container"
               >
                 {form.bearerToken ? "Reconnect with OAuth 2.1" : "Connect with OAuth 2.1"}
               </Button>
               {!hasValidHttpUrl && (
-                <span className="text-[11px] text-indigo-800">
+                <span className="text-[11px] text-light-on-surface">
                   Enter a valid https:// MCP endpoint URL first.
                 </span>
               )}
             </div>
-            {form.authHint && <p className="text-[11px] text-indigo-800">{form.authHint}</p>}
+            {form.authHint && <p className="text-[11px] text-light-on-surface">{form.authHint}</p>}
           </div>
         )}
 
@@ -183,7 +183,7 @@ export default function ServerModal({
           <div>
             <label
               htmlFor="server-form-bearer"
-              className="mb-1 block text-xs font-medium text-zinc-700"
+              className="mb-1 block text-xs font-medium text-light-on-surface"
             >
               Bearer Token / API Key
             </label>
@@ -193,15 +193,15 @@ export default function ServerModal({
               value={form.bearerToken}
               onChange={(e) => setForm((f) => ({ ...f, bearerToken: e.target.value }))}
               placeholder="sk-..., ck_..., or scoped API token"
-              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 font-mono text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
             />
-            {form.authHint && <p className="mt-1 text-[11px] text-zinc-500">{form.authHint}</p>}
+            {form.authHint && <p className="mt-1 text-[11px] text-light-on-surface-variant">{form.authHint}</p>}
             {oauthHinted && onStartOAuth && (
               <button
                 type="button"
                 disabled={!hasValidHttpUrl}
                 onClick={() => onStartOAuth()}
-                className="mt-1.5 text-[11px] font-medium text-indigo-600 hover:underline disabled:opacity-50"
+                className="mt-1.5 text-[11px] font-medium text-light-primary hover:underline disabled:opacity-50"
               >
                 Or connect via one-click OAuth 2.1 instead &rarr;
               </button>
@@ -213,7 +213,7 @@ export default function ServerModal({
           <div>
             <label
               htmlFor="server-form-headers"
-              className="mb-1 block text-xs font-medium text-zinc-700"
+              className="mb-1 block text-xs font-medium text-light-on-surface"
             >
               Custom Headers (JSON)
             </label>
@@ -222,23 +222,23 @@ export default function ServerModal({
               rows={3}
               value={form.customHeadersJson}
               onChange={(e) => setForm((f) => ({ ...f, customHeadersJson: e.target.value }))}
-              className="w-full rounded-lg border border-zinc-200 bg-white p-2 font-mono text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest p-2 font-mono text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
             />
           </div>
         )}
 
         {!activeOrgId && form.authType !== "none" && (
-          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+          <p className="rounded border border-warning/30 bg-warning-container px-3 py-2 text-[11px] text-on-warning-container">
             In Personal (local) mode, credentials are stored unencrypted in browser localStorage.
             Sign in and select a cloud workspace for AES-256-GCM encrypted storage.
           </p>
         )}
 
-        <div className="flex justify-end gap-2 border-t border-zinc-200 pt-4">
+        <div className="flex justify-end gap-2 border-t border-light-outline-variant pt-4">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" className="bg-indigo-600 text-white hover:bg-indigo-500">
+          <Button type="submit" size="sm" className="bg-light-primary text-light-on-primary hover:bg-light-primary-container">
             {form.id ? "Save Changes" : "Save MCP Server"}
           </Button>
         </div>

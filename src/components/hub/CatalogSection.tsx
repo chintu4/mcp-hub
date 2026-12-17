@@ -3,7 +3,6 @@
 import { Plus, Search } from "lucide-react";
 import type React from "react";
 import { Button } from "@/components/ui/button";
-import { getAuthDisplay } from "@/lib/auth-display";
 import type { McpCatalogTemplate } from "@/types/mcp";
 
 export interface CatalogSectionProps {
@@ -20,6 +19,7 @@ export interface CatalogSectionProps {
   onShowMore: () => void;
   onConfigureTemplate: (item: McpCatalogTemplate) => void;
   sentinelRef: React.RefObject<HTMLDivElement | null>;
+  embedded?: boolean;
 }
 
 /**
@@ -40,95 +40,119 @@ export default function CatalogSection({
   onShowMore,
   onConfigureTemplate,
   sentinelRef,
+  embedded = false,
 }: CatalogSectionProps) {
   const hasMore = visibleCatalog.length < totalFilteredCount;
 
-  return (
-    <section id="catalog-section" className="space-y-4 border-t border-light-outline-variant pt-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-headline text-headline-md font-semibold text-light-on-background">
-            MCP Catalog ({totalFilteredCount})
-          </h2>
-          <p className="text-body-sm text-light-on-surface-variant">
-            Prebuilt connectors ready to configure in one click.
-          </p>
-        </div>
-        <div className="relative w-full sm:w-64">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-light-outline"
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            aria-label="Search MCP catalog"
-            value={catalogSearch}
-            onChange={(e) => setCatalogSearch(e.target.value)}
-            placeholder="Search catalog..."
-            className="w-full rounded-md border border-light-outline-variant bg-light-surface-container-lowest py-1.5 pl-8 pr-3 text-body-sm text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none"
-          />
-        </div>
-      </div>
+  const searchInput = (
+    <div className="relative w-full sm:w-64">
+      <Search
+        className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-light-outline"
+        aria-hidden="true"
+      />
+      <input
+        type="text"
+        aria-label="Search MCP catalog"
+        value={catalogSearch}
+        onChange={(e) => setCatalogSearch(e.target.value)}
+        placeholder="Search catalog..."
+        className="w-full rounded border border-light-outline-variant bg-light-surface-container-low py-gutter-xs pl-8 pr-gutter-md font-body text-body-sm text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none"
+      />
+    </div>
+  );
 
-      <fieldset className="m-0 flex flex-wrap gap-1.5 border-0 p-0" aria-label="Catalog categories">
-        {catalogCategories.map((cat) => (
-          <button
-            type="button"
-            key={cat}
-            aria-pressed={catalogCategory === cat}
-            onClick={() => setCatalogCategory(cat)}
-            className={`rounded-full border px-3 py-1 text-label-lg transition duration-state-change ease-state-change ${
-              catalogCategory === cat
-                ? "border-light-primary bg-light-primary text-light-on-primary"
-                : "border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:border-light-outline hover:text-light-on-surface"
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </fieldset>
+  const categoryPills = (
+    <fieldset className="m-0 flex flex-wrap gap-1.5 border-0 p-0" aria-label="Catalog categories">
+      {catalogCategories.map((cat) => (
+        <button
+          type="button"
+          key={cat}
+          aria-pressed={catalogCategory === cat}
+          onClick={() => setCatalogCategory(cat)}
+          className={`rounded-full border px-gutter-md py-gutter-xs font-label text-label-lg transition duration-state-change ease-state-change ${
+            catalogCategory === cat
+              ? "border-light-primary bg-light-primary text-light-on-primary"
+              : "border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container"
+          }`}
+        >
+          {cat}
+        </button>
+      ))}
+    </fieldset>
+  );
+
+  return (
+    <section
+      id="catalog-section"
+      className={
+        embedded
+          ? "space-y-gutter-xl"
+          : "space-y-4 border-t border-light-outline-variant pt-8"
+      }
+    >
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+          {categoryPills}
+          {searchInput}
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-headline text-headline-md font-semibold text-light-on-background">
+                MCP Catalog ({totalFilteredCount})
+              </h2>
+              <p className="text-body-sm text-light-on-surface-variant">
+                Prebuilt connectors ready to configure in one click.
+              </p>
+            </div>
+            {searchInput}
+          </div>
+          {categoryPills}
+        </>
+      )}
 
       {visibleCatalog.length === 0 ? (
-        <div className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-6 text-center text-body-sm text-light-on-surface-variant">
+        <div className="rounded border border-dashed border-light-outline-variant bg-light-surface-container-low p-gutter-xl text-center font-body text-body-md text-light-on-surface-variant">
           No matching MCP templates found.
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 items-stretch gap-gutter-lg md:grid-cols-2 lg:grid-cols-3">
           {visibleCatalog.map((item, index) => (
             <article
               key={item.slug}
-              className={`flex min-w-0 flex-col justify-between rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-3 shadow-sm transition duration-state-change ease-state-change hover:border-light-outline sm:p-4 ${index >= 6 ? "deferred-card" : ""}`}
+              className={`flex min-w-0 flex-col justify-between gap-gutter-lg rounded border border-light-outline-variant bg-light-surface-container-low p-gutter-xl transition duration-state-change ease-state-change hover:border-light-outline ${index >= 6 ? "deferred-card" : ""}`}
             >
-              <div className="min-w-0">
-                <div className="flex items-start justify-between gap-1.5">
-                  <h3 className="truncate font-title text-title-md text-light-on-surface">
-                    {item.name}
-                  </h3>
-                  <span className="hidden shrink-0 rounded bg-light-surface-container px-2 py-0.5 text-label-sm text-light-on-surface-variant sm:inline-block">
+              <div className="flex min-w-0 flex-col gap-gutter-sm">
+                <div className="flex items-start justify-between gap-gutter-sm">
+                  <div className="flex min-w-0 items-center gap-gutter-sm">
+                    <span
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-light-outline-variant bg-light-secondary-container font-title text-title-md text-light-on-secondary-container"
+                      aria-hidden="true"
+                    >
+                      {item.name.charAt(0).toUpperCase()}
+                    </span>
+                    <h3 className="truncate font-title text-title-md text-light-on-surface">
+                      {item.name}
+                    </h3>
+                  </div>
+                  <span className="shrink-0 rounded bg-light-secondary-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-secondary-container">
                     {item.category}
                   </span>
                 </div>
-                <p className="mt-1.5 line-clamp-2 text-body-sm leading-relaxed text-light-on-surface-variant sm:mt-2">
+                <p className="line-clamp-2 text-pretty font-body text-body-sm text-light-on-surface-variant">
                   {item.description}
                 </p>
               </div>
 
-              <div className="mt-3 flex items-center justify-between gap-2 border-t border-light-outline-variant/60 pt-2.5 sm:mt-4 sm:pt-3">
-                <div className="hidden flex-wrap items-center gap-1.5 sm:flex">
-                  <span className="text-label-sm text-light-on-surface-variant">
-                    {item.transport}
-                  </span>
-                  <span
-                    title={getAuthDisplay(item.authType).description}
-                    className={`rounded border px-1.5 py-0.5 text-label-sm ${getAuthDisplay(item.authType).badgeClass}`}
-                  >
-                    {getAuthDisplay(item.authType).shortLabel}
-                  </span>
-                </div>
+              <div className="flex items-center justify-between gap-gutter-sm border-t border-light-outline-variant pt-gutter-md">
+                <span className="truncate font-mono text-mono-sm text-light-on-surface-variant">
+                  {item.defaultUrl}
+                </span>
                 <button
                   type="button"
                   onClick={() => onConfigureTemplate(item)}
-                  className="ml-auto inline-flex min-h-[36px] items-center gap-1 rounded-md bg-light-surface-container px-2.5 py-1.5 text-label-lg text-light-on-surface transition duration-state-change ease-state-change hover:bg-light-primary hover:text-light-on-primary sm:min-h-0 sm:py-1"
+                  className="inline-flex shrink-0 items-center gap-1 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-xs font-label text-label-lg text-light-on-surface transition duration-state-change ease-state-change hover:bg-light-surface-container"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   Configure

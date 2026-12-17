@@ -183,7 +183,7 @@ export default function SettingsModal(props: SettingsModalProps) {
   return (
     <Modal
       title="Yantra Settings & Access Tokens"
-      icon={<ShieldCheck className="h-5 w-5 shrink-0 text-indigo-600" aria-hidden="true" />}
+      icon={<ShieldCheck className="h-5 w-5 shrink-0 text-light-primary" aria-hidden="true" />}
       onClose={onClose}
       className="max-w-3xl"
       bodyClassName="space-y-5 p-0"
@@ -191,7 +191,7 @@ export default function SettingsModal(props: SettingsModalProps) {
       <div
         role="tablist"
         aria-label="Settings sections"
-        className="flex gap-4 overflow-x-auto border-b border-zinc-200 bg-white px-6 pt-3"
+        className="flex gap-4 overflow-x-auto border-b border-light-outline-variant bg-light-surface-container-lowest px-6 pt-3"
       >
         <button
           ref={tokensTabRef}
@@ -204,8 +204,8 @@ export default function SettingsModal(props: SettingsModalProps) {
           onKeyDown={handleTabKeyDown}
           className={`shrink-0 border-b-2 pb-2.5 text-xs font-semibold transition-colors ${
             settingsTab === "tokens"
-              ? "border-indigo-600 text-indigo-600"
-              : "border-transparent text-zinc-500 hover:text-zinc-800"
+              ? "border-light-primary text-light-primary"
+              : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
           }`}
         >
           <span className="inline-flex items-center gap-1.5">
@@ -224,8 +224,8 @@ export default function SettingsModal(props: SettingsModalProps) {
           onKeyDown={handleTabKeyDown}
           className={`shrink-0 border-b-2 pb-2.5 text-xs font-semibold transition-colors ${
             settingsTab === "observability"
-              ? "border-indigo-600 text-indigo-600"
-              : "border-transparent text-zinc-500 hover:text-zinc-800"
+              ? "border-light-primary text-light-primary"
+              : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
           }`}
         >
           <span className="inline-flex items-center gap-1.5">
@@ -244,8 +244,8 @@ export default function SettingsModal(props: SettingsModalProps) {
           onKeyDown={handleTabKeyDown}
           className={`shrink-0 border-b-2 pb-2.5 text-xs font-semibold transition-colors ${
             settingsTab === "b2b"
-              ? "border-indigo-600 text-indigo-600"
-              : "border-transparent text-zinc-500 hover:text-zinc-800"
+              ? "border-light-primary text-light-primary"
+              : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
           }`}
         >
           <span className="inline-flex items-center gap-1.5">
@@ -259,13 +259,13 @@ export default function SettingsModal(props: SettingsModalProps) {
         {activeError && (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800"
+            className="flex flex-wrap items-center justify-between gap-2 rounded border border-warning/30 bg-warning-container px-3.5 py-2.5 text-xs text-on-warning-container"
           >
             <span>{activeError}</span>
             {authState && !authState.authenticated && authState.googleConfigured && (
               <a
                 href={`${apiBase}/oauth/google/login?return_to=${encodeURIComponent(returnToPath)}`}
-                className="rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white hover:bg-indigo-500"
+                className="rounded bg-light-primary px-2.5 py-1 font-medium text-light-on-primary hover:bg-light-primary-container"
               >
                 Sign in with Google
               </a>
@@ -280,31 +280,31 @@ export default function SettingsModal(props: SettingsModalProps) {
           hidden={settingsTab !== "tokens"}
           className={settingsTab === "tokens" ? "space-y-5" : "hidden"}
         >
-          <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
+          <div className="rounded border border-light-outline-variant bg-light-secondary-container/50 p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="flex items-center gap-1.5 text-sm font-semibold text-zinc-900">
-                  <Terminal className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                <h2 className="flex items-center gap-1.5 text-sm font-semibold text-light-on-surface">
+                  <Terminal className="h-4 w-4 text-light-primary" aria-hidden="true" />
                   Authenticate agy &amp; CLI Agents
                 </h2>
-                <p className="mt-1 text-xs text-zinc-600">
+                <p className="mt-1 text-xs text-light-on-surface-variant">
                   Generate a personal access token to connect <code className="font-mono">agy</code>{" "}
                   or any MCP client directly to your Yantra account with a Bearer header.
                 </p>
               </div>
             </div>
-            <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-950 px-3 py-2 text-zinc-100">
-              <code className="select-all overflow-x-auto whitespace-nowrap font-mono text-[11px] text-indigo-200">
+            <div className="mt-3 flex items-center justify-between gap-2 rounded border border-light-outline-variant bg-light-inverse-surface px-3 py-2 text-light-inverse-on-surface">
+              <code className="select-all overflow-x-auto whitespace-nowrap font-mono text-[11px] text-light-inverse-primary">
                 {templateCommand}
               </code>
               <button
                 type="button"
                 onClick={() => copyText(templateCommand, "template")}
-                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-800"
+                className="inline-flex shrink-0 items-center gap-1 rounded border border-light-outline bg-light-inverse-surface px-2 py-1 text-[11px] font-medium text-light-inverse-on-surface hover:bg-light-inverse-surface/80"
               >
                 {copiedTarget === "template" ? (
                   <>
-                    <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                    <Check className="h-3 w-3 text-success" aria-hidden="true" />
                     Copied
                   </>
                 ) : (
@@ -338,13 +338,13 @@ export default function SettingsModal(props: SettingsModalProps) {
               onChange={(e) => setNewTokenName(e.target.value)}
               placeholder="Token label (e.g. My Laptop agy)"
               maxLength={120}
-              className="min-w-48 flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+              className="min-w-48 flex-1 rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
             />
             <Button
               type="submit"
               size="sm"
               disabled={creatingToken}
-              className="bg-indigo-600 text-white hover:bg-indigo-500"
+              className="bg-light-primary text-light-on-primary hover:bg-light-primary-container"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               {creatingToken ? "Generating..." : "Generate Token"}
@@ -354,19 +354,19 @@ export default function SettingsModal(props: SettingsModalProps) {
           {createdAccessToken && (
             <div
               role="status"
-              className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-950"
+              className="space-y-3 rounded border border-success/30 bg-success-container p-4 text-xs text-on-success-container"
             >
-              <p className="font-semibold text-emerald-900">
+              <p className="font-semibold text-on-success-container">
                 Token generated — copy it now (shown once for security):
               </p>
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-2">
-                <code className="select-all break-all font-mono text-[11px] text-zinc-900">
+              <div className="flex items-center justify-between gap-2 rounded border border-success/30 bg-light-surface-container-lowest px-3 py-2">
+                <code className="select-all break-all font-mono text-[11px] text-light-on-surface">
                   {createdAccessToken}
                 </code>
                 <button
                   type="button"
                   onClick={() => copyText(createdAccessToken, "token")}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                  className="inline-flex shrink-0 items-center gap-1 rounded border border-success/30 bg-success-container px-2.5 py-1 text-[11px] font-medium text-on-success-container hover:bg-success-container"
                 >
                   {copiedTarget === "token" ? (
                     <>
@@ -382,21 +382,21 @@ export default function SettingsModal(props: SettingsModalProps) {
                 </button>
               </div>
               <div className="space-y-1.5">
-                <p className="text-[11px] font-medium text-emerald-900">
+                <p className="text-[11px] font-medium text-on-success-container">
                   Run this command to add Yantra to agy:
                 </p>
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100">
-                  <code className="select-all break-all font-mono text-[11px] text-emerald-300">
+                <div className="flex items-center justify-between gap-2 rounded border border-light-outline bg-light-inverse-surface px-3 py-2 text-light-inverse-on-surface">
+                  <code className="select-all break-all font-mono text-[11px] text-success">
                     {resolvedCommand}
                   </code>
                   <button
                     type="button"
                     onClick={() => copyText(resolvedCommand, "command")}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-100 hover:bg-zinc-800"
+                    className="inline-flex shrink-0 items-center gap-1 rounded border border-light-outline bg-light-inverse-surface px-2.5 py-1 text-[11px] font-medium text-light-inverse-on-surface hover:bg-light-inverse-surface/80"
                   >
                     {copiedTarget === "command" ? (
                       <>
-                        <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                        <Check className="h-3 w-3 text-success" aria-hidden="true" />
                         Copied
                       </>
                     ) : (
@@ -413,7 +413,7 @@ export default function SettingsModal(props: SettingsModalProps) {
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold text-zinc-700">
+              <h2 className="text-xs font-semibold text-light-on-surface">
                 Your Access Tokens ({accessTokens.filter((t) => !t.revokedAt).length} active)
               </h2>
               <Button
@@ -433,7 +433,7 @@ export default function SettingsModal(props: SettingsModalProps) {
             </div>
 
             {accessTokens.length === 0 ? (
-              <div className="rounded-lg border border-zinc-200 bg-zinc-50/50 p-6 text-center text-xs text-zinc-500">
+              <div className="rounded border border-light-outline-variant bg-light-surface-container-low/50 p-6 text-center text-xs text-light-on-surface-variant">
                 {tokensLoading
                   ? "Loading access tokens..."
                   : "No personal access tokens yet. Generate one above to connect agy."}
@@ -443,27 +443,27 @@ export default function SettingsModal(props: SettingsModalProps) {
                 {accessTokens.map((tok) => (
                   <div
                     key={tok.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-xs"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-zinc-900">
+                        <span className="font-semibold text-light-on-surface">
                           {tok.name || "Agent Token"}
                         </span>
-                        <code className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] text-zinc-600">
+                        <code className="rounded bg-light-surface-container px-1.5 py-0.5 font-mono text-[11px] text-light-on-surface-variant">
                           {tok.tokenPrefix}...
                         </code>
                         {tok.revokedAt ? (
-                          <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-medium text-rose-700">
+                          <span className="rounded-full bg-light-error-container px-2 py-0.5 text-[10px] font-medium text-light-on-error-container">
                             Revoked
                           </span>
                         ) : (
-                          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+                          <span className="rounded-full bg-success-container px-2 py-0.5 text-[10px] font-medium text-on-success-container">
                             Active
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-zinc-500">
+                      <p className="text-[11px] text-light-on-surface-variant">
                         Created {formatTimestamp(tok.createdAt)} &middot; Last used:{" "}
                         {formatTimestamp(tok.lastUsedAt)}
                         {tok.revokedAt ? ` · Revoked ${formatTimestamp(tok.revokedAt)}` : ""}
@@ -485,7 +485,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                             setRevokingTokenId(null);
                           }
                         }}
-                        className="h-7 border-rose-200 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                        className="h-7 border-light-error/30 text-xs text-light-error hover:bg-light-error-container hover:text-light-error"
                       >
                         <Trash2 className="h-3 w-3" aria-hidden="true" />
                         {revokingTokenId === tok.id ? "Revoking..." : "Revoke"}
@@ -505,12 +505,12 @@ export default function SettingsModal(props: SettingsModalProps) {
           hidden={settingsTab !== "observability"}
           className={settingsTab === "observability" ? "space-y-5" : "hidden"}
         >
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white p-4">
+          <div className="flex items-center justify-between gap-4 rounded border border-light-outline-variant bg-light-surface-container-lowest p-4">
             <div>
-              <p id={obsSwitchLabelId} className="text-sm font-semibold text-zinc-900">
+              <p id={obsSwitchLabelId} className="text-sm font-semibold text-light-on-surface">
                 Tool Call Observability ({activeOrg ? activeOrg.name : "Personal"})
               </p>
-              <p className="mt-1 text-xs text-zinc-500">
+              <p className="mt-1 text-xs text-light-on-surface-variant">
                 Off by default. When enabled, Yantra logs tool name, server, latency, status, and
                 recovery hints asynchronously after responses are sent—zero impact on tool speed.
                 Arguments and secrets are never stored.
@@ -524,12 +524,12 @@ export default function SettingsModal(props: SettingsModalProps) {
               disabled={settingsLoading}
               onClick={() => onToggleObservability(!observabilityEnabled)}
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:opacity-50 ${
-                observabilityEnabled ? "bg-indigo-600" : "bg-zinc-200"
+                observabilityEnabled ? "bg-light-primary" : "bg-light-surface-container-high"
               }`}
             >
               <span
                 aria-hidden="true"
-                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                className={`inline-block h-5 w-5 transform rounded-full bg-light-surface-container-lowest shadow transition-transform ${
                   observabilityEnabled ? "translate-x-5" : "translate-x-0"
                 }`}
               />
@@ -538,25 +538,25 @@ export default function SettingsModal(props: SettingsModalProps) {
 
           {auditSummary && (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-lg border border-zinc-200 bg-white p-3">
-                <p className="text-[11px] text-zinc-500">Total Calls</p>
-                <p className="text-lg font-semibold text-zinc-900">{auditSummary.totalCalls}</p>
+              <div className="rounded border border-light-outline-variant bg-light-surface-container-lowest p-3">
+                <p className="text-[11px] text-light-on-surface-variant">Total Calls</p>
+                <p className="text-lg font-semibold text-light-on-surface">{auditSummary.totalCalls}</p>
               </div>
-              <div className="rounded-lg border border-zinc-200 bg-white p-3">
-                <p className="text-[11px] text-zinc-500">Success</p>
-                <p className="text-lg font-semibold text-emerald-600">
+              <div className="rounded border border-light-outline-variant bg-light-surface-container-lowest p-3">
+                <p className="text-[11px] text-light-on-surface-variant">Success</p>
+                <p className="text-lg font-semibold text-success">
                   {auditSummary.successCount}
                 </p>
               </div>
-              <div className="rounded-lg border border-zinc-200 bg-white p-3">
-                <p className="text-[11px] text-zinc-500">Auth Errors</p>
-                <p className="text-lg font-semibold text-amber-600">
+              <div className="rounded border border-light-outline-variant bg-light-surface-container-lowest p-3">
+                <p className="text-[11px] text-light-on-surface-variant">Auth Errors</p>
+                <p className="text-lg font-semibold text-warning">
                   {auditSummary.authErrorCount}
                 </p>
               </div>
-              <div className="rounded-lg border border-zinc-200 bg-white p-3">
-                <p className="text-[11px] text-zinc-500">Avg Latency</p>
-                <p className="text-lg font-semibold text-indigo-600">
+              <div className="rounded border border-light-outline-variant bg-light-surface-container-lowest p-3">
+                <p className="text-[11px] text-light-on-surface-variant">Avg Latency</p>
+                <p className="text-lg font-semibold text-light-primary">
                   {auditSummary.avgLatencyMs} ms
                 </p>
               </div>
@@ -565,7 +565,7 @@ export default function SettingsModal(props: SettingsModalProps) {
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold text-zinc-700">Recent Tool Calls</h2>
+              <h2 className="text-xs font-semibold text-light-on-surface">Recent Tool Calls</h2>
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
@@ -582,7 +582,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                   variant="outline"
                   size="sm"
                   onClick={onClearLogs}
-                  className="h-7 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                  className="h-7 text-xs text-light-error hover:bg-light-error-container hover:text-light-error"
                 >
                   <Trash2 className="h-3 w-3" aria-hidden="true" />
                   Clear
@@ -591,14 +591,14 @@ export default function SettingsModal(props: SettingsModalProps) {
             </div>
 
             {auditLogs.length === 0 ? (
-              <div className="rounded-lg border border-zinc-200 bg-zinc-50/50 p-6 text-center text-xs text-zinc-500">
+              <div className="rounded border border-light-outline-variant bg-light-surface-container-low/50 p-6 text-center text-xs text-light-on-surface-variant">
                 No audit logs recorded yet.
               </div>
             ) : (
-              <div className="max-h-60 overflow-auto rounded-lg border border-zinc-200 bg-white">
+              <div className="max-h-60 overflow-auto rounded border border-light-outline-variant bg-light-surface-container-lowest">
                 <table className="w-full text-left text-xs">
                   <caption className="sr-only">Recent MCP tool call audit logs</caption>
-                  <thead className="border-b border-zinc-200 bg-zinc-50 text-[11px] text-zinc-500">
+                  <thead className="border-b border-light-outline-variant bg-light-surface-container-low text-[11px] text-light-on-surface-variant">
                     <tr>
                       <th scope="col" className="px-3 py-2 font-medium">
                         Tool
@@ -614,27 +614,27 @@ export default function SettingsModal(props: SettingsModalProps) {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-100">
+                  <tbody className="divide-y divide-light-outline-variant">
                     {auditLogs.map((log) => (
                       <tr key={log.id}>
-                        <td className="px-3 py-2 font-mono text-[11px] text-zinc-900">
+                        <td className="px-3 py-2 font-mono text-[11px] text-light-on-surface">
                           {log.remoteTool ? `${log.toolName} → ${log.remoteTool}` : log.toolName}
                         </td>
-                        <td className="px-3 py-2 text-zinc-600">{log.serverKey || "—"}</td>
+                        <td className="px-3 py-2 text-light-on-surface-variant">{log.serverKey || "—"}</td>
                         <td className="px-3 py-2">
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                               log.status === "success"
-                                ? "bg-emerald-50 text-emerald-700"
+                                ? "bg-success-container text-on-success-container"
                                 : log.status === "auth_error"
-                                  ? "bg-amber-50 text-amber-700"
-                                  : "bg-rose-50 text-rose-700"
+                                  ? "bg-warning-container text-on-warning-container"
+                                  : "bg-light-error-container text-light-on-error-container"
                             }`}
                           >
                             {log.status}
                           </span>
                         </td>
-                        <td className="px-3 py-2 text-zinc-500">{log.latencyMs} ms</td>
+                        <td className="px-3 py-2 text-light-on-surface-variant">{log.latencyMs} ms</td>
                       </tr>
                     ))}
                   </tbody>
@@ -666,12 +666,12 @@ export default function SettingsModal(props: SettingsModalProps) {
               value={newOrgName}
               onChange={(e) => setNewOrgName(e.target.value)}
               placeholder="New organization name (e.g. Acme Engineering)"
-              className="min-w-48 flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+              className="min-w-48 flex-1 rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
             />
             <Button
               type="submit"
               size="sm"
-              className="bg-indigo-600 text-white hover:bg-indigo-500"
+              className="bg-light-primary text-light-on-primary hover:bg-light-primary-container"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Create Org
@@ -679,15 +679,15 @@ export default function SettingsModal(props: SettingsModalProps) {
           </form>
 
           {!activeOrg ? (
-            <div className="rounded-lg border border-zinc-200 bg-zinc-50/50 p-6 text-center text-xs text-zinc-500">
+            <div className="rounded border border-light-outline-variant bg-light-surface-container-low/50 p-6 text-center text-xs text-light-on-surface-variant">
               Create an organization above or select one from the header workspace switcher to
               manage members and B2B API keys.
             </div>
           ) : (
             <>
-              <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4">
-                <h2 className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900">
-                  <KeyRound className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+              <div className="space-y-3 rounded border border-light-outline-variant bg-light-surface-container-lowest p-4">
+                <h2 className="flex items-center gap-1.5 text-xs font-semibold text-light-on-surface">
+                  <KeyRound className="h-3.5 w-3.5 text-light-primary" aria-hidden="true" />
                   B2B Org API Keys ({activeOrg.name})
                 </h2>
                 <form
@@ -707,13 +707,13 @@ export default function SettingsModal(props: SettingsModalProps) {
                     value={newKeyName}
                     onChange={(e) => setNewKeyName(e.target.value)}
                     placeholder="Key label (e.g. CI Agent)"
-                    className="min-w-40 flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                    className="min-w-40 flex-1 rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-1.5 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
                   />
                   <select
                     aria-label="API key role"
                     value={newKeyRole}
                     onChange={(e) => setNewKeyRole(e.target.value as "member" | "admin" | "viewer")}
-                    className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-800"
+                    className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-2.5 py-1.5 text-xs text-light-on-surface"
                   >
                     <option value="member">member</option>
                     <option value="admin">admin</option>
@@ -722,7 +722,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                   <Button
                     type="submit"
                     size="sm"
-                    className="bg-indigo-600 text-white hover:bg-indigo-500"
+                    className="bg-light-primary text-light-on-primary hover:bg-light-primary-container"
                   >
                     Generate Key
                   </Button>
@@ -731,7 +731,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                 {createdRawKey && (
                   <div
                     role="status"
-                    className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900"
+                    className="rounded border border-success/30 bg-success-container p-3 text-xs text-on-success-container"
                   >
                     <p className="font-semibold">Copy your new Org API key now (shown once):</p>
                     <code className="mt-1 block break-all font-mono text-[11px]">
@@ -744,25 +744,25 @@ export default function SettingsModal(props: SettingsModalProps) {
                   {orgKeys.map((k) => (
                     <div
                       key={k.id}
-                      className="flex items-center justify-between rounded-lg border border-zinc-100 px-3 py-2 text-xs"
+                      className="flex items-center justify-between rounded border border-light-outline-variant px-3 py-2 text-xs"
                     >
                       <div>
-                        <span className="font-medium text-zinc-900">{k.name}</span>
-                        <span className="ml-2 font-mono text-[11px] text-zinc-500">
+                        <span className="font-medium text-light-on-surface">{k.name}</span>
+                        <span className="ml-2 font-mono text-[11px] text-light-on-surface-variant">
                           {k.keyPrefix}...
                         </span>
-                        <span className="ml-2 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-600">
+                        <span className="ml-2 rounded bg-light-surface-container px-1.5 py-0.5 text-[10px] text-light-on-surface-variant">
                           {k.role}
                         </span>
                       </div>
                       {k.revokedAt ? (
-                        <span className="text-[11px] text-rose-600">Revoked</span>
+                        <span className="text-[11px] text-light-error">Revoked</span>
                       ) : (
                         <button
                           type="button"
                           onClick={() => onRevokeKey(k.id)}
                           aria-label={`Revoke API key ${k.name}`}
-                          className="text-[11px] text-rose-600 hover:underline"
+                          className="text-[11px] text-light-error hover:underline"
                         >
                           Revoke
                         </button>
@@ -772,9 +772,9 @@ export default function SettingsModal(props: SettingsModalProps) {
                 </div>
               </div>
 
-              <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4">
-                <h2 className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900">
-                  <Users className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+              <div className="space-y-3 rounded border border-light-outline-variant bg-light-surface-container-lowest p-4">
+                <h2 className="flex items-center gap-1.5 text-xs font-semibold text-light-on-surface">
+                  <Users className="h-3.5 w-3.5 text-light-primary" aria-hidden="true" />
                   Members ({orgMembers.length})
                 </h2>
                 <form
@@ -792,7 +792,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                     value={newMemberEmail}
                     onChange={(e) => setNewMemberEmail(e.target.value)}
                     placeholder="teammate@company.com"
-                    className="min-w-48 flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                    className="min-w-48 flex-1 rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-1.5 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
                   />
                   <select
                     aria-label="Member role"
@@ -800,7 +800,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                     onChange={(e) =>
                       setNewMemberRole(e.target.value as "member" | "admin" | "viewer")
                     }
-                    className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-800"
+                    className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-2.5 py-1.5 text-xs text-light-on-surface"
                   >
                     <option value="member">member</option>
                     <option value="admin">admin</option>
@@ -814,10 +814,10 @@ export default function SettingsModal(props: SettingsModalProps) {
                   {orgMembers.map((m) => (
                     <div
                       key={m.id}
-                      className="flex items-center justify-between rounded-lg border border-zinc-100 px-3 py-2 text-xs"
+                      className="flex items-center justify-between rounded border border-light-outline-variant px-3 py-2 text-xs"
                     >
-                      <span className="text-zinc-800">{m.userEmail || m.userSub}</span>
-                      <span className="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600">
+                      <span className="text-light-on-surface">{m.userEmail || m.userSub}</span>
+                      <span className="rounded bg-light-surface-container px-2 py-0.5 text-[10px] font-medium text-light-on-surface-variant">
                         {m.role}
                       </span>
                     </div>

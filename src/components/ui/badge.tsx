@@ -3,16 +3,16 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex items-center rounded-full border px-gutter-sm py-0.5 font-label text-label-sm transition-colors",
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground shadow hover:bg-primary/80",
+        default: "border-transparent bg-light-secondary-container text-light-on-secondary-container",
         secondary:
-          "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
+          "border-transparent bg-light-surface-container-high text-light-on-surface-variant hover:bg-light-surface-container-highest",
         destructive:
-          "border-transparent bg-destructive text-destructive-foreground shadow hover:bg-destructive/80",
-        outline: "text-foreground",
+          "border-transparent bg-light-error-container text-light-on-error-container hover:bg-light-error-container/80",
+        outline: "border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface",
       },
     },
     defaultVariants: {

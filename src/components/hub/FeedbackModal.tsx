@@ -92,18 +92,18 @@ export default function FeedbackModal({ apiBase, accountEmail, onClose }: Feedba
   return (
     <Modal
       title="Send Feedback"
-      icon={<MessageCircle className="h-5 w-5 shrink-0 text-indigo-600" aria-hidden="true" />}
+      icon={<MessageCircle className="h-5 w-5 shrink-0 text-light-primary" aria-hidden="true" />}
       onClose={onClose}
       className="max-w-lg"
     >
       {submitted ? (
         <div className="space-y-4 py-3 text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-success-container text-success ring-1 ring-success/30">
             <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="space-y-1">
-            <h2 className="text-sm font-semibold text-zinc-900">Feedback received</h2>
-            <p className="text-xs text-zinc-600">
+            <h2 className="text-sm font-semibold text-light-on-surface">Feedback received</h2>
+            <p className="text-xs text-light-on-surface-variant">
               Thanks for sharing with us. Our team typically responds within 1 hour.
             </p>
           </div>
@@ -125,7 +125,7 @@ export default function FeedbackModal({ apiBase, accountEmail, onClose }: Feedba
               type="button"
               size="sm"
               onClick={onClose}
-              className="bg-indigo-600 text-xs text-white hover:bg-indigo-500"
+              className="bg-light-primary text-xs text-light-on-primary hover:bg-light-primary-container"
             >
               Done
             </Button>
@@ -133,8 +133,8 @@ export default function FeedbackModal({ apiBase, accountEmail, onClose }: Feedba
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-800">
-            <Clock className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+          <div className="flex items-center gap-2 rounded border border-success/30 bg-success-container px-3 py-2 text-xs text-on-success-container">
+            <Clock className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
             <span>
               <strong className="font-semibold">Responds within 1 hour</strong> &mdash; tell us
               about a suggestion, error, or anything else.
@@ -145,14 +145,14 @@ export default function FeedbackModal({ apiBase, accountEmail, onClose }: Feedba
             <div
               id="feedback-form-error"
               role="alert"
-              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+              className="rounded border border-light-error/30 bg-light-error-container px-3 py-2 text-xs text-light-on-error-container"
             >
               {error}
             </div>
           )}
 
           <fieldset className="space-y-1.5 border-0 p-0">
-            <legend className="mb-1 block text-xs font-medium text-zinc-700">
+            <legend className="mb-1 block text-xs font-medium text-light-on-surface">
               What is this about?
             </legend>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -165,20 +165,20 @@ export default function FeedbackModal({ apiBase, accountEmail, onClose }: Feedba
                     type="button"
                     aria-pressed={active}
                     onClick={() => setCategory(opt.id)}
-                    className={`rounded-lg border px-3 py-2 text-left transition ${
+                    className={`rounded border px-3 py-2 text-left transition ${
                       active
-                        ? "border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600/20"
-                        : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                        ? "border-light-primary bg-light-secondary-container text-light-on-surface ring-1 ring-light-primary/20"
+                        : "border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low"
                     }`}
                   >
                     <div className="flex items-center gap-1.5 text-xs font-semibold">
                       <Icon
-                        className={`h-3.5 w-3.5 ${active ? "text-indigo-600" : "text-zinc-400"}`}
+                        className={`h-3.5 w-3.5 ${active ? "text-light-primary" : "text-light-outline"}`}
                         aria-hidden="true"
                       />
                       <span>{opt.label}</span>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-zinc-500">{opt.hint}</p>
+                    <p className="mt-0.5 text-[11px] text-light-on-surface-variant">{opt.hint}</p>
                   </button>
                 );
               })}
@@ -188,7 +188,7 @@ export default function FeedbackModal({ apiBase, accountEmail, onClose }: Feedba
           <div>
             <label
               htmlFor="feedback-message-input"
-              className="mb-1 block text-xs font-medium text-zinc-700"
+              className="mb-1 block text-xs font-medium text-light-on-surface"
             >
               Details
             </label>
@@ -203,17 +203,17 @@ export default function FeedbackModal({ apiBase, accountEmail, onClose }: Feedba
               aria-invalid={Boolean(error)}
               aria-describedby={error ? "feedback-form-error" : undefined}
               placeholder={selectedOption.placeholder}
-              className="w-full rounded-lg border border-zinc-200 bg-white p-2.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest p-2.5 text-xs text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none"
             />
           </div>
 
-          <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-600">
+          <div className="rounded border border-light-outline-variant bg-light-surface-container-low px-3 py-2 text-xs text-light-on-surface-variant">
             {accountEmail
               ? `Reply email (automatic): ${accountEmail}`
               : "Sign in with Google if you want your reply email attached automatically."}
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-zinc-200 pt-4">
+          <div className="flex justify-end gap-2 border-t border-light-outline-variant pt-4">
             <Button
               type="button"
               variant="outline"
@@ -228,7 +228,7 @@ export default function FeedbackModal({ apiBase, accountEmail, onClose }: Feedba
               type="submit"
               size="sm"
               disabled={submitting}
-              className="bg-indigo-600 text-xs text-white hover:bg-indigo-500"
+              className="bg-light-primary text-xs text-light-on-primary hover:bg-light-primary-container"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               {submitting ? "Sending..." : "Send Feedback"}

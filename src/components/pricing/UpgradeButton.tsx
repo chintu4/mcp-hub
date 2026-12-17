@@ -41,7 +41,7 @@ export function UpgradeButton() {
         {loading ? "Redirecting to Razorpay..." : "Get Started for ₹1/month"}
       </Button>
       {error ? (
-        <p className="text-center text-xs text-destructive" role="alert">
+        <p className="text-center text-xs text-light-error" role="alert">
           {error}
         </p>
       ) : null}

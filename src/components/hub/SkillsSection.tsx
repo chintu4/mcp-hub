@@ -10,6 +10,7 @@ export interface SkillsSectionProps {
   onCreateSkill: () => void;
   onEditSkill: (skill: AgentSkillItem) => void;
   onDeleteSkill: (id: string) => void;
+  embedded?: boolean;
 }
 
 const SKILLS_PAGE_SIZE = 6;
@@ -23,6 +24,7 @@ export default function SkillsSection({
   onCreateSkill,
   onEditSkill,
   onDeleteSkill,
+  embedded = false,
 }: SkillsSectionProps) {
   const [expanded, setExpanded] = useState(false);
   const [visibleCount, setVisibleCount] = useState(SKILLS_PAGE_SIZE);
@@ -55,11 +57,17 @@ export default function SkillsSection({
   const hasMore = visibleSkills.length < skills.length;
 
   return (
-    <section className="space-y-4">
+    <section
+      className={
+        embedded
+          ? "space-y-gutter-lg"
+          : "space-y-4 border-t border-light-outline-variant pt-8"
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-headline text-headline-md font-semibold text-light-on-background">
-            Agent Skills &amp; Playbooks ({skills.length})
+            Your Skills ({skills.length})
           </h2>
           <p className="text-body-sm text-light-on-surface-variant">
             Reusable instructions attached to MCPs/tools or standalone.
@@ -77,16 +85,16 @@ export default function SkillsSection({
       </div>
 
       {skills.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-light-outline-variant bg-light-surface-container-lowest p-6 text-center text-body-sm text-light-on-surface-variant">
+        <div className="rounded border border-dashed border-light-outline-variant bg-light-surface-container-low p-gutter-xl text-center font-body text-body-md text-light-on-surface-variant">
           No custom skills yet. Create a playbook to guide your agent across tools.
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 items-stretch gap-gutter-lg md:grid-cols-2 lg:grid-cols-3">
             {visibleSkills.map((skill, index) => (
               <article
                 key={skill.id}
-                className={`flex min-w-0 flex-col justify-between rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-3 shadow-sm sm:p-4 ${index >= SKILLS_PAGE_SIZE ? "deferred-card" : ""}`}
+                className={`flex min-w-0 flex-col justify-between rounded border border-light-outline-variant bg-light-surface-container-low p-gutter-lg ${index >= SKILLS_PAGE_SIZE ? "deferred-card" : ""}`}
               >
                 <div className="min-w-0">
                   <div className="flex items-start justify-between gap-1.5">

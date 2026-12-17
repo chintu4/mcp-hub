@@ -62,7 +62,7 @@ export default function SkillModal({
           <div
             id="skill-form-error"
             role="alert"
-            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+            className="rounded border border-light-error/30 bg-light-error-container px-3 py-2 text-xs text-light-on-error-container"
           >
             {skillFormError}
           </div>
@@ -71,7 +71,7 @@ export default function SkillModal({
         <div>
           <label
             htmlFor="skill-name-input"
-            className="mb-1 block text-xs font-medium text-zinc-700"
+            className="mb-1 block text-xs font-medium text-light-on-surface"
           >
             Skill Name
           </label>
@@ -85,14 +85,14 @@ export default function SkillModal({
             aria-invalid={Boolean(skillFormError)}
             aria-describedby={errorId}
             placeholder="e.g. Polite Customer Reply, Safe DB Check"
-            className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
           />
         </div>
 
         <div>
           <label
             htmlFor="skill-desc-input"
-            className="mb-1 block text-xs font-medium text-zinc-700"
+            className="mb-1 block text-xs font-medium text-light-on-surface"
           >
             When should the AI use this? (optional)
           </label>
@@ -102,14 +102,14 @@ export default function SkillModal({
             value={skillDescription}
             onChange={(e) => setSkillDescription(e.target.value)}
             placeholder="e.g. Whenever replying to a support ticket or email"
-            className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
           />
         </div>
 
         <div>
           <label
             htmlFor="skill-instructions-input"
-            className="mb-1 block text-xs font-medium text-zinc-700"
+            className="mb-1 block text-xs font-medium text-light-on-surface"
           >
             Step-by-step Instructions (plain English)
           </label>
@@ -121,14 +121,14 @@ export default function SkillModal({
             aria-invalid={Boolean(skillFormError)}
             aria-describedby={errorId}
             placeholder="Tell the AI what rules, checks, or steps to follow..."
-            className="w-full rounded-lg border border-zinc-200 bg-white p-2.5 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest p-2.5 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
           />
         </div>
 
         <div>
           <label
             htmlFor="skill-tier-select"
-            className="mb-1 block text-xs font-medium text-zinc-700"
+            className="mb-1 block text-xs font-medium text-light-on-surface"
           >
             Thinking Depth (Skill Tier)
           </label>
@@ -136,7 +136,7 @@ export default function SkillModal({
             id="skill-tier-select"
             value={skillTier}
             onChange={(e) => setSkillTier(e.target.value as SkillTier)}
-            className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
           >
             <option value="weak">Weak — Quick &amp; light simple check</option>
             <option value="low">Low — Standard everyday tasks</option>
@@ -146,7 +146,7 @@ export default function SkillModal({
         </div>
 
         <fieldset className="space-y-2 border-0 p-0">
-          <legend className="mb-1 block text-xs font-medium text-zinc-700">
+          <legend className="mb-1 block text-xs font-medium text-light-on-surface">
             Link to Apps / MCPs
           </legend>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -154,10 +154,10 @@ export default function SkillModal({
               type="button"
               aria-pressed={skillAttachmentMode === "independent"}
               onClick={() => setSkillAttachmentMode("independent")}
-              className={`rounded-lg border px-3 py-2 text-left text-xs transition ${
+              className={`rounded border px-3 py-2 text-left text-xs transition ${
                 skillAttachmentMode === "independent"
-                  ? "border-indigo-600 bg-indigo-50 text-indigo-800"
-                  : "border-zinc-200 bg-white text-zinc-700"
+                  ? "border-light-primary bg-light-secondary-container text-light-on-surface"
+                  : "border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface"
               }`}
             >
               <p className="font-semibold">Independent Skill</p>
@@ -167,10 +167,10 @@ export default function SkillModal({
               type="button"
               aria-pressed={skillAttachmentMode === "attached"}
               onClick={() => setSkillAttachmentMode("attached")}
-              className={`rounded-lg border px-3 py-2 text-left text-xs transition ${
+              className={`rounded border px-3 py-2 text-left text-xs transition ${
                 skillAttachmentMode === "attached"
-                  ? "border-indigo-600 bg-indigo-50 text-indigo-800"
-                  : "border-zinc-200 bg-white text-zinc-700"
+                  ? "border-light-primary bg-light-secondary-container text-light-on-surface"
+                  : "border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface"
               }`}
             >
               <p className="font-semibold">Attach to MCP / Tools</p>
@@ -179,9 +179,9 @@ export default function SkillModal({
           </div>
 
           {skillAttachmentMode === "attached" && (
-            <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-zinc-200 bg-zinc-50 p-3">
+            <div className="max-h-48 space-y-2 overflow-y-auto rounded border border-light-outline-variant bg-light-surface-container-low p-3">
               {servers.length === 0 ? (
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-light-on-surface-variant">
                   Add an MCP server first, or save as an Independent Skill.
                 </p>
               ) : (
@@ -190,9 +190,9 @@ export default function SkillModal({
                   return (
                     <div
                       key={srv.id}
-                      className="space-y-1.5 rounded-md border border-zinc-200 bg-white p-2.5"
+                      className="space-y-1.5 rounded border border-light-outline-variant bg-light-surface-container-lowest p-2.5"
                     >
-                      <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-900">
+                      <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-light-on-surface">
                         <input
                           type="checkbox"
                           checked={checked}
@@ -205,7 +205,7 @@ export default function SkillModal({
                               );
                             }
                           }}
-                          className="rounded border-zinc-300 text-indigo-600"
+                          className="rounded border-light-outline text-light-primary"
                         />
                         <span>{srv.name}</span>
                       </label>
@@ -221,7 +221,7 @@ export default function SkillModal({
                             }))
                           }
                           placeholder="Optional specific tool names (comma-separated, blank = whole MCP)"
-                          className="w-full rounded border border-zinc-200 px-2 py-1 text-[11px] text-zinc-800 focus:border-indigo-500 focus:outline-none"
+                          className="w-full rounded border border-light-outline-variant px-2 py-1 text-[11px] text-light-on-surface focus:border-light-primary focus:outline-none"
                         />
                       )}
                     </div>
@@ -232,11 +232,11 @@ export default function SkillModal({
           )}
         </fieldset>
 
-        <div className="flex justify-end gap-2 border-t border-zinc-200 pt-4">
+        <div className="flex justify-end gap-2 border-t border-light-outline-variant pt-4">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" className="bg-indigo-600 text-white hover:bg-indigo-500">
+          <Button type="submit" size="sm" className="bg-light-primary text-light-on-primary hover:bg-light-primary-container">
             {skillFormId ? "Save Skill" : "Create Skill"}
           </Button>
         </div>
