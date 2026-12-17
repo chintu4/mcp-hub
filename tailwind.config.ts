@@ -124,6 +124,9 @@ const config: Config = {
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
       },
+      borderColor: {
+        DEFAULT: "hsl(var(--border))",
+      },
       spacing: {
         "gutter-xs": "4px",
         "gutter-sm": "8px",
