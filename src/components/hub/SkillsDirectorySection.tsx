@@ -3,7 +3,10 @@
 import { Check, Copy, Download, Eye, Search, Sparkles } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import type { LoadedSkillsShResult, SkillsShEntry } from "@/lib/skills-sh";
 
@@ -178,24 +181,19 @@ export default function SkillsDirectorySection({
     <form onSubmit={handleSubmit} className="flex w-full gap-2 sm:w-auto">
       <div className="relative flex-1 sm:w-64">
         <Search
-          className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-light-outline"
+          className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground"
           aria-hidden="true"
         />
-        <input
+        <Input
           type="text"
           aria-label="Search skills.sh directory"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Discover from skills.sh..."
-          className="w-full rounded border border-light-outline-variant bg-light-surface-container-low py-gutter-xs pl-8 pr-gutter-md font-body text-body-sm text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none"
+          className="bg-muted/50 pl-8"
         />
       </div>
-      <Button
-        type="submit"
-        size="sm"
-        disabled={loading}
-        className="bg-light-primary text-label-lg text-light-on-primary hover:bg-light-primary-container"
-      >
+      <Button type="submit" size="sm" disabled={loading}>
         {loading ? "Searching..." : "Search"}
       </Button>
     </form>
@@ -206,37 +204,34 @@ export default function SkillsDirectorySection({
       className="m-0 flex flex-wrap gap-1.5 border-0 p-0"
       aria-label="Popular skills.sh topics"
     >
-      {QUICK_TOPICS.map((topic) => (
-        <button
-          type="button"
-          key={topic}
-          aria-pressed={query.trim().toLowerCase() === topic}
-          onClick={() => {
-            setQuery(topic);
-            setExpanded(false);
-            setVisibleCount(SKILLS_SH_PAGE_SIZE);
-            runSearch(topic, SKILLS_SH_PAGE_SIZE, false);
-          }}
-          className={`rounded-full border px-gutter-md py-gutter-xs font-label text-label-lg transition duration-state-change ease-state-change ${
-            query.trim().toLowerCase() === topic
-              ? "border-light-primary bg-light-primary text-light-on-primary"
-              : "border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container"
-          }`}
-        >
-          {topic}
-        </button>
-      ))}
+      {QUICK_TOPICS.map((topic) => {
+        const active = query.trim().toLowerCase() === topic;
+        return (
+          <Button
+            key={topic}
+            type="button"
+            variant={active ? "default" : "outline"}
+            size="sm"
+            aria-pressed={active}
+            onClick={() => {
+              setQuery(topic);
+              setExpanded(false);
+              setVisibleCount(SKILLS_SH_PAGE_SIZE);
+              runSearch(topic, SKILLS_SH_PAGE_SIZE, false);
+            }}
+            className={`h-auto rounded-full px-gutter-md py-gutter-xs font-label text-label-lg ${active ? "" : "bg-muted/50"}`}
+          >
+            {topic}
+          </Button>
+        );
+      })}
     </fieldset>
   );
 
   return (
     <section
       id="skills-directory-section"
-      className={
-        embedded
-          ? "space-y-gutter-xl"
-          : "space-y-4 border-t border-light-outline-variant pt-8"
-      }
+      className={embedded ? "space-y-gutter-xl" : "space-y-4 border-t border-border pt-8"}
     >
       {embedded ? (
         <div className="flex flex-wrap items-center justify-between gap-gutter-md">
@@ -247,10 +242,10 @@ export default function SkillsDirectorySection({
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-headline text-headline-md font-semibold text-light-on-background">
+              <h2 className="font-headline text-headline-md font-semibold text-foreground">
                 Discover Skills from skills.sh
               </h2>
-              <p className="text-body-sm text-light-on-surface-variant">
+              <p className="text-body-sm text-muted-foreground">
                 Preview <code className="font-mono text-mono-sm">SKILL.md</code> playbooks or import
                 in one click.
               </p>
@@ -261,17 +256,10 @@ export default function SkillsDirectorySection({
         </>
       )}
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded border border-light-error bg-light-error-container px-3 py-2 text-body-sm text-light-on-error-container"
-        >
-          {error}
-        </div>
-      )}
+      {error && <Alert variant="destructive">{error}</Alert>}
 
       {visibleEntries.length === 0 && !loading ? (
-        <div className="rounded border border-dashed border-light-outline-variant bg-light-surface-container-low p-gutter-xl text-center font-body text-body-md text-light-on-surface-variant">
+        <div className="rounded-lg border border-dashed border-border bg-muted/50 p-gutter-xl text-center font-body text-body-md text-muted-foreground">
           No matching skills found on skills.sh. Try another keyword (2+ characters).
         </div>
       ) : (
@@ -280,23 +268,26 @@ export default function SkillsDirectorySection({
             {visibleEntries.map((entry, index) => (
               <article
                 key={entry.id}
-                className={`flex min-w-0 flex-col justify-between gap-gutter-lg rounded border border-light-outline-variant bg-light-surface-container-low p-gutter-xl transition duration-state-change ease-state-change hover:border-light-outline ${index >= SKILLS_SH_PAGE_SIZE ? "deferred-card" : ""}`}
+                className={`flex min-w-0 flex-col justify-between gap-gutter-lg rounded-lg border border-border bg-card p-gutter-xl text-card-foreground shadow-sm transition duration-state-change ease-state-change hover:border-primary/40 ${index >= SKILLS_SH_PAGE_SIZE ? "deferred-card" : ""}`}
               >
                 <div className="flex min-w-0 flex-col gap-gutter-sm">
                   <div className="flex items-start justify-between gap-gutter-sm">
-                    <h3 className="truncate font-title text-title-md text-light-on-surface">
+                    <h3 className="truncate font-title text-title-md text-foreground">
                       {entry.name}
                     </h3>
-                    <span className="hidden shrink-0 rounded bg-success-container px-gutter-sm py-gutter-xs font-label text-label-sm tabular-nums text-on-success-container sm:inline-block">
+                    <Badge
+                      variant="success"
+                      className="hidden shrink-0 rounded tabular-nums sm:inline-flex"
+                    >
                       {entry.installs.toLocaleString()} installs
-                    </span>
+                    </Badge>
                   </div>
-                  <p className="truncate font-body text-body-sm text-light-on-surface-variant">
+                  <p className="truncate font-body text-body-sm text-muted-foreground">
                     {entry.source}
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-t border-light-outline-variant pt-gutter-md">
+                <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-t border-border pt-gutter-md">
                   <div className="flex items-center gap-1">
                     <Button
                       type="button"
@@ -304,7 +295,7 @@ export default function SkillsDirectorySection({
                       size="sm"
                       disabled={busyKey === `preview:${entry.id}`}
                       onClick={() => handlePreview(entry)}
-                      className="h-7 border-light-outline-variant px-2 text-label-sm text-light-on-surface hover:bg-light-surface-container"
+                      className="h-7 px-2"
                     >
                       <Eye className="h-3 w-3" aria-hidden="true" />
                       <span className="hidden sm:inline">
@@ -317,7 +308,7 @@ export default function SkillsDirectorySection({
                       size="sm"
                       onClick={() => handleCopyCli(entry)}
                       aria-label={`Copy CLI command for ${entry.name}`}
-                      className="hidden h-7 border-light-outline-variant px-2 text-label-sm text-light-on-surface hover:bg-light-surface-container sm:inline-flex"
+                      className="hidden h-7 px-2 sm:inline-flex"
                     >
                       {copiedId === entry.id ? (
                         <Check className="h-3 w-3 text-success" aria-hidden="true" />
@@ -333,7 +324,7 @@ export default function SkillsDirectorySection({
                     size="sm"
                     disabled={busyKey === `import:${entry.id}`}
                     onClick={() => handleImport(entry)}
-                    className="h-7 bg-light-primary px-2 text-label-sm text-light-on-primary hover:bg-light-primary-container sm:px-2.5"
+                    className="h-7 px-2 sm:px-2.5"
                   >
                     <Download className="h-3 w-3" aria-hidden="true" />
                     {busyKey === `import:${entry.id}` ? "Saving..." : "Save"}
@@ -400,31 +391,31 @@ export default function SkillsDirectorySection({
       {previewSkill && (
         <Modal
           title={previewSkill.name}
-          icon={<Sparkles className="h-4 w-4 shrink-0 text-light-primary" aria-hidden="true" />}
+          icon={<Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
           onClose={() => setPreviewSkill(null)}
           className="max-w-2xl"
         >
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-light-on-surface-variant">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <span className="font-mono">{previewSkill.source}</span>
               <a
                 href={previewSkill.rawUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="font-medium text-light-primary hover:underline"
+                className="font-medium text-primary hover:underline"
               >
                 View raw SKILL.md ↗
               </a>
             </div>
             {previewSkill.description && (
-              <p className="rounded border border-light-outline-variant bg-light-secondary-container/50 p-3 text-xs text-light-on-surface">
+              <p className="rounded border border-border bg-secondary/50 p-3 text-xs text-foreground">
                 {previewSkill.description}
               </p>
             )}
-            <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded border border-light-outline-variant bg-light-surface-container-low p-3 font-mono text-[11px] text-light-on-surface">
+            <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded border border-border bg-muted/50 p-3 font-mono text-[11px] text-foreground">
               {previewSkill.markdown}
             </pre>
-            <div className="flex justify-end gap-2 border-t border-light-outline-variant pt-3">
+            <div className="flex justify-end gap-2 border-t border-border pt-3">
               <Button
                 type="button"
                 variant="outline"
@@ -440,7 +431,6 @@ export default function SkillsDirectorySection({
                   await onImportSkill(previewSkill);
                   setPreviewSkill(null);
                 }}
-                className="bg-light-primary text-light-on-primary hover:bg-light-primary-container"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 Save to Yantra Skills

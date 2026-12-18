@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import type React from "react";
 import { useEffect, useId, useRef } from "react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface ModalProps {
@@ -72,25 +73,30 @@ export function Modal({ title, icon, onClose, className, bodyClassName, children
         pressedOutsideRef.current = false;
       }}
       className={cn(
-        "m-auto hidden max-h-[90vh] w-[calc(100%-2rem)] max-w-lg flex-col rounded border border-light-outline-variant bg-light-surface-container-lowest p-0 text-light-on-surface shadow-lg open:flex backdrop:bg-light-on-surface/40",
+        "m-auto hidden max-h-[90vh] w-[calc(100%-2rem)] max-w-lg flex-col rounded-lg border border-border bg-card p-0 text-card-foreground shadow-lg open:flex backdrop:bg-foreground/40",
         className,
       )}
     >
-      <div className="flex items-center justify-between gap-gutter-md border-b border-light-outline-variant px-gutter-2xl py-gutter-lg">
+      <div className="flex items-center justify-between gap-gutter-md border-b border-border px-gutter-2xl py-gutter-lg">
         <div className="flex min-w-0 items-center gap-2">
           {icon}
-          <h2 id={titleId} className="truncate font-headline text-headline-md text-light-on-surface">
+          <h2
+            id={titleId}
+            className="truncate font-headline text-headline-md text-light-on-surface"
+          >
             {title}
           </h2>
         </div>
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="icon"
           onClick={() => dialogRef.current?.close()}
           aria-label="Close modal"
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface transition-colors hover:bg-light-surface-container"
+          className="h-8 w-8 shrink-0"
         >
           <X className="h-4 w-4" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
       <div className={cn("flex-1 overflow-y-auto px-gutter-2xl py-gutter-xl", bodyClassName)}>
         {children}

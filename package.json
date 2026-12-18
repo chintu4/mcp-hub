@@ -20,6 +20,7 @@
     "lint:oxlint": "oxlint src worker scripts tests"
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.9.1",
     "@sentry/nextjs": "^11.27.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

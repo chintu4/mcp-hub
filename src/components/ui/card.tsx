@@ -2,14 +2,15 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Surface container with border, radius, and subtle elevation; compose with CardHeader/Content/Footer.
+ * Surface container with border, radius, and subtle elevation; compose with
+ * CardHeader/CardTitle/CardDescription/CardContent/CardFooter.
  */
 const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
       className={cn(
-        "rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface shadow-sm",
+        "rounded-lg border border-border bg-card text-card-foreground shadow-sm",
         className,
       )}
       {...props}
@@ -38,11 +39,7 @@ CardTitle.displayName = "CardTitle";
 
 const CardDescription = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div
-      ref={ref}
-      className={cn("text-sm text-light-on-surface-variant", className)}
-      {...props}
-    />
+    <div ref={ref} className={cn("text-sm text-muted-foreground", className)} {...props} />
   ),
 );
 CardDescription.displayName = "CardDescription";

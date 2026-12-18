@@ -146,10 +146,10 @@ const config: Config = {
         mono: ["var(--font-mono)", '"Source Code Pro"', "monospace"],
       },
       borderRadius: {
-        sm: "2px",
+        sm: "calc(var(--radius) - 6px)",
         DEFAULT: "4px",
-        md: "6px",
-        lg: "8px",
+        md: "calc(var(--radius) - 2px)",
+        lg: "var(--radius)",
         full: "9999px",
       },
       fontSize: {

@@ -7,6 +7,7 @@ import {
   Copy,
   KeyRound,
   Layers,
+  LogOut,
   MessageCircle,
   Play,
   Plug,
@@ -30,14 +31,23 @@ import McpIcon from "@/components/hub/McpIcon";
 import PromoLanding from "@/components/hub/PromoLanding";
 import SkillsDirectorySection from "@/components/hub/SkillsDirectorySection";
 import SkillsSection from "@/components/hub/SkillsSection";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { getApiBase } from "@/lib/api-base";
 import { getAuthDisplay } from "@/lib/auth-display";
 import { MCP_CATALOG } from "@/lib/catalog";
 import { iconCandidates } from "@/lib/mcp-icon";
 import { describeServerStatus, describeTokenExpiry, isDestructiveTool } from "@/lib/server-health";
 import type { LoadedSkillsShResult } from "@/lib/skills-sh";
+import { cn } from "@/lib/utils";
 import type {
   AgentSkillItem,
   AuditLogItem,
@@ -117,9 +127,7 @@ export default function McpHubPage() {
   const [connectedBanner, setConnectedBanner] = useState<string | null>(null);
 
   const [selectedServerId, setSelectedServerId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"tools" | "resources" | "prompts" | "skills">(
-    "tools",
-  );
+  const [activeTab, setActiveTab] = useState<"tools" | "resources" | "prompts" | "skills">("tools");
   const [toolSearch, setToolSearch] = useState("");
   const [selectedTool, setSelectedTool] = useState<McpTool | null>(null);
   const [toolArgsInput, setToolArgsInput] = useState("{}");
@@ -149,6 +157,11 @@ export default function McpHubPage() {
   const [endpointCopied, setEndpointCopied] = useState(false);
   const [endpointCopyError, setEndpointCopyError] = useState<string | null>(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [avatarFailedUrl, setAvatarFailedUrl] = useState<string | null>(null);
+  const accountWrapperRef = useRef<HTMLDivElement | null>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const accountMenuFocusModeRef = useRef<"pointer" | "keyboard">("pointer");
   const [copyError, setCopyError] = useState<string | null>(null);
   const [includeSecretsInExport, setIncludeSecretsInExport] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
@@ -1095,6 +1108,106 @@ export default function McpHubPage() {
     return () => observer.disconnect();
   }, [catalogExpanded, visibleCatalogCount, filteredCatalog.length]);
 
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    if (accountMenuFocusModeRef.current === "keyboard") {
+      const frame = requestAnimationFrame(() => {
+        const firstItem = accountMenuRef.current?.querySelector<HTMLElement>(
+          '[role="menuitem"]:not([disabled])',
+        );
+        firstItem?.focus();
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [accountMenuOpen]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (accountWrapperRef.current && !accountWrapperRef.current.contains(event.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleFocusIn = (event: FocusEvent) => {
+      if (accountWrapperRef.current && !accountWrapperRef.current.contains(event.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setAccountMenuOpen(false);
+      requestAnimationFrame(() => accountTriggerRef.current?.focus());
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("focusin", handleFocusIn);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("focusin", handleFocusIn);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [accountMenuOpen]);
+
+  const handleAccountTriggerKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      accountMenuFocusModeRef.current = "keyboard";
+      if (!accountMenuOpen) {
+        setAccountMenuOpen(true);
+      } else {
+        const firstItem = accountMenuRef.current?.querySelector<HTMLElement>(
+          '[role="menuitem"]:not([disabled])',
+        );
+        firstItem?.focus();
+      }
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      accountMenuFocusModeRef.current = "keyboard";
+    }
+  };
+
+  const handleAccountMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Tab") {
+      setAccountMenuOpen(false);
+      return;
+    }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    const items = Array.from(
+      accountMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ??
+        [],
+    );
+    if (items.length === 0) return;
+    event.preventDefault();
+    const currentIndex = items.indexOf(document.activeElement as HTMLElement);
+    let nextIndex = 0;
+    if (event.key === "End") {
+      nextIndex = items.length - 1;
+    } else if (event.key === "ArrowDown") {
+      nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % items.length;
+    } else if (event.key === "ArrowUp") {
+      nextIndex = currentIndex <= 0 ? items.length - 1 : currentIndex - 1;
+    }
+    items[nextIndex]?.focus();
+  };
+
+  const handleSignOut = async () => {
+    setAccountMenuOpen(false);
+    setWorkspaceError(null);
+    try {
+      await fetch(`${getApiBase()}/oauth/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch {
+      // still refresh workspace context below
+    }
+    setOrgs([]);
+    setActiveOrgId("");
+    await loadWorkspaceContext();
+  };
+
   async function handleSwitchWorkspace(nextOrgId: string) {
     setActiveOrgId(nextOrgId);
     setSelectedTool(null);
@@ -1969,19 +2082,23 @@ export default function McpHubPage() {
   }
 
   return (
-    <div className="min-h-screen bg-light-background text-light-on-background">
+    <div className="min-h-screen bg-background text-foreground">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-light-primary focus:px-3 focus:py-2 focus:text-label-lg focus:font-semibold focus:text-light-on-primary focus:shadow-md"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-primary focus:px-3 focus:py-2 focus:text-label-lg focus:font-semibold focus:text-primary-foreground focus:shadow-md"
       >
         Skip to main content
       </a>
-      <header className="sticky top-0 z-30 border-b border-light-outline-variant bg-light-surface-container-lowest">
+      <header className="sticky top-0 z-30 border-b border-border bg-card">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-gutter-md px-gutter-xl py-gutter-sm lg:flex-nowrap">
-          <div className="flex shrink-0 items-center gap-gutter-sm">
+          <Link
+            href="/"
+            aria-label="Yantra MCP Hub home"
+            className="-m-1 flex shrink-0 items-center gap-gutter-sm rounded-lg p-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
             <Image
               src="/logo-mark.png"
-              alt="Yantra logo"
+              alt=""
               width={56}
               height={56}
               unoptimized
@@ -1989,30 +2106,36 @@ export default function McpHubPage() {
             />
             <div className="flex flex-col">
               <div className="flex items-center gap-gutter-sm">
-                <span className="whitespace-nowrap font-headline text-title-md text-light-on-surface">
+                <span className="whitespace-nowrap font-headline text-title-md text-foreground">
                   Yantra MCP Hub
                 </span>
-                <span className="shrink-0 rounded bg-light-secondary-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-secondary-container">
+                <Badge
+                  variant="secondary"
+                  className="shrink-0 rounded px-gutter-sm py-gutter-xs font-label text-label-sm"
+                >
                   VIDHAK
-                </span>
+                </Badge>
               </div>
-              <p className="whitespace-nowrap font-body text-body-sm text-light-on-surface-variant">
+              <p className="whitespace-nowrap font-body text-body-sm text-muted-foreground">
                 Unified MCP Gateway &amp; Agent Skills
               </p>
             </div>
-          </div>
+          </Link>
 
           <nav
             aria-label="Primary"
             className="flex flex-wrap items-center gap-gutter-sm lg:flex-nowrap"
           >
-            <div className="flex items-center gap-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-sm py-gutter-xs">
-              <Building2 className="h-3.5 w-3.5 shrink-0 text-light-outline" aria-hidden="true" />
-              <select
+            <div className="flex items-center gap-gutter-xs rounded border border-border bg-muted/50 px-gutter-sm py-gutter-xs">
+              <Building2
+                className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Select
                 value={activeOrgId}
                 onChange={(e) => handleSwitchWorkspace(e.target.value)}
                 aria-label="Workspace"
-                className="bg-transparent font-label text-label-sm text-light-on-surface focus:outline-none"
+                className="h-auto w-auto border-0 bg-transparent py-0 pl-0 pr-6 font-label text-label-sm text-foreground shadow-none focus-visible:ring-0"
               >
                 <option value="">Personal (B2C)</option>
                 {orgs.map((o) => (
@@ -2020,21 +2143,25 @@ export default function McpHubPage() {
                     {o.name} ({o.role})
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="icon"
               aria-label="Search apps and skills"
               title="Search apps &amp; skills (Ctrl/Cmd+K)"
               onClick={focusQuickGoal}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface transition-colors hover:bg-light-surface-container hover:text-light-primary"
+              className="h-8 w-8 shrink-0 bg-muted/50"
             >
               <Search className="h-4 w-4" aria-hidden="true" />
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="icon"
               aria-label="API keys and client config"
               title="API Keys &amp; Client Setup"
               onClick={() => {
@@ -2044,74 +2171,112 @@ export default function McpHubPage() {
                 setCreatedAccessCommand(null);
                 loadAccessTokens();
               }}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface transition-colors hover:bg-light-surface-container hover:text-light-primary"
+              className="h-8 w-8 shrink-0 bg-muted/50"
             >
               <KeyRound className="h-4 w-4" aria-hidden="true" />
-            </button>
+            </Button>
 
             <Link
               href="/pricing"
-              className="whitespace-nowrap rounded px-gutter-sm py-gutter-xs font-label text-label-lg text-light-on-surface-variant transition-colors hover:bg-light-surface-container-low hover:text-light-on-surface"
+              className="whitespace-nowrap rounded px-gutter-sm py-gutter-xs font-label text-label-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               Pricing
             </Link>
 
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setIsFeedbackOpen(true)}
               title="Feedback — typically responds within 1 hour"
               aria-label="Feedback (Responds within 1 hour)"
-              className="inline-flex items-center gap-gutter-xs whitespace-nowrap rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs transition-colors hover:bg-light-surface-container-low"
+              className="gap-gutter-xs whitespace-nowrap px-gutter-sm py-gutter-xs text-label-lg"
             >
-              <MessageCircle className="h-3.5 w-3.5 text-light-primary" aria-hidden="true" />
-              <span className="font-label text-label-lg text-light-on-surface">Feedback</span>
-              <span className="inline-flex items-center gap-1 rounded bg-success-container px-gutter-xs py-gutter-xs font-label text-label-sm tabular-nums text-on-success-container">
+              <MessageCircle className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              <span className="font-label text-label-lg">Feedback</span>
+              <Badge
+                variant="success"
+                className="gap-1 rounded px-gutter-xs py-gutter-xs text-label-sm tabular-nums"
+              >
                 <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
                 ~1h
-              </span>
-            </button>
+              </Badge>
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => {
                 setImportError(null);
                 setCopyError(null);
                 setIsExportOpen(true);
               }}
-              className="whitespace-nowrap rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-label text-label-lg text-light-on-surface transition-colors hover:bg-light-surface-container-low"
+              className="whitespace-nowrap px-gutter-sm py-gutter-xs text-label-lg"
             >
               Import / Export
-            </button>
+            </Button>
 
-            <div className="relative flex items-center border-l border-light-outline-variant pl-gutter-sm">
-              <button
+            <div
+              ref={accountWrapperRef}
+              className="relative flex items-center border-l border-border pl-gutter-sm"
+            >
+              <Button
+                ref={accountTriggerRef}
+                id="account-trigger"
                 type="button"
+                variant="outline"
+                size="icon"
                 aria-controls="account-menu"
                 aria-expanded={accountMenuOpen}
                 aria-haspopup="menu"
                 aria-label={`Account (${authState?.user?.email ?? "signed in"})`}
                 title={authState?.user?.email ?? "Account"}
+                onPointerDown={() => {
+                  accountMenuFocusModeRef.current = "pointer";
+                }}
+                onKeyDown={handleAccountTriggerKeyDown}
                 onClick={() => setAccountMenuOpen((v) => !v)}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container-low text-light-primary transition-colors hover:bg-light-surface-container"
+                className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-muted/50 p-0 text-primary"
               >
-                <UserRound className="h-4 w-4" aria-hidden="true" />
-              </button>
+                {authState?.user?.picture && avatarFailedUrl !== authState.user.picture ? (
+                  // biome-ignore lint/performance/noImgElement: Google OAuth profile avatar is an external URL
+                  <img
+                    src={authState.user.picture}
+                    alt=""
+                    width={32}
+                    height={32}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarFailedUrl(authState.user?.picture ?? null)}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <UserRound className="h-4 w-4" aria-hidden="true" />
+                )}
+              </Button>
               {accountMenuOpen && (
                 <div
+                  ref={accountMenuRef}
                   id="account-menu"
                   role="menu"
-                  className="absolute right-0 top-full z-40 mt-gutter-xs flex w-64 flex-col gap-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md"
+                  aria-labelledby="account-trigger"
+                  onKeyDown={handleAccountMenuKeyDown}
+                  className="absolute right-0 top-full z-40 mt-gutter-xs flex w-64 flex-col gap-gutter-sm rounded-lg border border-border bg-popover p-gutter-md text-popover-foreground shadow-md"
                 >
-                  <div className="border-b border-light-outline-variant pb-gutter-sm">
-                    <p className="font-label text-label-sm text-light-on-surface-variant">
-                      Signed in as
-                    </p>
-                    <p className="truncate font-body text-body-sm text-light-on-surface">
+                  <div className="border-b border-border pb-gutter-sm">
+                    <p className="font-label text-label-sm text-muted-foreground">Signed in as</p>
+                    {authState?.user?.name && (
+                      <p className="truncate font-label text-label-lg text-foreground">
+                        {authState.user.name}
+                      </p>
+                    )}
+                    <p className="truncate font-body text-body-sm text-muted-foreground">
                       {authState?.user?.email ?? "Local workspace"}
                     </p>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
                     role="menuitem"
                     onClick={() => {
                       setAccountMenuOpen(false);
@@ -2122,13 +2287,14 @@ export default function McpHubPage() {
                       loadSettingsAndLogs();
                       loadAccessTokens();
                     }}
-                    className="inline-flex w-full items-center gap-gutter-sm rounded px-gutter-sm py-gutter-xs text-left font-label text-label-lg text-light-on-surface transition-colors hover:bg-light-surface-container-low"
+                    className="w-full justify-start gap-gutter-sm px-gutter-sm py-gutter-xs font-label text-label-lg"
                   >
                     <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Settings
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="ghost"
                     role="menuitem"
                     onClick={() => {
                       setAccountMenuOpen(false);
@@ -2138,23 +2304,40 @@ export default function McpHubPage() {
                       setCreatedAccessCommand(null);
                       loadAccessTokens();
                     }}
-                    className="inline-flex w-full items-center gap-gutter-sm rounded px-gutter-sm py-gutter-xs text-left font-label text-label-lg text-light-on-surface transition-colors hover:bg-light-surface-container-low"
+                    className="w-full justify-start gap-gutter-sm px-gutter-sm py-gutter-xs font-label text-label-lg"
                   >
                     <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                     API Tokens
-                  </button>
+                  </Button>
+                  {authState?.workerGateway && (
+                    <>
+                      <hr className="border-border" />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        role="menuitem"
+                        onClick={() => {
+                          void handleSignOut();
+                        }}
+                        className="w-full justify-start gap-gutter-sm px-gutter-sm py-gutter-xs font-label text-label-lg text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      >
+                        <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                        Sign out
+                      </Button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
 
-            <button
+            <Button
               type="button"
               onClick={() => openNewModal()}
-              className="inline-flex shrink-0 items-center justify-center gap-gutter-xs whitespace-nowrap rounded bg-light-primary px-gutter-md py-gutter-sm font-label text-label-lg text-light-on-primary transition-colors hover:bg-light-primary-container"
+              className="shrink-0 gap-gutter-xs whitespace-nowrap px-gutter-md py-gutter-sm font-label text-label-lg"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               Add MCP Server
-            </button>
+            </Button>
           </nav>
         </div>
       </header>
@@ -2162,72 +2345,77 @@ export default function McpHubPage() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto flex w-full max-w-7xl flex-col gap-section bg-light-background px-gutter-2xl py-section"
+        className="mx-auto flex w-full max-w-7xl flex-col gap-section bg-background px-gutter-2xl py-section"
       >
         {workspaceError && (
-          <div
-            role="alert"
-            className="flex items-center justify-between gap-2 rounded border border-light-error/30 bg-light-error-container px-4 py-3 text-xs font-medium text-light-on-error-container"
+          <Alert
+            variant="destructive"
+            className="flex items-center justify-between gap-2 px-4 py-3 font-medium"
           >
             <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0 text-light-error" aria-hidden="true" />
+              <AlertCircle className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
               <span>{workspaceError}</span>
             </div>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               aria-label="Dismiss error"
               onClick={() => setWorkspaceError(null)}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-light-on-error-container hover:bg-light-error/10"
+              className="h-8 w-8 shrink-0 text-light-on-error-container hover:bg-destructive/10"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
+            </Button>
+          </Alert>
         )}
 
         {connectedBanner && (
-          <div
+          <Alert
             role="status"
-            className="flex items-center justify-between gap-2 rounded border border-success/30 bg-success-container px-4 py-3 text-xs font-medium text-on-success-container"
+            variant="success"
+            className="flex items-center justify-between gap-2 px-4 py-3 font-medium"
           >
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
               <span>{connectedBanner}</span>
             </div>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               aria-label="Dismiss notification"
               onClick={() => setConnectedBanner(null)}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-on-success-container hover:bg-success/20"
+              className="h-8 w-8 shrink-0 text-on-success-container hover:bg-success/20"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
+            </Button>
+          </Alert>
         )}
 
         <section
           aria-label="Unified MCP Endpoint"
-          className="grid grid-cols-1 divide-y divide-light-outline-variant overflow-hidden rounded border border-light-outline-variant bg-light-surface-container-lowest lg:grid-cols-12 lg:divide-x lg:divide-y-0"
+          className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card lg:grid-cols-12 lg:divide-x lg:divide-y-0"
         >
           <div className="flex flex-col justify-center gap-gutter-md px-gutter-xl py-gutter-lg lg:col-span-7">
             <div className="flex items-center gap-gutter-sm">
               <span
                 aria-hidden="true"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-light-secondary-container text-light-primary"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-secondary text-primary"
               >
                 <Layers className="h-4 w-4" />
               </span>
-              <h1 className="font-title text-title-md text-light-on-surface">
-                Unified MCP Endpoint
-              </h1>
+              <h1 className="font-title text-title-md text-foreground">Unified MCP Endpoint</h1>
             </div>
-            <div className="relative flex min-h-10 items-center justify-center rounded border border-light-outline-variant bg-light-surface-container-low px-24 py-gutter-xs">
-              <code className="truncate text-center font-mono text-mono-sm text-light-primary select-all">
+            <div className="relative flex min-h-10 items-center justify-center rounded border border-border bg-muted/50 px-24 py-gutter-xs">
+              <code className="truncate text-center font-mono text-mono-sm text-primary select-all">
                 {unifiedEndpoint}
               </code>
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={handleCopyEndpoint}
-                className="absolute right-1.5 inline-flex shrink-0 items-center gap-1.5 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-1 font-label text-label-sm text-light-on-surface transition-colors hover:border-light-primary hover:text-light-primary"
+                className="absolute right-1.5 h-7 gap-1.5 px-gutter-md py-1 font-label text-label-sm"
               >
                 {endpointCopied ? (
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2235,43 +2423,41 @@ export default function McpHubPage() {
                   <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
                 {endpointCopied ? "Copied" : "Copy"}
-              </button>
+              </Button>
             </div>
             {endpointCopyError && (
-              <p role="alert" className="font-body text-body-sm text-light-error">
+              <p role="alert" className="font-body text-body-sm text-destructive">
                 {endpointCopyError}
               </p>
             )}
           </div>
-          <div className="grid grid-cols-2 items-center gap-gutter-sm bg-light-surface-container-low px-gutter-xl py-gutter-lg tabular-nums sm:grid-cols-4 lg:col-span-5">
-            <div className="flex flex-col gap-0.5 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm">
-              <span className="font-headline text-headline-md leading-tight text-light-on-surface">
+          <div className="grid grid-cols-2 items-center gap-gutter-sm bg-muted/50 px-gutter-xl py-gutter-lg tabular-nums sm:grid-cols-4 lg:col-span-5">
+            <Card className="flex flex-col gap-0.5 rounded px-gutter-md py-gutter-sm shadow-none">
+              <span className="font-headline text-headline-md leading-tight text-foreground">
                 {stats.total}
               </span>
-              <span className="font-label text-label-sm text-light-on-surface-variant">MCPs</span>
-            </div>
-            <div className="flex flex-col gap-0.5 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm">
+              <span className="font-label text-label-sm text-muted-foreground">MCPs</span>
+            </Card>
+            <Card className="flex flex-col gap-0.5 rounded px-gutter-md py-gutter-sm shadow-none">
               <span className="font-headline text-headline-md leading-tight text-success">
                 {stats.connected}
               </span>
-              <span className="font-label text-label-sm text-light-on-surface-variant">
-                Connected
-              </span>
-            </div>
-            <div className="flex flex-col gap-0.5 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm">
-              <span className="font-headline text-headline-md leading-tight text-light-primary">
+              <span className="font-label text-label-sm text-muted-foreground">Connected</span>
+            </Card>
+            <Card className="flex flex-col gap-0.5 rounded px-gutter-md py-gutter-sm shadow-none">
+              <span className="font-headline text-headline-md leading-tight text-primary">
                 {stats.totalTools}
               </span>
-              <span className="font-label text-label-sm text-light-on-surface-variant">Tools</span>
-            </div>
-            <div className="flex flex-col gap-0.5 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm">
-              <span className="font-headline text-headline-md leading-tight text-light-on-surface">
+              <span className="font-label text-label-sm text-muted-foreground">Tools</span>
+            </Card>
+            <Card className="flex flex-col gap-0.5 rounded px-gutter-md py-gutter-sm shadow-none">
+              <span className="font-headline text-headline-md leading-tight text-foreground">
                 {skills.length}
               </span>
-              <span className="whitespace-nowrap font-label text-label-sm text-light-on-surface-variant">
+              <span className="whitespace-nowrap font-label text-label-sm text-muted-foreground">
                 Saved Skills
               </span>
-            </div>
+            </Card>
           </div>
         </section>
 
@@ -2280,112 +2466,116 @@ export default function McpHubPage() {
           className="grid grid-cols-1 items-start gap-gutter-xl lg:grid-cols-12"
         >
           <div className="flex items-center justify-between lg:col-span-12">
-            <h2 className="font-headline text-headline-md text-light-on-surface tabular-nums">
+            <h2 className="font-headline text-headline-md text-foreground tabular-nums">
               {activeOrg ? `${activeOrg.name} MCP Servers` : "Your MCP Servers"} (
               {filteredServers.length})
             </h2>
-            <span className="font-label text-label-sm text-light-on-surface-variant">
+            <span className="font-label text-label-sm text-muted-foreground">
               {activeOrg ? `Role: ${activeOrg.role}` : "Saved locally"}
             </span>
           </div>
 
           <div className="lg:col-span-5">
-            <div className="overflow-hidden rounded border border-light-outline-variant bg-light-surface-container-lowest">
-              <div className="flex flex-col gap-gutter-sm border-b border-light-outline-variant bg-light-surface-container-low px-gutter-lg py-gutter-md">
-                <label className="relative flex w-full items-center">
+            <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+              <div className="flex flex-col gap-gutter-sm border-b border-border bg-muted/50 px-gutter-lg py-gutter-md">
+                <div className="relative flex w-full items-center">
                   <span className="sr-only">Filter MCP servers</span>
                   <Search
-                    className="pointer-events-none absolute left-gutter-md h-4 w-4 text-light-on-surface-variant"
+                    className="pointer-events-none absolute left-gutter-md h-4 w-4 text-muted-foreground"
                     aria-hidden="true"
                   />
-                  <input
+                  <Input
                     type="search"
+                    aria-label="Filter MCP servers"
                     value={serverSearch}
                     onChange={(e) => setServerSearch(e.target.value)}
                     placeholder="Filter servers by name or URL..."
-                    className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest py-gutter-xs pl-9 pr-gutter-md font-body text-body-sm text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none"
+                    className="pl-9"
                   />
-                </label>
+                </div>
                 <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
                   <fieldset className="flex items-center gap-gutter-xs">
                     <legend className="sr-only">Filter servers by status</legend>
                     {(["all", "connected", "disconnected"] as const).map((statusOption) => (
-                      <button
+                      <Button
                         key={statusOption}
                         type="button"
+                        variant={serverStatusFilter === statusOption ? "default" : "outline"}
+                        size="sm"
                         aria-pressed={serverStatusFilter === statusOption}
                         onClick={() => setServerStatusFilter(statusOption)}
-                        className={`rounded-full px-gutter-md py-1 font-label text-label-sm capitalize transition-colors duration-state-change ease-state-change ${
-                          serverStatusFilter === statusOption
-                            ? "bg-light-primary text-light-on-primary"
-                            : "border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface"
-                        }`}
+                        className="h-auto rounded-full px-gutter-md py-1 font-label text-label-sm capitalize"
                       >
                         {statusOption}
-                      </button>
+                      </Button>
                     ))}
                   </fieldset>
                   <div className="flex items-center gap-gutter-xs">
-                    <button
+                    <Button
                       type="button"
+                      variant="success"
+                      size="sm"
                       onClick={handleConnectAll}
                       disabled={servers.length === 0}
-                      className="inline-flex items-center gap-1 rounded border border-success/30 bg-success-container px-2 py-1 font-label text-label-sm text-on-success-container transition hover:bg-success/20 disabled:opacity-40"
+                      className="h-auto gap-1 px-2 py-1 font-label text-label-sm"
                     >
                       <Plug className="h-3 w-3" aria-hidden="true" />
                       Connect All
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={handleDisconnectAll}
                       disabled={stats.connected === 0}
-                      className="inline-flex items-center gap-1 rounded border border-light-outline-variant bg-light-surface-container-lowest px-2 py-1 font-label text-label-sm text-light-on-surface transition hover:bg-light-surface-container-low disabled:opacity-40"
+                      className="h-auto gap-1 px-2 py-1 font-label text-label-sm"
                     >
                       <Unplug className="h-3 w-3" aria-hidden="true" />
                       Disconnect
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
 
               {servers.length > 0 && (
-                <div className="space-y-1 border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg py-gutter-md">
-                  <p className="font-body text-body-sm text-light-on-surface-variant">
+                <div className="space-y-1 border-b border-border bg-card px-gutter-lg py-gutter-md">
+                  <p className="font-body text-body-sm text-muted-foreground">
                     {activeOrgId
                       ? "Servers and skills for this workspace are synced to your Yantra account."
                       : authState?.workerGateway
                         ? "Saved to your Yantra account. Sign in on another device to see the same servers."
                         : "Saved in this browser only. Sign in to sync across devices, or export a backup from Settings."}
                   </p>
-                  <p className="font-body text-body-sm text-light-on-surface-variant">
-                    Connected means the tools are live &middot; Needs attention means the last attempt
-                    failed and the reason is on the card &middot; Not connected means saved but idle.
+                  <p className="font-body text-body-sm text-muted-foreground">
+                    Connected means the tools are live &middot; Needs attention means the last
+                    attempt failed and the reason is on the card &middot; Not connected means saved
+                    but idle.
                   </p>
                 </div>
               )}
 
               {filteredServers.length === 0 ? (
                 <div className="p-8 text-center">
-                  <Plug className="mx-auto h-8 w-8 text-light-outline" aria-hidden="true" />
-                  <p className="mt-3 font-title text-title-md text-light-on-surface">
+                  <Plug className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
+                  <p className="mt-3 font-title text-title-md text-foreground">
                     {servers.length === 0
                       ? "No MCP servers added yet"
                       : "No servers match this filter"}
                   </p>
-                  <p className="mt-1 font-body text-body-sm text-light-on-surface-variant">
+                  <p className="mt-1 font-body text-body-sm text-muted-foreground">
                     {servers.length === 0
                       ? "Pick a template from the catalog below or add any custom remote MCP URL."
                       : "Try a different name, URL, or status filter."}
                   </p>
                   {servers.length === 0 && (
-                    <button
+                    <Button
                       type="button"
                       onClick={() => openNewModal()}
-                      className="mt-4 inline-flex items-center gap-1.5 rounded bg-light-primary px-3.5 py-1.5 font-label text-label-lg text-light-on-primary hover:bg-light-primary-container"
+                      className="mt-4 gap-1.5 px-3.5 py-1.5 font-label text-label-lg"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       Add Your First MCP
-                    </button>
+                    </Button>
                   )}
                 </div>
               ) : (
@@ -2393,7 +2583,7 @@ export default function McpHubPage() {
                   <section
                     ref={serverListRef}
                     aria-label="MCP servers list"
-                    className="flex max-h-[400px] snap-y snap-mandatory flex-col divide-y divide-light-outline-variant overflow-y-auto overscroll-contain scroll-smooth"
+                    className="flex max-h-[400px] snap-y snap-mandatory flex-col divide-y divide-border overflow-y-auto overscroll-contain scroll-smooth"
                   >
                     {filteredServers.map((server) => {
                       const isSelected = server.id === selectedServerId;
@@ -2415,13 +2605,14 @@ export default function McpHubPage() {
                           key={server.id}
                           className={`snap-start shrink-0 p-gutter-lg transition-colors ${
                             isSelected
-                              ? "border-l-2 border-light-primary bg-light-primary/5"
-                              : "bg-light-surface-container-lowest hover:bg-light-surface-container-low"
+                              ? "border-l-2 border-primary bg-primary/5"
+                              : "bg-card hover:bg-muted/50"
                           }`}
                         >
                           <div className="flex items-start justify-between gap-gutter-sm">
-                            <button
+                            <Button
                               type="button"
+                              variant="ghost"
                               aria-pressed={isSelected}
                               onClick={() => {
                                 setSelectedServerId(server.id);
@@ -2429,12 +2620,12 @@ export default function McpHubPage() {
                                 setToolArgDrafts({});
                                 setToolOutput(null);
                               }}
-                              className="flex min-w-0 flex-1 items-center gap-gutter-md text-left"
+                              className="h-auto min-w-0 flex-1 items-center justify-start gap-gutter-md whitespace-normal rounded p-0 text-left font-normal hover:bg-transparent"
                             >
                               <McpIcon
                                 name={server.name}
                                 size={36}
-                                className="border border-light-outline-variant"
+                                className="border border-border"
                                 candidates={iconCandidates({
                                   url: server.url,
                                   serverIcons: server.serverInfo?.icons,
@@ -2442,10 +2633,10 @@ export default function McpHubPage() {
                                 })}
                               />
                               <span className="min-w-0 flex-1">
-                                <span className="block truncate font-title text-title-md text-light-on-surface">
+                                <span className="block truncate font-title text-title-md text-foreground">
                                   {server.name}
                                 </span>
-                                <span className="block truncate font-mono text-mono-sm text-light-on-surface-variant">
+                                <span className="block truncate font-mono text-mono-sm text-muted-foreground">
                                   {server.url}
                                 </span>
                                 <span className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -2455,77 +2646,84 @@ export default function McpHubPage() {
                                   >
                                     {authDisplay.shortLabel}
                                   </span>
-                                  <span
+                                  <Badge
+                                    variant="secondary"
                                     title="MCP transport - how the hub talks to this server"
-                                    className="rounded bg-light-surface-container px-1.5 py-0.5 font-label text-label-sm font-medium text-light-on-surface-variant"
+                                    className="rounded px-1.5 py-0.5 font-label text-label-sm"
                                   >
                                     {server.transport === "sse" ? "SSE" : "HTTP"}
-                                  </span>
+                                  </Badge>
                                   {expiryNote && (
-                                    <span
-                                      title={expiryNote.title}
-                                      className={`rounded border px-1.5 py-0.5 font-label text-label-sm font-medium ${
+                                    <Badge
+                                      variant={
                                         expiryNote.tone === "error"
-                                          ? "border-light-error/30 bg-light-error-container text-light-on-error-container"
+                                          ? "destructive"
                                           : expiryNote.tone === "warning"
-                                            ? "border-warning/30 bg-warning-container text-on-warning-container"
-                                            : "border-light-outline-variant bg-light-surface-container text-light-on-surface-variant"
-                                      }`}
+                                            ? "warning"
+                                            : "secondary"
+                                      }
+                                      title={expiryNote.title}
+                                      className="rounded px-1.5 py-0.5 font-label text-label-sm"
                                     >
                                       {expiryNote.label}
-                                    </span>
+                                    </Badge>
                                   )}
                                 </span>
                               </span>
-                            </button>
-                            <span
+                            </Button>
+                            <Badge
                               role="status"
-                              title={statusNote.title}
-                              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-gutter-sm py-0.5 font-label text-label-sm ${
+                              variant={
                                 isConnected
-                                  ? "bg-success-container text-on-success-container"
+                                  ? "success"
                                   : isConnecting
-                                    ? "bg-warning-container text-on-warning-container"
+                                    ? "warning"
                                     : isError
-                                      ? "bg-light-error-container text-light-on-error-container"
-                                      : "bg-light-surface-container text-light-on-surface-variant"
-                              }`}
+                                      ? "destructive"
+                                      : "secondary"
+                              }
+                              title={statusNote.title}
+                              className="shrink-0 gap-1.5 rounded-full px-gutter-sm py-0.5 font-label text-label-sm"
                             >
                               <span
-                                className={`h-1.5 w-1.5 rounded-full ${
+                                className={cn(
+                                  "h-1.5 w-1.5 rounded-full",
                                   isConnected
                                     ? "bg-success"
                                     : isConnecting
                                       ? "bg-warning"
                                       : isError
-                                        ? "bg-light-error"
-                                        : "bg-light-outline"
-                                }`}
+                                        ? "bg-destructive"
+                                        : "bg-muted-foreground",
+                                )}
                                 aria-hidden="true"
                               />
                               {statusNote.label}
-                            </span>
+                            </Badge>
                           </div>
 
                           {server.lastError && (
-                            <div className="mt-2 rounded bg-light-error-container px-2.5 py-1.5 text-xs text-light-on-error-container">
+                            <Alert variant="destructive" className="mt-2 px-2.5 py-1.5 font-normal">
                               <p>{server.lastError}</p>
                               {(server.authType === "oauth" ||
                                 /\b401\b|oauth|unauthorized/i.test(server.lastError)) && (
-                                <button
+                                <Button
                                   type="button"
+                                  variant="link"
+                                  size="sm"
                                   onClick={() => void startMcpOAuth(server)}
-                                  className="mt-1 inline-flex items-center font-label text-label-sm font-medium text-light-primary underline"
+                                  className="mt-1 h-auto items-center p-0 font-label text-label-sm"
                                 >
                                   Connect with OAuth 2.1 &rarr;
-                                </button>
+                                </Button>
                               )}
-                            </div>
+                            </Alert>
                           )}
 
                           <div className="mt-gutter-sm flex items-center justify-between gap-gutter-sm pl-12">
-                            <span className="truncate font-body text-body-sm text-light-on-surface-variant tabular-nums">
-                              {server.tools.length} tools &middot; {server.resources.length} resources
+                            <span className="truncate font-body text-body-sm text-muted-foreground tabular-nums">
+                              {server.tools.length} tools &middot; {server.resources.length}{" "}
+                              resources
                             </span>
                             <div className="flex shrink-0 items-center gap-gutter-xs">
                               {catalogDocsUrl && (
@@ -2534,70 +2732,81 @@ export default function McpHubPage() {
                                   target="_blank"
                                   rel="noreferrer"
                                   aria-label={`Official documentation for ${server.name}`}
-                                  className="inline-flex h-7 items-center rounded px-1.5 font-label text-label-sm text-light-primary underline-offset-2 hover:underline"
+                                  className="inline-flex h-7 items-center rounded px-1.5 font-label text-label-sm text-primary underline-offset-2 hover:underline"
                                 >
                                   Docs
                                 </a>
                               )}
                               {!server.cloudManaged && (
-                                <button
+                                <Button
                                   type="button"
+                                  variant="ghost"
+                                  size="icon"
                                   onClick={() => openEditModal(server)}
                                   aria-label={`Edit ${server.name}`}
                                   title="Edit"
-                                  className="inline-flex h-7 w-7 items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
+                                  className="h-7 w-7"
                                 >
                                   <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                </button>
+                                </Button>
                               )}
                               {confirmDeleteId === server.id ? (
                                 <div className="flex items-center gap-1">
-                                  <button
+                                  <Button
                                     type="button"
+                                    variant="destructive"
+                                    size="sm"
                                     onClick={() => {
                                       setConfirmDeleteId(null);
                                       void handleDeleteServer(server.id);
                                     }}
-                                    className="inline-flex h-7 items-center rounded bg-light-error-container px-2 font-label text-label-sm font-medium text-light-on-error-container"
+                                    className="h-7 px-2 font-label text-label-sm"
                                   >
                                     Remove
-                                  </button>
-                                  <button
+                                  </Button>
+                                  <Button
                                     type="button"
+                                    variant="ghost"
+                                    size="sm"
                                     onClick={() => setConfirmDeleteId(null)}
-                                    className="inline-flex h-7 items-center rounded px-2 font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface"
+                                    className="h-7 px-2 font-label text-label-sm"
                                   >
                                     Cancel
-                                  </button>
+                                  </Button>
                                 </div>
                               ) : (
-                                <button
+                                <Button
                                   type="button"
+                                  variant="ghost"
+                                  size="icon"
                                   onClick={() => setConfirmDeleteId(server.id)}
                                   aria-label={`Remove ${server.name}`}
                                   title="Remove"
-                                  className="inline-flex h-7 w-7 items-center justify-center rounded text-light-on-surface-variant hover:bg-light-error-container hover:text-light-error"
+                                  className="h-7 w-7 hover:bg-destructive/10 hover:text-destructive"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                </button>
+                                </Button>
                               )}
                               {isConnected ? (
-                                <button
+                                <Button
                                   type="button"
+                                  variant="outline"
+                                  size="sm"
                                   onClick={() => handleDisconnect(server)}
-                                  className="ml-1 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-1 font-label text-label-sm text-light-on-surface-variant hover:border-light-primary hover:text-light-primary"
+                                  className="ml-1 h-7 px-gutter-md py-1 font-label text-label-sm"
                                 >
                                   Disconnect
-                                </button>
+                                </Button>
                               ) : (
-                                <button
+                                <Button
                                   type="button"
+                                  size="sm"
                                   onClick={() => handleConnect(server)}
                                   disabled={isConnecting}
-                                  className="ml-1 rounded bg-light-primary px-gutter-md py-1 font-label text-label-sm text-light-on-primary hover:bg-light-primary-container disabled:opacity-50"
+                                  className="ml-1 h-7 px-gutter-md py-1 font-label text-label-sm"
                                 >
                                   {isConnecting ? "Connecting..." : "Connect"}
-                                </button>
+                                </Button>
                               )}
                             </div>
                           </div>
@@ -2605,32 +2814,36 @@ export default function McpHubPage() {
                       );
                     })}
                   </section>
-                  <div className="flex items-center justify-between gap-gutter-md border-t border-light-outline-variant bg-light-surface-container-low px-gutter-lg py-gutter-sm">
-                    <span className="font-body text-body-sm text-light-on-surface-variant tabular-nums">
+                  <div className="flex items-center justify-between gap-gutter-md border-t border-border bg-muted/50 px-gutter-lg py-gutter-sm">
+                    <span className="font-body text-body-sm text-muted-foreground tabular-nums">
                       Showing 1&ndash;{Math.min(3, filteredServers.length)} of{" "}
                       {filteredServers.length}
                     </span>
                     <div className="flex items-center gap-gutter-xs">
-                      <button
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="icon"
                         aria-label="Scroll up one MCP server"
                         onClick={() =>
                           serverListRef.current?.scrollBy({ top: -150, behavior: "smooth" })
                         }
-                        className="inline-flex h-8 w-8 items-center justify-center rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-primary"
+                        className="h-8 w-8"
                       >
                         <span aria-hidden="true">&uarr;</span>
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="icon"
                         aria-label="Scroll down one MCP server"
                         onClick={() =>
                           serverListRef.current?.scrollBy({ top: 150, behavior: "smooth" })
                         }
-                        className="inline-flex h-8 w-8 items-center justify-center rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary"
+                        className="h-8 w-8 text-primary"
                       >
                         <span aria-hidden="true">&darr;</span>
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </>
@@ -2638,557 +2851,570 @@ export default function McpHubPage() {
             </div>
           </div>
 
-          <article className="overflow-hidden rounded border border-light-outline-variant bg-light-surface-container-lowest p-5 lg:col-span-7">
-              {!selectedServer ? (
-                <div className="py-16 text-center">
-                  <Terminal className="mx-auto h-8 w-8 text-light-outline" />
-                  <p className="mt-3 text-sm font-medium text-light-on-surface">
-                    Select an MCP server to inspect
-                  </p>
-                  <p className="mt-1 text-xs text-light-on-surface-variant">
-                    Connect to a server to browse its tools, resources, and prompts.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="-mx-5 -mt-5 mb-4 flex flex-wrap items-center justify-between gap-gutter-md border-b border-light-outline-variant bg-light-surface-container-low px-gutter-xl py-gutter-lg">
-                    <div className="flex min-w-0 flex-1 items-center gap-gutter-md">
-                      <span
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded border border-light-outline-variant bg-light-surface-container-lowest font-headline text-headline-md text-light-primary"
-                        aria-hidden="true"
-                      >
-                        {selectedServer.name.charAt(0).toUpperCase()}
-                      </span>
-                      <div className="flex min-w-0 flex-col gap-0.5">
-                        <div className="flex flex-wrap items-center gap-gutter-sm">
-                          <h3 className="truncate font-headline text-headline-md text-light-on-surface">
-                            {selectedServer.name}
-                          </h3>
+          <article className="overflow-hidden rounded-lg border border-border bg-card p-5 text-card-foreground shadow-sm lg:col-span-7">
+            {!selectedServer ? (
+              <div className="py-16 text-center">
+                <Terminal className="mx-auto h-8 w-8 text-muted-foreground" />
+                <p className="mt-3 text-sm font-medium text-foreground">
+                  Select an MCP server to inspect
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Connect to a server to browse its tools, resources, and prompts.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="-mx-5 -mt-5 mb-4 flex flex-wrap items-center justify-between gap-gutter-md border-b border-border bg-muted/50 px-gutter-xl py-gutter-lg">
+                  <div className="flex min-w-0 flex-1 items-center gap-gutter-md">
+                    <span
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded border border-border bg-card font-headline text-headline-md text-primary"
+                      aria-hidden="true"
+                    >
+                      {selectedServer.name.charAt(0).toUpperCase()}
+                    </span>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <div className="flex flex-wrap items-center gap-gutter-sm">
+                        <h3 className="truncate font-headline text-headline-md text-foreground">
+                          {selectedServer.name}
+                        </h3>
+                        <Badge
+                          role="status"
+                          variant={
+                            selectedServer.status === "connected"
+                              ? "success"
+                              : selectedServer.status === "error"
+                                ? "destructive"
+                                : selectedServer.status === "connecting"
+                                  ? "warning"
+                                  : "secondary"
+                          }
+                          className="shrink-0 gap-1.5 rounded-full px-gutter-sm py-0.5 font-label text-label-sm"
+                        >
                           <span
-                            role="status"
-                            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-gutter-sm py-0.5 font-label text-label-sm ${
+                            className={cn(
+                              "h-1.5 w-1.5 rounded-full",
                               selectedServer.status === "connected"
-                                ? "bg-success-container text-on-success-container"
+                                ? "bg-success"
                                 : selectedServer.status === "error"
-                                  ? "bg-light-error-container text-light-on-error-container"
+                                  ? "bg-destructive"
                                   : selectedServer.status === "connecting"
-                                    ? "bg-warning-container text-on-warning-container"
-                                    : "bg-light-surface-container text-light-on-surface-variant"
-                            }`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                selectedServer.status === "connected"
-                                  ? "bg-success"
-                                  : selectedServer.status === "error"
-                                    ? "bg-light-error"
-                                    : selectedServer.status === "connecting"
-                                      ? "bg-warning"
-                                      : "bg-light-outline"
-                              }`}
-                              aria-hidden="true"
-                            />
-                            {selectedServer.status === "disconnected" &&
-                            selectedServer.authType === "oauth"
-                              ? "auth required"
-                              : selectedServer.status}
-                          </span>
-                          <span
-                            title={getAuthDisplay(selectedServer.authType).description}
-                            className={`rounded border px-1.5 py-0.5 text-label-sm font-medium ${getAuthDisplay(selectedServer.authType).badgeClass}`}
-                          >
-                            {getAuthDisplay(selectedServer.authType).shortLabel}
-                          </span>
-                        </div>
-                        <p className="truncate font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
-                          {selectedServer.serverInfo?.name
-                            ? `${selectedServer.serverInfo.name} v${selectedServer.serverInfo.version ?? "?"} · Protocol ${selectedServer.serverInfo.protocolVersion ?? "MCP"}`
-                            : selectedServer.url}
-                          {" · "}
-                          {selectedServer.tools.length} tools
-                        </p>
+                                    ? "bg-warning"
+                                    : "bg-muted-foreground",
+                            )}
+                            aria-hidden="true"
+                          />
+                          {selectedServer.status === "disconnected" &&
+                          selectedServer.authType === "oauth"
+                            ? "auth required"
+                            : selectedServer.status}
+                        </Badge>
+                        <span
+                          title={getAuthDisplay(selectedServer.authType).description}
+                          className={`rounded border px-1.5 py-0.5 text-label-sm font-medium ${getAuthDisplay(selectedServer.authType).badgeClass}`}
+                        >
+                          {getAuthDisplay(selectedServer.authType).shortLabel}
+                        </span>
                       </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {selectedServer.status === "connected" ? (
-                        <button
-                          type="button"
-                          onClick={() => handleDisconnect(selectedServer)}
-                          className="inline-flex items-center gap-1.5 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-1 font-label text-label-sm text-light-on-surface hover:border-light-error/30 hover:bg-light-error-container hover:text-light-on-error-container"
-                        >
-                          <Unplug className="h-3.5 w-3.5" aria-hidden="true" />
-                          Disconnect
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleConnect(selectedServer)}
-                          className="inline-flex items-center gap-1.5 rounded bg-light-primary px-gutter-md py-1 font-label text-label-sm text-light-on-primary hover:bg-light-primary-container"
-                        >
-                          <Plug className="h-3.5 w-3.5" aria-hidden="true" />
-                          Connect
-                        </button>
-                      )}
+                      <p className="truncate font-mono text-mono-sm text-muted-foreground tabular-nums">
+                        {selectedServer.serverInfo?.name
+                          ? `${selectedServer.serverInfo.name} v${selectedServer.serverInfo.version ?? "?"} · Protocol ${selectedServer.serverInfo.protocolVersion ?? "MCP"}`
+                          : selectedServer.url}
+                        {" · "}
+                        {selectedServer.tools.length} tools
+                      </p>
                     </div>
                   </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div
-                      role="tablist"
-                      aria-label="Server capabilities"
-                      className="flex items-center gap-gutter-xl overflow-x-auto border-b border-light-outline-variant"
-                    >
-                      {(["tools", "resources", "prompts", "skills"] as const).map(
-                        (tab, idx, all) => (
-                        <button
-                          ref={(el) => {
-                            tabRefs.current[tab] = el;
-                          }}
-                          id={`${tabListId}-${tab}`}
-                          type="button"
-                          role="tab"
-                          aria-selected={activeTab === tab}
-                          tabIndex={activeTab === tab ? 0 : -1}
-                          key={tab}
-                          onClick={() => setActiveTab(tab)}
-                          onKeyDown={(e) => {
-                            if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-                              e.preventDefault();
-                              const delta = e.key === "ArrowRight" ? 1 : -1;
-                              const nextTab = all[(idx + delta + all.length) % all.length];
-                              setActiveTab(nextTab);
-                              tabRefs.current[nextTab]?.focus();
-                            }
-                          }}
-                          className={`shrink-0 border-b-2 pb-gutter-sm font-label text-label-lg capitalize tabular-nums transition-colors duration-state-change ease-state-change ${
-                            activeTab === tab
-                              ? "border-light-primary text-light-primary"
-                              : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
-                          }`}
-                        >
-                          {tab} (
-                          {tab === "tools"
-                            ? selectedServer.tools.length
-                            : tab === "resources"
-                              ? selectedServer.resources.length
-                              : tab === "skills"
-                                ? selectedServerSkills.length
-                                : selectedServer.prompts.length}
-                          )
-                        </button>
-                        ),
-                      )}
-                    </div>
-
-                    {activeTab === "tools" && (
-                      <div className="relative w-full sm:w-52">
-                        <Search
-                          className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-light-outline"
-                          aria-hidden="true"
-                        />
-                        <input
-                          type="text"
-                          aria-label="Filter tools"
-                          value={toolSearch}
-                          onChange={(e) => setToolSearch(e.target.value)}
-                          placeholder="Filter tools..."
-                          className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest py-1.5 pl-8 pr-3 text-xs text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none"
-                        />
-                      </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {selectedServer.status === "connected" ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleDisconnect(selectedServer)}
+                        className="gap-1.5 px-gutter-md py-1 font-label text-label-sm hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                      >
+                        <Unplug className="h-3.5 w-3.5" aria-hidden="true" />
+                        Disconnect
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => handleConnect(selectedServer)}
+                        className="gap-1.5 px-gutter-md py-1 font-label text-label-sm"
+                      >
+                        <Plug className="h-3.5 w-3.5" aria-hidden="true" />
+                        Connect
+                      </Button>
                     )}
                   </div>
+                </div>
 
-                  {selectedServer.status !== "connected" ? (
-                    <div className="flex flex-col items-center gap-gutter-md rounded border border-light-outline-variant bg-light-surface-container-low p-gutter-2xl text-center">
-                      <span
-                        className="flex h-12 w-12 items-center justify-center rounded-full bg-light-secondary-container text-light-primary"
-                        aria-hidden="true"
-                      >
-                        <Plug className="h-5 w-5" />
-                      </span>
-                      <div className="flex max-w-lg flex-col items-center gap-gutter-xs">
-                        <p className="font-title text-title-md text-light-on-surface">
-                          Connect {selectedServer.name} to stream tools
-                        </p>
-                        <p className="font-body text-body-sm text-light-on-surface-variant">
-                          {selectedServer.authType === "oauth"
-                            ? "OAuth authorization is pending. Authorize access to stream its tool definitions into your Unified Endpoint."
-                            : "Connect this server to load its tools, resources, prompts, and attached skills."}
-                        </p>
-                      </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div
+                    role="tablist"
+                    aria-label="Server capabilities"
+                    className="flex items-center gap-gutter-xl overflow-x-auto border-b border-border"
+                  >
+                    {(["tools", "resources", "prompts", "skills"] as const).map((tab, idx, all) => (
                       <button
+                        ref={(el) => {
+                          tabRefs.current[tab] = el;
+                        }}
+                        id={`${tabListId}-${tab}`}
                         type="button"
-                        onClick={() =>
-                          selectedServer.authType === "oauth"
-                            ? startMcpOAuth(selectedServer)
-                            : handleConnect(selectedServer)
-                        }
-                        className="inline-flex items-center gap-1.5 rounded bg-light-primary px-gutter-lg py-gutter-xs font-label text-label-lg text-light-on-primary hover:bg-light-primary-container"
+                        role="tab"
+                        aria-selected={activeTab === tab}
+                        tabIndex={activeTab === tab ? 0 : -1}
+                        key={tab}
+                        onClick={() => setActiveTab(tab)}
+                        onKeyDown={(e) => {
+                          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                            e.preventDefault();
+                            const delta = e.key === "ArrowRight" ? 1 : -1;
+                            const nextTab = all[(idx + delta + all.length) % all.length];
+                            setActiveTab(nextTab);
+                            tabRefs.current[nextTab]?.focus();
+                          }
+                        }}
+                        className={`shrink-0 border-b-2 pb-gutter-sm font-label text-label-lg capitalize tabular-nums transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                          activeTab === tab
+                            ? "border-primary text-primary"
+                            : "border-transparent text-muted-foreground hover:text-foreground"
+                        }`}
                       >
-                        {selectedServer.authType === "oauth"
-                          ? "Authorize with OAuth"
-                          : "Connect Server"}
+                        {tab} (
+                        {tab === "tools"
+                          ? selectedServer.tools.length
+                          : tab === "resources"
+                            ? selectedServer.resources.length
+                            : tab === "skills"
+                              ? selectedServerSkills.length
+                              : selectedServer.prompts.length}
+                        )
                       </button>
-                    </div>
-                  ) : (
-                    <div role="tabpanel" aria-labelledby={`${tabListId}-${activeTab}`}>
-                      {activeTab === "tools" ? (
-                        <div className="grid gap-4 md:grid-cols-2">
-                          <div className="max-h-[260px] space-y-2 overflow-y-auto overscroll-contain pr-1">
-                            {filteredTools.length === 0 ? (
-                              <p className="py-6 text-center text-xs text-light-on-surface-variant">
-                                No tools found.
-                              </p>
-                            ) : (
-                              <>
-                                {visibleTools.map((tool) => (
-                                  <button
-                                    type="button"
-                                    key={tool.name}
-                                    onClick={() => {
-                                      setSelectedTool(tool);
-                                      setToolArgsInput("{}");
-                                      setToolArgDrafts({});
-                                      setToolOutput(null);
-                                    }}
-                                    className={`w-full rounded border p-3 text-left transition ${
-                                      selectedTool?.name === tool.name
-                                        ? "border-light-primary bg-light-primary/5"
-                                        : "border-light-outline-variant bg-light-surface-container-lowest hover:border-light-outline"
-                                    }`}
-                                  >
-                                    <p className="flex flex-wrap items-center gap-1.5 font-mono text-xs font-semibold text-light-primary">
-                                      {tool.name}
-                                      {isDestructiveTool(tool.name) && (
-                                        <span
-                                          title="This tool changes or removes data. Check the arguments before running it."
-                                          className="rounded border border-light-error/30 bg-light-error-container px-1.5 py-0.5 font-sans text-[10px] font-medium text-light-on-error-container"
-                                        >
-                                          Destructive
-                                        </span>
-                                      )}
-                                    </p>
-                                    {tool.description && (
-                                      <p className="mt-1 line-clamp-2 text-xs text-light-on-surface-variant">
-                                        {tool.description}
-                                      </p>
-                                    )}
-                                  </button>
-                                ))}
-                                {visibleToolCount < filteredTools.length && (
-                                  <div ref={toolsSentinelRef} className="pt-1 text-center">
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setVisibleToolCount((c) =>
-                                          Math.min(c + TOOLS_PAGE_SIZE, filteredTools.length),
-                                        )
-                                      }
-                                      className="w-full rounded border border-light-outline-variant bg-light-surface-container-low px-3 py-1.5 text-xs font-medium text-light-on-surface hover:bg-light-surface-container"
-                                    >
-                                      Show more tools ({filteredTools.length - visibleToolCount}{" "}
-                                      remaining)
-                                    </button>
-                                  </div>
-                                )}
-                              </>
-                            )}
-                          </div>
+                    ))}
+                  </div>
 
-                          <div className="rounded border border-light-outline-variant bg-light-surface-container-low/70 p-3.5">
-                            {!selectedTool ? (
-                              <p className="py-12 text-center text-xs text-light-on-surface-variant">
-                                Select a tool to inspect its schema and test it.
-                              </p>
-                            ) : (
-                              <div className="space-y-3">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="font-mono text-xs font-semibold text-light-on-surface">
-                                    {selectedTool.name}
-                                  </span>
-                                  <div className="flex items-center gap-2">
-                                    {selectedToolSchemaProps.length > 0 && (
-                                      <button
-                                        type="button"
-                                        onClick={() => setUseAdvancedJsonArgs((v) => !v)}
-                                        className="text-[11px] font-medium text-light-primary hover:underline"
-                                      >
-                                        {useAdvancedJsonArgs ? "Simple Form" : "Advanced JSON"}
-                                      </button>
-                                    )}
-                                    <button
-                                      type="button"
-                                      onClick={handleRunTool}
-                                      disabled={toolRunning}
-                                      className="inline-flex items-center gap-1 rounded bg-success px-2.5 py-1 text-xs font-medium text-on-success hover:bg-success/90 disabled:opacity-50"
-                                    >
-                                      <Play className="h-3 w-3" />
-                                      {toolRunning ? "Running..." : "Run"}
-                                    </button>
-                                  </div>
-                                </div>
-
-                                {matchingSkillsForSelection.length > 0 && (
-                                  <div className="rounded border border-light-primary/20 bg-light-primary/5 p-2 text-[11px] text-light-primary">
-                                    <p className="font-semibold">
-                                      Suggested Skills for this MCP / Tool:
-                                    </p>
-                                    <ul className="mt-1 space-y-1">
-                                      {matchingSkillsForSelection.map((sk) => (
-                                        <li key={sk.id}>
-                                          <span className="font-medium">{sk.name}</span>{" "}
-                                          <span className="rounded bg-light-surface-container-lowest px-1 py-0.5 text-[10px] uppercase text-light-primary">
-                                            {sk.tier}
-                                          </span>
-                                          {sk.instructions && (
-                                            <span className="text-light-primary">
-                                              {" "}
-                                              — {sk.instructions.slice(0, 90)}
-                                            </span>
-                                          )}
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  </div>
-                                )}
-
-                                {selectedTool.inputSchema && (
-                                  <details className="rounded border border-light-outline-variant bg-light-surface-container-lowest p-2 text-[11px]">
-                                    <summary className="cursor-pointer font-medium text-light-on-surface">
-                                      Technical Input Schema
-                                    </summary>
-                                    <pre className="mt-2 max-h-36 overflow-auto text-light-on-surface-variant">
-                                      {JSON.stringify(selectedTool.inputSchema, null, 2)}
-                                    </pre>
-                                  </details>
-                                )}
-
-                                {!useAdvancedJsonArgs && selectedToolSchemaProps.length > 0 ? (
-                                  <div className="space-y-2.5">
-                                    {selectedToolSchemaProps.map((field) => {
-                                      const rawVal = parsedToolArgsObject[field.key];
-                                      return (
-                                        <div key={field.key}>
-                                          <label
-                                            htmlFor={`tool-arg-${field.key}`}
-                                            className="mb-1 block text-[11px] font-medium text-light-on-surface"
-                                          >
-                                            {field.key}
-                                            {field.required && (
-                                              <span className="ml-1 text-light-error">*</span>
-                                            )}
-                                          </label>
-                                          {field.type === "boolean" ? (
-                                            <label className="inline-flex items-center gap-2 text-xs text-light-on-surface">
-                                              <input
-                                                id={`tool-arg-${field.key}`}
-                                                type="checkbox"
-                                                checked={Boolean(rawVal)}
-                                                onChange={(e) =>
-                                                  updateToolArgField(field.key, e.target.checked)
-                                                }
-                                                className="rounded border-light-outline text-light-primary"
-                                              />
-                                              {field.description || "Enable"}
-                                            </label>
-                                          ) : (
-                                            <input
-                                              id={`tool-arg-${field.key}`}
-                                              type={
-                                                field.type === "number" || field.type === "integer"
-                                                  ? "number"
-                                                  : "text"
-                                              }
-                                              step={field.type === "integer" ? "1" : "any"}
-                                              value={
-                                                toolArgDrafts[field.key] !== undefined
-                                                  ? toolArgDrafts[field.key]
-                                                  : rawVal === undefined || rawVal === null
-                                                    ? ""
-                                                    : typeof rawVal === "object"
-                                                      ? JSON.stringify(rawVal)
-                                                      : String(rawVal)
-                                              }
-                                              onChange={(e) => {
-                                                const v = e.target.value;
-                                                if (
-                                                  field.type === "number" ||
-                                                  field.type === "integer"
-                                                ) {
-                                                  setToolArgDrafts((d) => ({
-                                                    ...d,
-                                                    [field.key]: v,
-                                                  }));
-                                                  if (v === "") {
-                                                    updateToolArgField(field.key, undefined);
-                                                  } else if (
-                                                    v !== "-" &&
-                                                    !v.endsWith(".") &&
-                                                    Number.isFinite(Number(v))
-                                                  ) {
-                                                    updateToolArgField(field.key, Number(v));
-                                                  }
-                                                } else if (
-                                                  field.type === "object" ||
-                                                  field.type === "array"
-                                                ) {
-                                                  setToolArgDrafts((d) => ({
-                                                    ...d,
-                                                    [field.key]: v,
-                                                  }));
-                                                  if (v.trim() === "") {
-                                                    updateToolArgField(field.key, undefined);
-                                                  } else {
-                                                    try {
-                                                      updateToolArgField(field.key, JSON.parse(v));
-                                                    } catch {
-                                                      // keep draft text until valid JSON
-                                                    }
-                                                  }
-                                                } else {
-                                                  updateToolArgField(field.key, v);
-                                                }
-                                              }}
-                                              placeholder={
-                                                field.description || `Enter ${field.key}...`
-                                              }
-                                              className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-2.5 py-1.5 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
-                                            />
-                                          )}
-                                          {field.description && field.type !== "boolean" && (
-                                            <p className="mt-0.5 text-[10px] text-light-on-surface-variant">
-                                              {field.description}
-                                            </p>
-                                          )}
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-                                ) : (
-                                  <div>
-                                    <label
-                                      htmlFor="tool-args-json"
-                                      className="mb-1 block text-[11px] font-medium text-light-on-surface-variant"
-                                    >
-                                      Arguments (JSON)
-                                    </label>
-                                    <textarea
-                                      id="tool-args-json"
-                                      rows={4}
-                                      value={toolArgsInput}
-                                      onChange={(e) => setToolArgsInput(e.target.value)}
-                                      className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest p-2 font-mono text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
-                                    />
-                                  </div>
-                                )}
-
-                                {toolOutput && (
-                                  <div role="status" aria-live="polite">
-                                    <p className="mb-1 block text-[11px] font-medium text-light-on-surface-variant">
-                                      Result
-                                    </p>
-                                    <pre className="max-h-44 overflow-auto rounded border border-light-outline-variant bg-light-surface-container-lowest p-2 font-mono text-[11px] text-on-success-container">
-                                      {toolOutput}
-                                    </pre>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      ) : activeTab === "resources" ? (
-                        <div className="max-h-[280px] space-y-2 overflow-y-auto overscroll-contain pr-1">
-                          {selectedServer.resources.length === 0 ? (
-                            <p className="py-6 text-center text-xs text-light-on-surface-variant">
-                              No resources advertised by this server.
-                            </p>
-                          ) : (
-                            selectedServer.resources.map((res) => (
-                              <div
-                                key={res.uri}
-                                className="rounded border border-light-outline-variant bg-light-surface-container-lowest p-3"
-                              >
-                                <p className="text-xs font-semibold text-light-on-surface">
-                                  {res.name}
-                                </p>
-                                <p className="mt-0.5 font-mono text-[11px] text-light-primary">
-                                  {res.uri}
-                                </p>
-                                {res.description && (
-                                  <p className="mt-1 text-xs text-light-on-surface-variant">
-                                    {res.description}
-                                  </p>
-                                )}
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      ) : activeTab === "skills" ? (
-                        <div className="max-h-[280px] space-y-2 overflow-y-auto overscroll-contain pr-1">
-                          {selectedServerSkills.length === 0 ? (
-                            <p className="py-6 text-center text-xs text-light-on-surface-variant">
-                              No skills attached to this server yet.
-                            </p>
-                          ) : (
-                            selectedServerSkills.map((skill) => (
-                              <div
-                                key={skill.id}
-                                className="rounded border border-light-outline-variant bg-light-surface-container-lowest p-3"
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <p className="font-title text-title-md text-light-on-surface">
-                                    {skill.name}
-                                  </p>
-                                  <span className="rounded-full border border-light-secondary-container bg-light-secondary-container px-2 py-0.5 font-label text-label-sm uppercase text-light-on-secondary-container">
-                                    {skill.tier}
-                                  </span>
-                                </div>
-                                {skill.description && (
-                                  <p className="mt-1 text-body-sm text-light-on-surface-variant">
-                                    {skill.description}
-                                  </p>
-                                )}
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      ) : (
-                        <div className="space-y-2">
-                          {selectedServer.prompts.length === 0 ? (
-                            <p className="py-6 text-center text-xs text-light-on-surface-variant">
-                              No prompts advertised by this server.
-                            </p>
-                          ) : (
-                            selectedServer.prompts.map((prompt) => (
-                              <div
-                                key={prompt.name}
-                                className="rounded border border-light-outline-variant bg-light-surface-container-lowest p-3"
-                              >
-                                <p className="font-mono text-xs font-semibold text-light-primary">
-                                  {prompt.name}
-                                </p>
-                                {prompt.description && (
-                                  <p className="mt-1 text-xs text-light-on-surface-variant">
-                                    {prompt.description}
-                                  </p>
-                                )}
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      )}
+                  {activeTab === "tools" && (
+                    <div className="relative w-full sm:w-52">
+                      <Search
+                        className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                      <Input
+                        type="text"
+                        aria-label="Filter tools"
+                        value={toolSearch}
+                        onChange={(e) => setToolSearch(e.target.value)}
+                        placeholder="Filter tools..."
+                        className="h-auto py-1.5 pl-8 pr-3 text-xs"
+                      />
                     </div>
                   )}
                 </div>
-              )}
+
+                {selectedServer.status !== "connected" ? (
+                  <div className="flex flex-col items-center gap-gutter-md rounded border border-border bg-muted/50 p-gutter-2xl text-center">
+                    <span
+                      className="flex h-12 w-12 items-center justify-center rounded-full bg-secondary text-primary"
+                      aria-hidden="true"
+                    >
+                      <Plug className="h-5 w-5" />
+                    </span>
+                    <div className="flex max-w-lg flex-col items-center gap-gutter-xs">
+                      <p className="font-title text-title-md text-foreground">
+                        Connect {selectedServer.name} to stream tools
+                      </p>
+                      <p className="font-body text-body-sm text-muted-foreground">
+                        {selectedServer.authType === "oauth"
+                          ? "OAuth authorization is pending. Authorize access to stream its tool definitions into your Unified Endpoint."
+                          : "Connect this server to load its tools, resources, prompts, and attached skills."}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      onClick={() =>
+                        selectedServer.authType === "oauth"
+                          ? startMcpOAuth(selectedServer)
+                          : handleConnect(selectedServer)
+                      }
+                      className="gap-1.5 px-gutter-lg py-gutter-xs font-label text-label-lg"
+                    >
+                      {selectedServer.authType === "oauth"
+                        ? "Authorize with OAuth"
+                        : "Connect Server"}
+                    </Button>
+                  </div>
+                ) : (
+                  <div role="tabpanel" aria-labelledby={`${tabListId}-${activeTab}`}>
+                    {activeTab === "tools" ? (
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <div className="max-h-[260px] space-y-2 overflow-y-auto overscroll-contain pr-1">
+                          {filteredTools.length === 0 ? (
+                            <p className="py-6 text-center text-xs text-muted-foreground">
+                              No tools found.
+                            </p>
+                          ) : (
+                            <>
+                              {visibleTools.map((tool) => (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  key={tool.name}
+                                  onClick={() => {
+                                    setSelectedTool(tool);
+                                    setToolArgsInput("{}");
+                                    setToolArgDrafts({});
+                                    setToolOutput(null);
+                                  }}
+                                  className={cn(
+                                    "flex h-auto w-full flex-col items-stretch justify-start gap-0 whitespace-normal rounded p-3 text-left transition",
+                                    selectedTool?.name === tool.name
+                                      ? "border-primary bg-primary/5 hover:bg-primary/5"
+                                      : "bg-card",
+                                  )}
+                                >
+                                  <p className="flex flex-wrap items-center gap-1.5 font-mono text-xs font-semibold text-primary">
+                                    {tool.name}
+                                    {isDestructiveTool(tool.name) && (
+                                      <Badge
+                                        variant="destructive"
+                                        title="This tool changes or removes data. Check the arguments before running it."
+                                        className="rounded px-1.5 py-0.5 font-sans text-[10px] font-medium"
+                                      >
+                                        Destructive
+                                      </Badge>
+                                    )}
+                                  </p>
+                                  {tool.description && (
+                                    <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                                      {tool.description}
+                                    </p>
+                                  )}
+                                </Button>
+                              ))}
+                              {visibleToolCount < filteredTools.length && (
+                                <div ref={toolsSentinelRef} className="pt-1 text-center">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() =>
+                                      setVisibleToolCount((c) =>
+                                        Math.min(c + TOOLS_PAGE_SIZE, filteredTools.length),
+                                      )
+                                    }
+                                    className="w-full border-border bg-muted/50 hover:bg-muted"
+                                  >
+                                    Show more tools ({filteredTools.length - visibleToolCount}{" "}
+                                    remaining)
+                                  </Button>
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+
+                        <div className="rounded border border-border bg-muted/50 p-3.5">
+                          {!selectedTool ? (
+                            <p className="py-12 text-center text-xs text-muted-foreground">
+                              Select a tool to inspect its schema and test it.
+                            </p>
+                          ) : (
+                            <div className="space-y-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-mono text-xs font-semibold text-foreground">
+                                  {selectedTool.name}
+                                </span>
+                                <div className="flex items-center gap-2">
+                                  {selectedToolSchemaProps.length > 0 && (
+                                    <Button
+                                      type="button"
+                                      variant="link"
+                                      size="sm"
+                                      onClick={() => setUseAdvancedJsonArgs((v) => !v)}
+                                      className="h-auto p-0 text-[11px]"
+                                    >
+                                      {useAdvancedJsonArgs ? "Simple Form" : "Advanced JSON"}
+                                    </Button>
+                                  )}
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={handleRunTool}
+                                    disabled={toolRunning}
+                                    className="h-7 gap-1 bg-success px-2.5 py-1 text-xs text-on-success hover:bg-success/90"
+                                  >
+                                    <Play className="h-3 w-3" aria-hidden="true" />
+                                    {toolRunning ? "Running..." : "Run"}
+                                  </Button>
+                                </div>
+                              </div>
+
+                              {matchingSkillsForSelection.length > 0 && (
+                                <div className="rounded border border-primary/20 bg-primary/5 p-2 text-[11px] text-primary">
+                                  <p className="font-semibold">
+                                    Suggested Skills for this MCP / Tool:
+                                  </p>
+                                  <ul className="mt-1 space-y-1">
+                                    {matchingSkillsForSelection.map((sk) => (
+                                      <li key={sk.id}>
+                                        <span className="font-medium">{sk.name}</span>{" "}
+                                        <Badge
+                                          variant="outline"
+                                          className="rounded px-1 py-0.5 text-[10px] uppercase"
+                                        >
+                                          {sk.tier}
+                                        </Badge>
+                                        {sk.instructions && (
+                                          <span className="text-primary">
+                                            {" "}
+                                            — {sk.instructions.slice(0, 90)}
+                                          </span>
+                                        )}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+
+                              {selectedTool.inputSchema && (
+                                <details className="rounded border border-border bg-card p-2 text-[11px]">
+                                  <summary className="cursor-pointer font-medium text-foreground">
+                                    Technical Input Schema
+                                  </summary>
+                                  <pre className="mt-2 max-h-36 overflow-auto text-muted-foreground">
+                                    {JSON.stringify(selectedTool.inputSchema, null, 2)}
+                                  </pre>
+                                </details>
+                              )}
+
+                              {!useAdvancedJsonArgs && selectedToolSchemaProps.length > 0 ? (
+                                <div className="space-y-2.5">
+                                  {selectedToolSchemaProps.map((field) => {
+                                    const rawVal = parsedToolArgsObject[field.key];
+                                    return (
+                                      <div key={field.key}>
+                                        <Label
+                                          htmlFor={`tool-arg-${field.key}`}
+                                          className="mb-1 block text-[11px]"
+                                        >
+                                          {field.key}
+                                          {field.required && (
+                                            <span className="ml-1 text-destructive">*</span>
+                                          )}
+                                        </Label>
+                                        {field.type === "boolean" ? (
+                                          <div className="flex items-center gap-2">
+                                            <Checkbox
+                                              id={`tool-arg-${field.key}`}
+                                              checked={Boolean(rawVal)}
+                                              onChange={(e) =>
+                                                updateToolArgField(field.key, e.target.checked)
+                                              }
+                                            />
+                                            <label
+                                              htmlFor={`tool-arg-${field.key}`}
+                                              className="text-xs text-foreground"
+                                            >
+                                              {field.description || "Enable"}
+                                            </label>
+                                          </div>
+                                        ) : (
+                                          <Input
+                                            id={`tool-arg-${field.key}`}
+                                            type={
+                                              field.type === "number" || field.type === "integer"
+                                                ? "number"
+                                                : "text"
+                                            }
+                                            step={field.type === "integer" ? "1" : "any"}
+                                            value={
+                                              toolArgDrafts[field.key] !== undefined
+                                                ? toolArgDrafts[field.key]
+                                                : rawVal === undefined || rawVal === null
+                                                  ? ""
+                                                  : typeof rawVal === "object"
+                                                    ? JSON.stringify(rawVal)
+                                                    : String(rawVal)
+                                            }
+                                            onChange={(e) => {
+                                              const v = e.target.value;
+                                              if (
+                                                field.type === "number" ||
+                                                field.type === "integer"
+                                              ) {
+                                                setToolArgDrafts((d) => ({
+                                                  ...d,
+                                                  [field.key]: v,
+                                                }));
+                                                if (v === "") {
+                                                  updateToolArgField(field.key, undefined);
+                                                } else if (
+                                                  v !== "-" &&
+                                                  !v.endsWith(".") &&
+                                                  Number.isFinite(Number(v))
+                                                ) {
+                                                  updateToolArgField(field.key, Number(v));
+                                                }
+                                              } else if (
+                                                field.type === "object" ||
+                                                field.type === "array"
+                                              ) {
+                                                setToolArgDrafts((d) => ({
+                                                  ...d,
+                                                  [field.key]: v,
+                                                }));
+                                                if (v.trim() === "") {
+                                                  updateToolArgField(field.key, undefined);
+                                                } else {
+                                                  try {
+                                                    updateToolArgField(field.key, JSON.parse(v));
+                                                  } catch {
+                                                    // keep draft text until valid JSON
+                                                  }
+                                                }
+                                              } else {
+                                                updateToolArgField(field.key, v);
+                                              }
+                                            }}
+                                            placeholder={
+                                              field.description || `Enter ${field.key}...`
+                                            }
+                                            className="py-1.5"
+                                          />
+                                        )}
+                                        {field.description && field.type !== "boolean" && (
+                                          <p className="mt-0.5 text-[10px] text-muted-foreground">
+                                            {field.description}
+                                          </p>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              ) : (
+                                <div>
+                                  <Label
+                                    htmlFor="tool-args-json"
+                                    className="mb-1 block text-[11px] text-muted-foreground"
+                                  >
+                                    Arguments (JSON)
+                                  </Label>
+                                  <Textarea
+                                    id="tool-args-json"
+                                    rows={4}
+                                    value={toolArgsInput}
+                                    onChange={(e) => setToolArgsInput(e.target.value)}
+                                    className="p-2 font-mono text-xs"
+                                  />
+                                </div>
+                              )}
+
+                              {toolOutput && (
+                                <div role="status" aria-live="polite">
+                                  <p className="mb-1 block text-[11px] font-medium text-muted-foreground">
+                                    Result
+                                  </p>
+                                  <pre className="max-h-44 overflow-auto rounded border border-border bg-card p-2 font-mono text-[11px] text-on-success-container">
+                                    {toolOutput}
+                                  </pre>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ) : activeTab === "resources" ? (
+                      <div className="max-h-[280px] space-y-2 overflow-y-auto overscroll-contain pr-1">
+                        {selectedServer.resources.length === 0 ? (
+                          <p className="py-6 text-center text-xs text-muted-foreground">
+                            No resources advertised by this server.
+                          </p>
+                        ) : (
+                          selectedServer.resources.map((res) => (
+                            <div key={res.uri} className="rounded border border-border bg-card p-3">
+                              <p className="text-xs font-semibold text-foreground">{res.name}</p>
+                              <p className="mt-0.5 font-mono text-[11px] text-primary">{res.uri}</p>
+                              {res.description && (
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  {res.description}
+                                </p>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    ) : activeTab === "skills" ? (
+                      <div className="max-h-[280px] space-y-2 overflow-y-auto overscroll-contain pr-1">
+                        {selectedServerSkills.length === 0 ? (
+                          <p className="py-6 text-center text-xs text-muted-foreground">
+                            No skills attached to this server yet.
+                          </p>
+                        ) : (
+                          selectedServerSkills.map((skill) => (
+                            <div
+                              key={skill.id}
+                              className="rounded border border-border bg-card p-3"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="font-title text-title-md text-foreground">
+                                  {skill.name}
+                                </p>
+                                <Badge
+                                  variant="secondary"
+                                  className="rounded-full px-2 py-0.5 font-label text-label-sm uppercase"
+                                >
+                                  {skill.tier}
+                                </Badge>
+                              </div>
+                              {skill.description && (
+                                <p className="mt-1 text-body-sm text-muted-foreground">
+                                  {skill.description}
+                                </p>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {selectedServer.prompts.length === 0 ? (
+                          <p className="py-6 text-center text-xs text-muted-foreground">
+                            No prompts advertised by this server.
+                          </p>
+                        ) : (
+                          selectedServer.prompts.map((prompt) => (
+                            <div
+                              key={prompt.name}
+                              className="rounded border border-border bg-card p-3"
+                            >
+                              <p className="font-mono text-xs font-semibold text-primary">
+                                {prompt.name}
+                              </p>
+                              {prompt.description && (
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  {prompt.description}
+                                </p>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </article>
         </section>
 
         <section
           aria-label="Discovery, Catalog, and Playbooks"
-          className="flex flex-col gap-gutter-xl rounded border border-light-outline-variant bg-light-surface-container-lowest p-gutter-2xl"
+          className="flex flex-col gap-gutter-xl rounded-lg border border-border bg-card p-gutter-2xl shadow-sm"
         >
-          <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-light-outline-variant">
+          <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-border">
             <div
               role="tablist"
               aria-label="Discovery, Catalog, and Playbooks"
@@ -3199,10 +3425,10 @@ export default function McpHubPage() {
                 role="tab"
                 aria-selected={activeDiscoveryTab === "discover"}
                 onClick={() => setActiveDiscoveryTab("discover")}
-                className={`border-b-2 pb-gutter-md font-headline text-headline-md transition-colors duration-state-change ease-state-change ${
+                className={`border-b-2 pb-gutter-md font-headline text-headline-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                   activeDiscoveryTab === "discover"
-                    ? "border-light-primary text-light-primary"
-                    : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
                 Discover Skills from skills.sh
@@ -3212,10 +3438,10 @@ export default function McpHubPage() {
                 role="tab"
                 aria-selected={activeDiscoveryTab === "catalog"}
                 onClick={() => setActiveDiscoveryTab("catalog")}
-                className={`border-b-2 pb-gutter-md font-headline text-headline-md tabular-nums transition-colors duration-state-change ease-state-change ${
+                className={`border-b-2 pb-gutter-md font-headline text-headline-md tabular-nums transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                   activeDiscoveryTab === "catalog"
-                    ? "border-light-primary text-light-primary"
-                    : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
                 MCP Catalog ({MCP_CATALOG.length})
@@ -3225,10 +3451,10 @@ export default function McpHubPage() {
                 role="tab"
                 aria-selected={activeDiscoveryTab === "playbooks"}
                 onClick={() => setActiveDiscoveryTab("playbooks")}
-                className={`border-b-2 pb-gutter-md font-headline text-headline-md tabular-nums transition-colors duration-state-change ease-state-change ${
+                className={`border-b-2 pb-gutter-md font-headline text-headline-md tabular-nums transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                   activeDiscoveryTab === "playbooks"
-                    ? "border-light-primary text-light-primary"
-                    : "border-transparent text-light-on-surface-variant hover:text-light-on-surface"
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
                 Your Skills ({skills.length})
@@ -3259,9 +3485,7 @@ export default function McpHubPage() {
                 expanded={catalogExpanded}
                 onExpandAll={() => {
                   setCatalogExpanded(true);
-                  setVisibleCatalogCount(
-                    Math.min(CATALOG_PAGE_SIZE * 2, filteredCatalog.length),
-                  );
+                  setVisibleCatalogCount(Math.min(CATALOG_PAGE_SIZE * 2, filteredCatalog.length));
                 }}
                 onCollapse={() => {
                   setCatalogExpanded(false);
@@ -3300,69 +3524,75 @@ export default function McpHubPage() {
           className="max-w-2xl"
         >
           <div className="flex flex-col gap-gutter-lg">
-            <p className="font-body text-body-sm text-light-on-surface-variant">
+            <p className="font-body text-body-sm text-muted-foreground">
               Search an app below, connect in one click, or teach your AI a new skill.
             </p>
-            <form onSubmit={handleQuickGoalSubmit} className="flex flex-col gap-gutter-sm sm:flex-row">
+            <form
+              onSubmit={handleQuickGoalSubmit}
+              className="flex flex-col gap-gutter-sm sm:flex-row"
+            >
               <div className="relative flex flex-1 items-center">
                 <Search
-                  className="pointer-events-none absolute left-gutter-md h-4 w-4 text-light-on-surface-variant"
+                  className="pointer-events-none absolute left-gutter-md h-4 w-4 text-muted-foreground"
                   aria-hidden="true"
                 />
-                <input
+                <Input
                   type="text"
                   id="quick-goal-input"
                   aria-label="Search an app or workflow goal"
                   value={quickGoal}
                   onChange={(e) => setQuickGoal(e.target.value)}
                   placeholder="Search app (e.g. GitHub, Gmail, Slack)..."
-                  className="w-full rounded border border-light-outline-variant bg-light-surface-container-low py-gutter-sm pl-10 pr-gutter-md font-body text-body-md text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none"
+                  className="bg-muted/50 py-gutter-sm pl-10 pr-gutter-md font-body text-body-md"
                 />
               </div>
-              <Button
-                type="submit"
-                className="shrink-0 bg-light-primary px-gutter-xl py-gutter-sm text-light-on-primary hover:bg-light-primary-container"
-              >
+              <Button type="submit" className="shrink-0 px-gutter-xl py-gutter-sm">
                 Find App
               </Button>
             </form>
-            <div className="flex flex-wrap items-center gap-gutter-sm border-t border-light-outline-variant pt-gutter-sm">
-              <span className="mr-1 font-label text-label-sm text-light-on-surface-variant">
+            <div className="flex flex-wrap items-center gap-gutter-sm border-t border-border pt-gutter-sm">
+              <span className="mr-1 font-label text-label-sm text-muted-foreground">
                 Quick add:
               </span>
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => {
                   setIsCommandSearchOpen(false);
                   handleOneClickTemplateConnect("exa-mcp");
                 }}
-                className="inline-flex items-center gap-1 rounded-full border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-xs font-label text-label-lg text-light-on-surface hover:bg-light-surface-container"
+                className="gap-1 rounded-full bg-muted/50 px-gutter-md py-gutter-xs font-label text-label-lg"
               >
-                <Plus className="h-4 w-4 text-light-primary" aria-hidden="true" />
+                <Plus className="h-4 w-4 text-primary" aria-hidden="true" />
                 Web Search
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => {
                   setIsCommandSearchOpen(false);
                   handleOneClickTemplateConnect("deepwiki-mcp");
                 }}
-                className="inline-flex items-center gap-1 rounded-full border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-xs font-label text-label-lg text-light-on-surface hover:bg-light-surface-container"
+                className="gap-1 rounded-full bg-muted/50 px-gutter-md py-gutter-xs font-label text-label-lg"
               >
-                <Plus className="h-4 w-4 text-light-primary" aria-hidden="true" />
+                <Plus className="h-4 w-4 text-primary" aria-hidden="true" />
                 DeepWiki Docs
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => {
                   setIsCommandSearchOpen(false);
                   openNewSkillModal();
                 }}
-                className="inline-flex items-center gap-1 rounded-full border border-light-primary bg-light-secondary-container px-gutter-md py-gutter-xs font-label text-label-lg text-light-on-secondary-container hover:bg-light-secondary-container/80"
+                className="gap-1 rounded-full border border-primary px-gutter-md py-gutter-xs font-label text-label-lg"
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 New Skill
-              </button>
+              </Button>
             </div>
           </div>
         </Modal>

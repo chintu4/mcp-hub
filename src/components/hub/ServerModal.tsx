@@ -3,8 +3,13 @@
 import type React from "react";
 import { useState } from "react";
 import McpIcon from "@/components/hub/McpIcon";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { getApiBase } from "@/lib/api-base";
 import { MCP_CATALOG } from "@/lib/catalog";
 import { iconCandidates } from "@/lib/mcp-icon";
@@ -159,59 +164,40 @@ export default function ServerModal({
     >
       <form onSubmit={onSubmit} className="space-y-4">
         {formError && (
-          <div
-            id="server-form-error"
-            role="alert"
-            className="rounded border border-light-error/30 bg-light-error-container px-3 py-2 text-xs text-light-on-error-container"
-          >
+          <Alert id="server-form-error" variant="destructive">
             {formError}
-          </div>
+          </Alert>
         )}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label
-              htmlFor="server-form-name"
-              className="mb-1 block text-xs font-medium text-light-on-surface"
-            >
-              Name
-            </label>
-            <input
+            <Label htmlFor="server-form-name">Name</Label>
+            <Input
               id="server-form-name"
               type="text"
-              // biome-ignore lint/a11y/noAutofocus: initial focus on primary field inside native <dialog>
               autoFocus
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               aria-invalid={Boolean(formError)}
               aria-describedby={errorId}
               placeholder="e.g. Cloudflare API MCP"
-              className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
             />
           </div>
           <div>
-            <label
-              htmlFor="server-form-category"
-              className="mb-1 block text-xs font-medium text-light-on-surface"
-            >
-              Category
-            </label>
-            <input
+            <Label htmlFor="server-form-category">Category</Label>
+            <Input
               id="server-form-category"
               type="text"
               value={form.category}
               onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
               placeholder="Custom"
-              className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
             />
           </div>
         </div>
 
         <div>
-          <label htmlFor="server-form-url" className="mb-1 block text-xs font-medium text-light-on-surface">
-            MCP Endpoint URL
-          </label>
-          <input
+          <Label htmlFor="server-form-url">MCP Endpoint URL</Label>
+          <Input
             id="server-form-url"
             type="url"
             value={form.url}
@@ -219,48 +205,38 @@ export default function ServerModal({
             aria-invalid={Boolean(formError)}
             aria-describedby={errorId}
             placeholder="https://mcp.cloudflare.com/mcp"
-            className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 font-mono text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
+            className="font-mono"
           />
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label
-              htmlFor="server-form-transport"
-              className="mb-1 block text-xs font-medium text-light-on-surface"
-            >
+            <Label htmlFor="server-form-transport">
               Connection Method (keep default if unsure)
-            </label>
-            <select
+            </Label>
+            <Select
               id="server-form-transport"
               value={form.transport}
               onChange={(e) =>
                 setForm((f) => ({ ...f, transport: e.target.value as McpTransport }))
               }
-              className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
             >
               <option value="streamable-http">Streamable HTTP</option>
               <option value="sse">SSE</option>
-            </select>
+            </Select>
           </div>
           <div>
-            <label
-              htmlFor="server-form-auth"
-              className="mb-1 block text-xs font-medium text-light-on-surface"
-            >
-              How this server authenticates
-            </label>
-            <select
+            <Label htmlFor="server-form-auth">How this server authenticates</Label>
+            <Select
               id="server-form-auth"
               value={form.authType}
               onChange={(e) => setForm((f) => ({ ...f, authType: e.target.value as McpAuthType }))}
-              className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
             >
               <option value="none">None</option>
               <option value="oauth">OAuth 2.1 / 2.0 (Auto-Discover or Custom Client)</option>
               <option value="bearer">Bearer Token / API Key</option>
               <option value="custom-headers">Custom Headers (JSON)</option>
-            </select>
+            </Select>
           </div>
         </div>
 
@@ -290,8 +266,9 @@ export default function ServerModal({
                 <Button
                   type="button"
                   size="sm"
+                  variant="secondary"
                   onClick={() => onStartGithubOAuth()}
-                  className="bg-light-inverse-surface text-light-inverse-on-surface hover:opacity-90"
+                  className="bg-light-inverse-surface text-light-inverse-on-surface hover:bg-light-inverse-surface/90"
                 >
                   Connect with GitHub OAuth (1-click)
                 </Button>
@@ -301,7 +278,6 @@ export default function ServerModal({
                 size="sm"
                 disabled={!hasValidHttpUrl || !onStartOAuth || oauthStarting}
                 onClick={() => onStartOAuth?.()}
-                className="bg-light-primary text-light-on-primary hover:bg-light-primary-container"
               >
                 {oauthStarting
                   ? "Starting OAuth..."
@@ -321,8 +297,10 @@ export default function ServerModal({
                   GitHub does not support Dynamic Client Registration. Prefill GitHub App endpoints
                   or use a Personal Access Token:
                 </span>
-                <button
+                <Button
                   type="button"
+                  variant="link"
+                  size="sm"
                   onClick={() => {
                     setForm((f) => ({
                       ...f,
@@ -332,17 +310,19 @@ export default function ServerModal({
                     }));
                     setAdvancedOAuthOpen(true);
                   }}
-                  className="font-medium text-light-primary hover:underline"
+                  className="h-auto p-0 text-[11px]"
                 >
                   Prefill GitHub OAuth endpoints
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="link"
+                  size="sm"
                   onClick={() => setForm((f) => ({ ...f, authType: "bearer" }))}
-                  className="font-medium text-light-primary hover:underline"
+                  className="h-auto p-0 text-[11px]"
                 >
                   Use GitHub PAT instead &rarr;
-                </button>
+                </Button>
               </div>
             )}
             {form.authHint && (
@@ -362,39 +342,33 @@ export default function ServerModal({
                   <span className="mb-1 block text-[11px] font-medium text-light-on-surface-variant">
                     Redirect / Callback URI (for pre-registered OAuth apps)
                   </span>
-                  <input
+                  <Input
                     type="text"
                     readOnly
                     value={callbackUrl}
                     onFocus={(e) => e.currentTarget.select()}
-                    className="w-full rounded border border-light-outline-variant bg-light-surface-container px-2 py-1 font-mono text-[11px] text-light-on-surface-variant"
+                    className="bg-light-surface-container font-mono text-[11px] text-light-on-surface-variant"
                   />
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div>
-                    <label
-                      htmlFor="server-form-oauth-client-id"
-                      className="mb-1 block text-[11px] font-medium text-light-on-surface"
-                    >
+                    <Label htmlFor="server-form-oauth-client-id" className="text-[11px]">
                       Client ID (optional)
-                    </label>
-                    <input
+                    </Label>
+                    <Input
                       id="server-form-oauth-client-id"
                       type="text"
                       value={form.oauthClientId ?? ""}
                       onChange={(e) => setForm((f) => ({ ...f, oauthClientId: e.target.value }))}
                       placeholder="Leave blank for DCR / CIMD"
-                      className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-2 py-1.5 font-mono text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
+                      className="py-1.5 font-mono"
                     />
                   </div>
                   <div>
-                    <label
-                      htmlFor="server-form-oauth-client-secret"
-                      className="mb-1 block text-[11px] font-medium text-light-on-surface"
-                    >
+                    <Label htmlFor="server-form-oauth-client-secret" className="text-[11px]">
                       Client Secret (optional)
-                    </label>
-                    <input
+                    </Label>
+                    <Input
                       id="server-form-oauth-client-secret"
                       type="password"
                       autoComplete="new-password"
@@ -403,58 +377,49 @@ export default function ServerModal({
                         setForm((f) => ({ ...f, oauthClientSecret: e.target.value }))
                       }
                       placeholder="Only for confidential clients"
-                      className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-2 py-1.5 font-mono text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
+                      className="py-1.5 font-mono"
                     />
                   </div>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div>
-                    <label
-                      htmlFor="server-form-oauth-scope"
-                      className="mb-1 block text-[11px] font-medium text-light-on-surface"
-                    >
+                    <Label htmlFor="server-form-oauth-scope" className="text-[11px]">
                       Scopes (optional)
-                    </label>
-                    <input
+                    </Label>
+                    <Input
                       id="server-form-oauth-scope"
                       type="text"
                       value={form.oauthScope ?? ""}
                       onChange={(e) => setForm((f) => ({ ...f, oauthScope: e.target.value }))}
                       placeholder="e.g. read write offline_access"
-                      className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-2 py-1.5 font-mono text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
+                      className="py-1.5 font-mono"
                     />
                   </div>
                   <div>
-                    <label
-                      htmlFor="server-form-oauth-auth-method"
-                      className="mb-1 block text-[11px] font-medium text-light-on-surface"
-                    >
+                    <Label htmlFor="server-form-oauth-auth-method" className="text-[11px]">
                       Token Auth Method
-                    </label>
-                    <select
+                    </Label>
+                    <Select
                       id="server-form-oauth-auth-method"
                       value={form.oauthTokenAuthMethod ?? ""}
                       onChange={(e) =>
                         setForm((f) => ({ ...f, oauthTokenAuthMethod: e.target.value }))
                       }
-                      className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-2 py-1.5 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
+                      className="py-1.5"
                     >
                       <option value="">Auto</option>
                       <option value="none">none (Public PKCE)</option>
                       <option value="client_secret_post">client_secret_post</option>
                       <option value="client_secret_basic">client_secret_basic</option>
-                    </select>
+                    </Select>
                   </div>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div>
-                    <label
-                      htmlFor="server-form-oauth-auth-endpoint"
-                      className="mb-1 block text-[11px] font-medium text-light-on-surface"
-                    >
+                    <Label htmlFor="server-form-oauth-auth-endpoint" className="text-[11px]">
                       Authorization Endpoint (optional)
-                    </label>
-                    <input
+                    </Label>
+                    <Input
                       id="server-form-oauth-auth-endpoint"
                       type="url"
                       value={form.oauthAuthorizationEndpoint ?? ""}
@@ -462,17 +427,14 @@ export default function ServerModal({
                         setForm((f) => ({ ...f, oauthAuthorizationEndpoint: e.target.value }))
                       }
                       placeholder="Auto-discovered if blank"
-                      className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-2 py-1.5 font-mono text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
+                      className="py-1.5 font-mono"
                     />
                   </div>
                   <div>
-                    <label
-                      htmlFor="server-form-oauth-token-endpoint"
-                      className="mb-1 block text-[11px] font-medium text-light-on-surface"
-                    >
+                    <Label htmlFor="server-form-oauth-token-endpoint" className="text-[11px]">
                       Token Endpoint (optional)
-                    </label>
-                    <input
+                    </Label>
+                    <Input
                       id="server-form-oauth-token-endpoint"
                       type="url"
                       value={form.oauthTokenEndpoint ?? ""}
@@ -480,24 +442,21 @@ export default function ServerModal({
                         setForm((f) => ({ ...f, oauthTokenEndpoint: e.target.value }))
                       }
                       placeholder="Auto-discovered if blank"
-                      className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-2 py-1.5 font-mono text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
+                      className="py-1.5 font-mono"
                     />
                   </div>
                 </div>
                 <div>
-                  <label
-                    htmlFor="server-form-oauth-resource"
-                    className="mb-1 block text-[11px] font-medium text-light-on-surface"
-                  >
+                  <Label htmlFor="server-form-oauth-resource" className="text-[11px]">
                     OAuth Resource / Audience (optional)
-                  </label>
-                  <input
+                  </Label>
+                  <Input
                     id="server-form-oauth-resource"
                     type="text"
                     value={form.oauthResource ?? ""}
                     onChange={(e) => setForm((f) => ({ ...f, oauthResource: e.target.value }))}
                     placeholder="Optional RFC 8707 resource indicator"
-                    className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-2 py-1.5 font-mono text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
+                    className="py-1.5 font-mono"
                   />
                 </div>
               </div>
@@ -507,40 +466,41 @@ export default function ServerModal({
 
         {form.authType === "bearer" && (
           <div>
-            <label
-              htmlFor="server-form-bearer"
-              className="mb-1 block text-xs font-medium text-light-on-surface"
-            >
-              Bearer Token / API Key
-            </label>
-            <input
+            <Label htmlFor="server-form-bearer">Bearer Token / API Key</Label>
+            <Input
               id="server-form-bearer"
               type="password"
               value={form.bearerToken}
               onChange={(e) => setForm((f) => ({ ...f, bearerToken: e.target.value }))}
               placeholder="sk-..., ck_..., or scoped API token"
-              className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 font-mono text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
+              className="font-mono"
             />
-            {form.authHint && <p className="mt-1 text-[11px] text-light-on-surface-variant">{form.authHint}</p>}
+            {form.authHint && (
+              <p className="mt-1 text-[11px] text-light-on-surface-variant">{form.authHint}</p>
+            )}
             {isGithubMcp && onStartGithubOAuth ? (
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="sm"
                 onClick={() => onStartGithubOAuth()}
-                className="mt-1.5 text-[11px] font-medium text-light-primary hover:underline"
+                className="mt-1.5 h-auto p-0 text-[11px]"
               >
                 Or connect via 1-click GitHub OAuth instead &rarr;
-              </button>
+              </Button>
             ) : (
               oauthHinted &&
               onStartOAuth && (
-                <button
+                <Button
                   type="button"
+                  variant="link"
+                  size="sm"
                   disabled={!hasValidHttpUrl}
                   onClick={() => onStartOAuth()}
-                  className="mt-1.5 text-[11px] font-medium text-light-primary hover:underline disabled:opacity-50"
+                  className="mt-1.5 h-auto p-0 text-[11px]"
                 >
                   Or connect via one-click OAuth 2.1 instead &rarr;
-                </button>
+                </Button>
               )
             )}
           </div>
@@ -548,18 +508,13 @@ export default function ServerModal({
 
         {form.authType === "custom-headers" && (
           <div>
-            <label
-              htmlFor="server-form-headers"
-              className="mb-1 block text-xs font-medium text-light-on-surface"
-            >
-              Custom Headers (JSON)
-            </label>
-            <textarea
+            <Label htmlFor="server-form-headers">Custom Headers (JSON)</Label>
+            <Textarea
               id="server-form-headers"
               rows={3}
               value={form.customHeadersJson}
               onChange={(e) => setForm((f) => ({ ...f, customHeadersJson: e.target.value }))}
-              className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest p-2 font-mono text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
+              className="font-mono"
             />
           </div>
         )}
@@ -604,11 +559,11 @@ export default function ServerModal({
           </p>
         )}
 
-        <div className="flex justify-end gap-2 border-t border-light-outline-variant pt-4">
+        <div className="flex justify-end gap-2 border-t border-border pt-4">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" className="bg-light-primary text-light-on-primary hover:bg-light-primary-container">
+          <Button type="submit" size="sm">
             {form.id ? "Save Changes" : "Save MCP Server"}
           </Button>
         </div>

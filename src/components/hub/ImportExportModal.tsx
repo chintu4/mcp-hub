@@ -1,8 +1,11 @@
 "use client";
 
 import { Copy, Upload } from "lucide-react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Modal } from "@/components/ui/modal";
+import { Textarea } from "@/components/ui/textarea";
 
 interface ImportExportModalProps {
   /** Serialized `mcp.json` configuration for currently connected servers. */
@@ -45,16 +48,18 @@ export default function ImportExportModal({
       <div className="space-y-5">
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-light-on-surface">
+            <span className="text-xs font-medium text-foreground">
               Export Connected MCPs (Cursor / Claude Desktop format)
             </span>
             <div className="flex items-center gap-3">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-light-on-surface-variant">
-                <input
-                  type="checkbox"
+              <label
+                htmlFor="include-secrets-export"
+                className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground"
+              >
+                <Checkbox
+                  id="include-secrets-export"
                   checked={includeSecretsInExport}
                   onChange={(e) => setIncludeSecretsInExport(e.target.checked)}
-                  className="rounded border-light-outline text-light-primary focus:ring-light-primary"
                 />
                 Include secrets
               </label>
@@ -74,29 +79,28 @@ export default function ImportExportModal({
             {copiedFlag ? "Exported mcp.json copied to clipboard." : copyError || ""}
           </output>
           {copyError && (
-            <p role="alert" className="mb-2 text-xs text-light-on-error-container">
+            <Alert variant="destructive" className="mb-2">
               {copyError}
-            </p>
+            </Alert>
           )}
-          <pre className="max-h-44 overflow-auto rounded border border-light-outline-variant bg-light-surface-container-low p-3 font-mono text-[11px] text-light-on-surface">
+          <pre className="max-h-44 overflow-auto rounded border border-border bg-muted/50 p-3 font-mono text-[11px] text-foreground">
             {exportedJson}
           </pre>
         </div>
 
-        <div className="border-t border-light-outline-variant pt-4">
-          <label htmlFor="import-mcp-json" className="mb-2 block text-xs font-medium text-light-on-surface">
+        <div className="border-t border-border pt-4">
+          <label
+            htmlFor="import-mcp-json"
+            className="mb-2 block text-xs font-medium text-foreground"
+          >
             Import from mcp.json
           </label>
           {importError && (
-            <div
-              id="import-mcp-error"
-              role="alert"
-              className="mb-2 rounded border border-light-error/30 bg-light-error-container px-3 py-2 text-xs text-light-on-error-container"
-            >
+            <Alert id="import-mcp-error" variant="destructive" className="mb-2">
               {importError}
-            </div>
+            </Alert>
           )}
-          <textarea
+          <Textarea
             id="import-mcp-json"
             rows={5}
             value={importText}
@@ -104,19 +108,13 @@ export default function ImportExportModal({
             aria-invalid={Boolean(importError)}
             aria-describedby={importError ? "import-mcp-error" : undefined}
             placeholder='{"mcpServers": {"my-mcp": {"url": "https://..."}}}'
-            className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest p-3 font-mono text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
+            className="p-3 font-mono"
           />
           <div className="mt-3 flex justify-end gap-2">
             <Button type="button" variant="outline" size="sm" onClick={onClose}>
               Close
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={!importText.trim()}
-              onClick={onImport}
-              className="bg-light-primary text-light-on-primary hover:bg-light-primary-container"
-            >
+            <Button type="button" size="sm" disabled={!importText.trim()} onClick={onImport}>
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               Import Servers
             </Button>

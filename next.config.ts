@@ -2,6 +2,9 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Pin the tracing root to this project so an unrelated lockfile in a parent
+  // directory (e.g. C:\Users\<name>\package-lock.json) doesn't become the root.
+  outputFileTracingRoot: process.cwd(),
   reactStrictMode: true,
   async rewrites() {
     return [
