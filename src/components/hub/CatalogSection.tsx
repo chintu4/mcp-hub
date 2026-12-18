@@ -3,7 +3,9 @@
 import { Plus, Search } from "lucide-react";
 import type React from "react";
 import McpIcon from "@/components/hub/McpIcon";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { describeAuthModes, getAuthDisplay } from "@/lib/auth-display";
 import { iconCandidates } from "@/lib/mcp-icon";
 import type { McpCatalogTemplate } from "@/types/mcp";
@@ -47,53 +49,48 @@ export default function CatalogSection({
 }: CatalogSectionProps) {
   const hasMore = visibleCatalog.length < totalFilteredCount;
 
-
   const searchInput = (
     <div className="relative w-full sm:w-64">
       <Search
-        className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-light-outline"
+        className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground"
         aria-hidden="true"
       />
-      <input
+      <Input
         type="text"
         aria-label="Search MCP catalog"
         value={catalogSearch}
         onChange={(e) => setCatalogSearch(e.target.value)}
         placeholder="Search catalog..."
-        className="w-full rounded border border-light-outline-variant bg-light-surface-container-low py-gutter-xs pl-8 pr-gutter-md font-body text-body-sm text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none"
+        className="bg-muted/50 pl-8"
       />
     </div>
   );
 
-
   const categoryPills = (
     <fieldset className="m-0 flex flex-wrap gap-1.5 border-0 p-0" aria-label="Catalog categories">
-      {catalogCategories.map((cat) => (
-        <button
-          type="button"
-          key={cat}
-          aria-pressed={catalogCategory === cat}
-          onClick={() => setCatalogCategory(cat)}
-          className={`rounded-full border px-gutter-md py-gutter-xs font-label text-label-lg transition duration-state-change ease-state-change ${
-            catalogCategory === cat
-              ? "border-light-primary bg-light-primary text-light-on-primary"
-              : "border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container"
-          }`}
-        >
-          {cat}
-        </button>
-      ))}
+      {catalogCategories.map((cat) => {
+        const active = catalogCategory === cat;
+        return (
+          <Button
+            key={cat}
+            type="button"
+            variant={active ? "default" : "outline"}
+            size="sm"
+            aria-pressed={active}
+            onClick={() => setCatalogCategory(cat)}
+            className={`h-auto rounded-full px-gutter-md py-gutter-xs font-label text-label-lg ${active ? "" : "bg-muted/50"}`}
+          >
+            {cat}
+          </Button>
+        );
+      })}
     </fieldset>
   );
 
   return (
     <section
       id="catalog-section"
-      className={
-        embedded
-          ? "space-y-gutter-xl"
-          : "space-y-4 border-t border-light-outline-variant pt-8"
-      }
+      className={embedded ? "space-y-gutter-xl" : "space-y-4 border-t border-border pt-8"}
     >
       {embedded ? (
         <div className="flex flex-wrap items-center justify-between gap-gutter-md">
@@ -104,10 +101,10 @@ export default function CatalogSection({
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-headline text-headline-md font-semibold text-light-on-background">
+              <h2 className="font-headline text-headline-md font-semibold text-foreground">
                 MCP Catalog ({totalFilteredCount})
               </h2>
-              <p className="text-body-sm text-light-on-surface-variant">
+              <p className="text-body-sm text-muted-foreground">
                 Prebuilt connectors ready to configure in one click. Each card is one MCP server;
                 the badge says how it signs in &mdash; OAuth opens a browser sign-in, API key means
                 you paste a token from that vendor&apos;s dashboard.
@@ -120,7 +117,7 @@ export default function CatalogSection({
       )}
 
       {visibleCatalog.length === 0 ? (
-        <div className="rounded border border-dashed border-light-outline-variant bg-light-surface-container-low p-gutter-xl text-center font-body text-body-md text-light-on-surface-variant">
+        <div className="rounded-lg border border-dashed border-border bg-muted/50 p-gutter-xl text-center font-body text-body-md text-muted-foreground">
           No matching MCP templates found.
         </div>
       ) : (
@@ -128,7 +125,7 @@ export default function CatalogSection({
           {visibleCatalog.map((item, index) => (
             <article
               key={item.slug}
-              className={`flex min-w-0 flex-col justify-between gap-gutter-lg rounded border border-light-outline-variant bg-light-surface-container-low p-gutter-xl transition duration-state-change ease-state-change hover:border-light-outline ${index >= 6 ? "deferred-card" : ""}`}
+              className={`flex min-w-0 flex-col justify-between gap-gutter-lg rounded-lg border border-border bg-card p-gutter-xl text-card-foreground shadow-sm transition duration-state-change ease-state-change hover:border-primary/40 ${index >= 6 ? "deferred-card" : ""}`}
             >
               <div className="flex min-w-0 flex-col gap-gutter-sm">
                 <div className="flex items-start justify-between gap-gutter-sm">
@@ -140,23 +137,23 @@ export default function CatalogSection({
                         catalogIconUrl: item.iconUrl,
                       })}
                     />
-                    <h3 className="truncate font-title text-title-md text-light-on-surface">
+                    <h3 className="truncate font-title text-title-md text-foreground">
                       {item.name}
                     </h3>
                   </div>
-                  <span className="shrink-0 rounded bg-light-secondary-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-secondary-container">
+                  <Badge variant="secondary" className="shrink-0 rounded">
                     {item.category}
-                  </span>
+                  </Badge>
                 </div>
-                <p className="line-clamp-2 text-pretty font-body text-body-sm text-light-on-surface-variant">
+                <p className="line-clamp-2 text-pretty font-body text-body-sm text-muted-foreground">
                   {item.description}
                 </p>
               </div>
 
-              <div className="flex items-center justify-between gap-gutter-sm border-t border-light-outline-variant pt-gutter-md">
+              <div className="flex items-center justify-between gap-gutter-sm border-t border-border pt-gutter-md">
                 <div className="hidden min-w-0 flex-col gap-1 sm:flex">
                   <span
-                    className="truncate text-label-sm text-light-on-surface-variant"
+                    className="truncate text-label-sm text-muted-foreground"
                     title={`MCP endpoint (${item.transport})`}
                   >
                     {item.defaultUrl.replace(/^https?:\/\//, "")}
@@ -174,21 +171,23 @@ export default function CatalogSection({
                         target="_blank"
                         rel="noreferrer"
                         aria-label={`Official documentation for ${item.name}`}
-                        className="rounded px-1 py-0.5 text-label-sm text-light-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary"
+                        className="rounded px-1 py-0.5 text-label-sm text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                       >
                         Docs
                       </a>
                     )}
                   </span>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => onConfigureTemplate(item)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-xs font-label text-label-lg text-light-on-surface transition duration-state-change ease-state-change hover:bg-light-surface-container"
+                  className="shrink-0"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   Configure
-                </button>
+                </Button>
               </div>
             </article>
           ))}

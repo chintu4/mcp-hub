@@ -3,9 +3,13 @@
 import { AlertTriangle, CheckCircle2, Clock, Lightbulb, MessageCircle, Send } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
+import { Textarea } from "@/components/ui/textarea";
 import type { FeedbackCategory } from "@/lib/feedback-form";
+import { cn } from "@/lib/utils";
 
 interface FeedbackModalProps {
   apiBase: string;
@@ -92,7 +96,7 @@ export default function FeedbackModal({ apiBase, accountEmail, onClose }: Feedba
   return (
     <Modal
       title="Send Feedback"
-      icon={<MessageCircle className="h-5 w-5 shrink-0 text-light-primary" aria-hidden="true" />}
+      icon={<MessageCircle className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />}
       onClose={onClose}
       className="max-w-lg"
     >
@@ -102,8 +106,10 @@ export default function FeedbackModal({ apiBase, accountEmail, onClose }: Feedba
             <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="space-y-1">
-            <h2 className="text-sm font-semibold text-light-on-surface">Feedback received</h2>
-            <p className="text-xs text-light-on-surface-variant">
+            <h2 className="font-headline text-sm font-semibold text-foreground">
+              Feedback received
+            </h2>
+            <p className="text-xs text-muted-foreground">
               Thanks for sharing with us. Our team typically responds within 1 hour.
             </p>
           </div>
@@ -121,38 +127,29 @@ export default function FeedbackModal({ apiBase, accountEmail, onClose }: Feedba
             >
               Send another
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={onClose}
-              className="bg-light-primary text-xs text-light-on-primary hover:bg-light-primary-container"
-            >
+            <Button type="button" size="sm" onClick={onClose} className="text-xs">
               Done
             </Button>
           </div>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="flex items-center gap-2 rounded border border-success/30 bg-success-container px-3 py-2 text-xs text-on-success-container">
+          <Alert variant="success" className="flex items-center gap-2">
             <Clock className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
             <span>
               <strong className="font-semibold">Responds within 1 hour</strong> &mdash; tell us
               about a suggestion, error, or anything else.
             </span>
-          </div>
+          </Alert>
 
           {error && (
-            <div
-              id="feedback-form-error"
-              role="alert"
-              className="rounded border border-light-error/30 bg-light-error-container px-3 py-2 text-xs text-light-on-error-container"
-            >
+            <Alert id="feedback-form-error" variant="destructive">
               {error}
-            </div>
+            </Alert>
           )}
 
           <fieldset className="space-y-1.5 border-0 p-0">
-            <legend className="mb-1 block text-xs font-medium text-light-on-surface">
+            <legend className="mb-1 block text-xs font-medium text-foreground">
               What is this about?
             </legend>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -160,42 +157,43 @@ export default function FeedbackModal({ apiBase, accountEmail, onClose }: Feedba
                 const Icon = opt.icon;
                 const active = category === opt.id;
                 return (
-                  <button
+                  <Button
                     key={opt.id}
                     type="button"
+                    variant="outline"
                     aria-pressed={active}
                     onClick={() => setCategory(opt.id)}
-                    className={`rounded border px-3 py-2 text-left transition ${
+                    className={cn(
+                      "h-auto w-full flex-col items-start gap-0 whitespace-normal rounded px-3 py-2 text-left text-xs font-normal",
                       active
-                        ? "border-light-primary bg-light-secondary-container text-light-on-surface ring-1 ring-light-primary/20"
-                        : "border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low"
-                    }`}
+                        ? "border-primary bg-secondary text-foreground hover:bg-secondary/80"
+                        : "border-input bg-card text-foreground hover:bg-accent",
+                    )}
                   >
                     <div className="flex items-center gap-1.5 text-xs font-semibold">
                       <Icon
-                        className={`h-3.5 w-3.5 ${active ? "text-light-primary" : "text-light-outline"}`}
+                        className={cn(
+                          "h-3.5 w-3.5",
+                          active ? "text-primary" : "text-muted-foreground",
+                        )}
                         aria-hidden="true"
                       />
                       <span>{opt.label}</span>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-light-on-surface-variant">{opt.hint}</p>
-                  </button>
+                    <p className="mt-0.5 text-[11px] font-normal text-muted-foreground">
+                      {opt.hint}
+                    </p>
+                  </Button>
                 );
               })}
             </div>
           </fieldset>
 
           <div>
-            <label
-              htmlFor="feedback-message-input"
-              className="mb-1 block text-xs font-medium text-light-on-surface"
-            >
-              Details
-            </label>
-            <textarea
+            <Label htmlFor="feedback-message-input">Details</Label>
+            <Textarea
               id="feedback-message-input"
               rows={4}
-              // biome-ignore lint/a11y/noAutofocus: initial focus on primary field inside native <dialog>
               autoFocus
               required
               value={message}
@@ -203,17 +201,17 @@ export default function FeedbackModal({ apiBase, accountEmail, onClose }: Feedba
               aria-invalid={Boolean(error)}
               aria-describedby={error ? "feedback-form-error" : undefined}
               placeholder={selectedOption.placeholder}
-              className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest p-2.5 text-xs text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:outline-none"
+              className="p-2.5"
             />
           </div>
 
-          <div className="rounded border border-light-outline-variant bg-light-surface-container-low px-3 py-2 text-xs text-light-on-surface-variant">
+          <Alert className="bg-muted text-muted-foreground">
             {accountEmail
               ? `Reply email (automatic): ${accountEmail}`
               : "Sign in with Google if you want your reply email attached automatically."}
-          </div>
+          </Alert>
 
-          <div className="flex justify-end gap-2 border-t border-light-outline-variant pt-4">
+          <div className="flex justify-end gap-2 border-t border-border pt-4">
             <Button
               type="button"
               variant="outline"
@@ -224,12 +222,7 @@ export default function FeedbackModal({ apiBase, accountEmail, onClose }: Feedba
             >
               Cancel
             </Button>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={submitting}
-              className="bg-light-primary text-xs text-light-on-primary hover:bg-light-primary-container"
-            >
+            <Button type="submit" size="sm" disabled={submitting} className="text-xs">
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               {submitting ? "Sending..." : "Send Feedback"}
             </Button>

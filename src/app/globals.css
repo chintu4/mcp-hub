@@ -5,36 +5,67 @@
 @layer base {
   :root {
     color-scheme: light;
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
+    /* shadcn/ui semantic tokens mapped to the Yantra Stitch light palette. */
+    --background: 216 40% 97%;
+    --foreground: 232 13% 12%;
     --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
+    --card-foreground: 232 13% 12%;
     --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
-    --primary: 243 75% 59%;
+    --popover-foreground: 232 13% 12%;
+    --primary: 223 100% 28%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
+    --secondary: 233 100% 93%;
+    --secondary-foreground: 230 64% 15%;
+    --muted: 246 50% 95%;
+    --muted-foreground: 232 9% 30%;
+    --accent: 246 50% 95%;
+    --accent-foreground: 232 13% 12%;
+    --destructive: 0 75% 42%;
+    --destructive-foreground: 0 0% 100%;
     --success: 152 69% 31%;
     --success-foreground: 0 0% 100%;
     --warning: 32 95% 34%;
     --warning-foreground: 0 0% 100%;
-    --info: 262 83% 48%;
+    --info: 223 100% 28%;
     --info-foreground: 0 0% 100%;
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 243 75% 59%;
-    --radius: 0.65rem;
+    --border: 236 21% 80%;
+    --input: 236 21% 80%;
+    --ring: 223 100% 28%;
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    color-scheme: dark;
+    /* shadcn/ui semantic tokens mapped to the Yantra Stitch dark palette. */
+    --background: 232 18% 9%;
+    --foreground: 252 50% 90%;
+    --card: 232 12% 13%;
+    --card-foreground: 252 50% 90%;
+    --popover: 232 12% 13%;
+    --popover-foreground: 252 50% 90%;
+    --primary: 230 100% 86%;
+    --primary-foreground: 223 100% 26%;
+    --secondary: 229 30% 33%;
+    --secondary-foreground: 233 100% 93%;
+    --muted: 232 10% 17%;
+    --muted-foreground: 236 21% 80%;
+    --accent: 232 10% 17%;
+    --accent-foreground: 252 50% 90%;
+    --destructive: 6 100% 84%;
+    --destructive-foreground: 0 100% 21%;
+    --success: 152 69% 31%;
+    --success-foreground: 0 0% 100%;
+    --warning: 32 95% 34%;
+    --warning-foreground: 0 0% 100%;
+    --info: 230 100% 86%;
+    --info-foreground: 223 100% 26%;
+    --border: 232 10% 30%;
+    --input: 232 10% 30%;
+    --ring: 230 100% 86%;
   }
 
   body {
-    @apply bg-light-background text-light-on-background font-body;
+    @apply bg-background text-foreground font-body;
     accent-color: hsl(var(--primary));
   }
 

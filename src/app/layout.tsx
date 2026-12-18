@@ -93,7 +93,7 @@ export default function RootLayout({
       lang="en"
       className={`${plusJakartaSans.variable} ${instrumentSans.variable} ${sourceCodePro.variable}`}
     >
-      <body className="min-h-screen bg-light-background font-body text-light-on-background antialiased">
+      <body className="min-h-screen bg-background font-body text-foreground antialiased">
         {children}
       </body>
     </html>

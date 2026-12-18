@@ -68,8 +68,8 @@ export default function PricingPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="flex h-9 w-9 items-center justify-center rounded bg-light-secondary-container text-light-primary ring-1 ring-light-outline-variant"
-              aria-label="Yantra MCP Hub Home"
+              className="flex h-9 w-9 items-center justify-center rounded bg-light-secondary-container text-light-primary ring-1 ring-light-outline-variant transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              aria-label="Yantra MCP Hub home"
             >
               <Layers className="h-5 w-5" aria-hidden="true" />
             </Link>
@@ -103,7 +103,10 @@ export default function PricingPage() {
 
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
-          <Badge variant="secondary" className="border-light-outline-variant bg-light-secondary-container text-light-primary">
+          <Badge
+            variant="secondary"
+            className="border-light-outline-variant bg-light-secondary-container text-light-primary"
+          >
             Simple, Transparent Pricing
           </Badge>
           <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
@@ -262,7 +265,10 @@ export default function PricingPage() {
 
         <p className="mt-10 text-center text-sm text-light-on-surface-variant">
           Questions or custom business requirements? Reach out at{" "}
-          <a href="mailto:connect@vidhak.com" className="font-medium text-light-primary hover:underline">
+          <a
+            href="mailto:connect@vidhak.com"
+            className="font-medium text-light-primary hover:underline"
+          >
             connect@vidhak.com
           </a>
           .

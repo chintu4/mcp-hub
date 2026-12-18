@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AgentSkillItem } from "@/types/hub-ui";
 
@@ -57,35 +58,24 @@ export default function SkillsSection({
   const hasMore = visibleSkills.length < skills.length;
 
   return (
-    <section
-      className={
-        embedded
-          ? "space-y-gutter-lg"
-          : "space-y-4 border-t border-light-outline-variant pt-8"
-      }
-    >
+    <section className={embedded ? "space-y-gutter-lg" : "space-y-4 border-t border-border pt-8"}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-headline text-headline-md font-semibold text-light-on-background">
+          <h2 className="font-headline text-headline-md font-semibold text-foreground">
             Your Skills ({skills.length})
           </h2>
-          <p className="text-body-sm text-light-on-surface-variant">
+          <p className="text-body-sm text-muted-foreground">
             Reusable instructions attached to MCPs/tools or standalone.
           </p>
         </div>
-        <Button
-          type="button"
-          size="sm"
-          onClick={onCreateSkill}
-          className="bg-light-primary text-label-lg text-light-on-primary hover:bg-light-primary-container"
-        >
+        <Button type="button" size="sm" onClick={onCreateSkill}>
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           New Skill
         </Button>
       </div>
 
       {skills.length === 0 ? (
-        <div className="rounded border border-dashed border-light-outline-variant bg-light-surface-container-low p-gutter-xl text-center font-body text-body-md text-light-on-surface-variant">
+        <div className="rounded-lg border border-dashed border-border bg-muted/50 p-gutter-xl text-center font-body text-body-md text-muted-foreground">
           No custom skills yet. Create a playbook to guide your agent across tools.
         </div>
       ) : (
@@ -94,60 +84,65 @@ export default function SkillsSection({
             {visibleSkills.map((skill, index) => (
               <article
                 key={skill.id}
-                className={`flex min-w-0 flex-col justify-between rounded border border-light-outline-variant bg-light-surface-container-low p-gutter-lg ${index >= SKILLS_PAGE_SIZE ? "deferred-card" : ""}`}
+                className={`flex min-w-0 flex-col justify-between rounded-lg border border-border bg-card p-gutter-lg text-card-foreground shadow-sm ${index >= SKILLS_PAGE_SIZE ? "deferred-card" : ""}`}
               >
                 <div className="min-w-0">
                   <div className="flex items-start justify-between gap-1.5">
-                    <h3 className="truncate font-title text-title-md text-light-on-surface">
+                    <h3 className="truncate font-title text-title-md text-foreground">
                       {skill.name}
                     </h3>
-                    <span className="shrink-0 rounded-full border border-light-secondary-container bg-light-secondary-container px-2 py-0.5 text-label-sm uppercase text-light-on-secondary-container">
+                    <Badge variant="secondary" className="shrink-0 uppercase">
                       {skill.tier}
-                    </span>
+                    </Badge>
                   </div>
                   {skill.description && (
-                    <p className="mt-1 line-clamp-1 text-body-sm text-light-on-surface-variant">
+                    <p className="mt-1 line-clamp-1 text-body-sm text-muted-foreground">
                       {skill.description}
                     </p>
                   )}
-                  <p className="mt-1.5 line-clamp-2 text-body-sm text-light-on-surface sm:mt-2 sm:line-clamp-3">
+                  <p className="mt-1.5 line-clamp-2 text-body-sm text-foreground sm:mt-2 sm:line-clamp-3">
                     {skill.instructions}
                   </p>
                   <div className="mt-2.5 flex flex-wrap gap-1 sm:mt-3">
                     {skill.attachedMcps.length === 0 ? (
-                      <span className="rounded bg-success-container px-1.5 py-0.5 text-label-sm text-on-success-container">
+                      <Badge variant="success" className="rounded">
                         Independent
-                      </span>
+                      </Badge>
                     ) : (
                       skill.attachedMcps.slice(0, 2).map((att, idx) => (
-                        <span
+                        <Badge
                           key={`${skill.id}-att-${att.serverId || att.slug || att.url || idx}`}
-                          className="max-w-full truncate rounded bg-light-surface-container px-1.5 py-0.5 text-label-sm text-light-on-surface-variant"
+                          variant="outline"
+                          className="max-w-full truncate rounded"
                         >
                           {att.serverName || att.slug || att.serverId || att.url}
-                        </span>
+                        </Badge>
                       ))
                     )}
                   </div>
                 </div>
 
-                <div className="mt-2.5 flex items-center justify-end gap-3 border-t border-light-outline-variant/60 pt-2 sm:mt-3 sm:pt-2.5">
-                  <button
+                <div className="mt-2.5 flex items-center justify-end gap-1 border-t border-border pt-2 sm:mt-3 sm:pt-2.5">
+                  <Button
                     type="button"
+                    variant="link"
+                    size="sm"
                     onClick={() => onEditSkill(skill)}
                     aria-label={`Edit skill ${skill.name}`}
-                    className="text-label-lg text-light-primary hover:underline"
+                    className="h-auto p-0"
                   >
                     Edit
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="link"
+                    size="sm"
                     onClick={() => onDeleteSkill(skill.id)}
                     aria-label={`Delete skill ${skill.name}`}
-                    className="text-label-lg text-light-error hover:underline"
+                    className="h-auto p-0 text-destructive hover:text-destructive/80"
                   >
                     Delete
-                  </button>
+                  </Button>
                 </div>
               </article>
             ))}

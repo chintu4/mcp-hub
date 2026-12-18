@@ -1,8 +1,15 @@
 "use client";
 
 import type React from "react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import type { SkillTier } from "@/types/hub-ui";
 import type { McpServerConfig } from "@/types/mcp";
 
@@ -59,61 +66,41 @@ export default function SkillModal({
     <Modal title={skillFormId ? "Edit Agent Skill" : "Teach AI a New Skill"} onClose={onClose}>
       <form onSubmit={onSubmit} className="space-y-4">
         {skillFormError && (
-          <div
-            id="skill-form-error"
-            role="alert"
-            className="rounded border border-light-error/30 bg-light-error-container px-3 py-2 text-xs text-light-on-error-container"
-          >
+          <Alert id="skill-form-error" variant="destructive">
             {skillFormError}
-          </div>
+          </Alert>
         )}
 
         <div>
-          <label
-            htmlFor="skill-name-input"
-            className="mb-1 block text-xs font-medium text-light-on-surface"
-          >
-            Skill Name
-          </label>
-          <input
+          <Label htmlFor="skill-name-input">Skill Name</Label>
+          <Input
             id="skill-name-input"
             type="text"
-            // biome-ignore lint/a11y/noAutofocus: initial focus on primary field inside native <dialog>
             autoFocus
             value={skillName}
             onChange={(e) => setSkillName(e.target.value)}
             aria-invalid={Boolean(skillFormError)}
             aria-describedby={errorId}
             placeholder="e.g. Polite Customer Reply, Safe DB Check"
-            className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
           />
         </div>
 
         <div>
-          <label
-            htmlFor="skill-desc-input"
-            className="mb-1 block text-xs font-medium text-light-on-surface"
-          >
-            When should the AI use this? (optional)
-          </label>
-          <input
+          <Label htmlFor="skill-desc-input">When should the AI use this? (optional)</Label>
+          <Input
             id="skill-desc-input"
             type="text"
             value={skillDescription}
             onChange={(e) => setSkillDescription(e.target.value)}
             placeholder="e.g. Whenever replying to a support ticket or email"
-            className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
           />
         </div>
 
         <div>
-          <label
-            htmlFor="skill-instructions-input"
-            className="mb-1 block text-xs font-medium text-light-on-surface"
-          >
+          <Label htmlFor="skill-instructions-input">
             Step-by-step Instructions (plain English)
-          </label>
-          <textarea
+          </Label>
+          <Textarea
             id="skill-instructions-input"
             rows={4}
             value={skillInstructions}
@@ -121,28 +108,21 @@ export default function SkillModal({
             aria-invalid={Boolean(skillFormError)}
             aria-describedby={errorId}
             placeholder="Tell the AI what rules, checks, or steps to follow..."
-            className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest p-2.5 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
           />
         </div>
 
         <div>
-          <label
-            htmlFor="skill-tier-select"
-            className="mb-1 block text-xs font-medium text-light-on-surface"
-          >
-            Thinking Depth (Skill Tier)
-          </label>
-          <select
+          <Label htmlFor="skill-tier-select">Thinking Depth (Skill Tier)</Label>
+          <Select
             id="skill-tier-select"
             value={skillTier}
             onChange={(e) => setSkillTier(e.target.value as SkillTier)}
-            className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-xs text-light-on-surface focus:border-light-primary focus:outline-none"
           >
             <option value="weak">Weak — Quick &amp; light simple check</option>
             <option value="low">Low — Standard everyday tasks</option>
             <option value="high">High — Thorough multi-step work</option>
             <option value="max">Max — Deep careful reasoning / critical actions</option>
-          </select>
+          </Select>
         </div>
 
         <fieldset className="space-y-2 border-0 p-0">
@@ -150,36 +130,40 @@ export default function SkillModal({
             Link to Apps / MCPs
           </legend>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button
+            <Button
               type="button"
+              variant="outline"
               aria-pressed={skillAttachmentMode === "independent"}
               onClick={() => setSkillAttachmentMode("independent")}
-              className={`rounded border px-3 py-2 text-left text-xs transition ${
+              className={cn(
+                "h-auto w-full flex-col items-start gap-0 whitespace-normal rounded px-3 py-2 text-left text-xs font-normal",
                 skillAttachmentMode === "independent"
-                  ? "border-light-primary bg-light-secondary-container text-light-on-surface"
-                  : "border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface"
-              }`}
+                  ? "border-light-primary bg-secondary text-foreground hover:bg-secondary/80"
+                  : "border-input bg-card text-foreground hover:bg-accent",
+              )}
             >
               <p className="font-semibold">Independent Skill</p>
               <p className="text-[11px] opacity-80">Works on its own without any MCP</p>
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="outline"
               aria-pressed={skillAttachmentMode === "attached"}
               onClick={() => setSkillAttachmentMode("attached")}
-              className={`rounded border px-3 py-2 text-left text-xs transition ${
+              className={cn(
+                "h-auto w-full flex-col items-start gap-0 whitespace-normal rounded px-3 py-2 text-left text-xs font-normal",
                 skillAttachmentMode === "attached"
-                  ? "border-light-primary bg-light-secondary-container text-light-on-surface"
-                  : "border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface"
-              }`}
+                  ? "border-light-primary bg-secondary text-foreground hover:bg-secondary/80"
+                  : "border-input bg-card text-foreground hover:bg-accent",
+              )}
             >
               <p className="font-semibold">Attach to MCP / Tools</p>
               <p className="text-[11px] opacity-80">Auto-suggested when called</p>
-            </button>
+            </Button>
           </div>
 
           {skillAttachmentMode === "attached" && (
-            <div className="max-h-48 space-y-2 overflow-y-auto rounded border border-light-outline-variant bg-light-surface-container-low p-3">
+            <div className="max-h-48 space-y-2 overflow-y-auto rounded border border-border bg-muted p-3">
               {servers.length === 0 ? (
                 <p className="text-xs text-light-on-surface-variant">
                   Add an MCP server first, or save as an Independent Skill.
@@ -190,11 +174,14 @@ export default function SkillModal({
                   return (
                     <div
                       key={srv.id}
-                      className="space-y-1.5 rounded border border-light-outline-variant bg-light-surface-container-lowest p-2.5"
+                      className="space-y-1.5 rounded border border-border bg-card p-2.5"
                     >
-                      <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-light-on-surface">
-                        <input
-                          type="checkbox"
+                      <label
+                        htmlFor={`skill-server-${srv.id}`}
+                        className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground"
+                      >
+                        <Checkbox
+                          id={`skill-server-${srv.id}`}
                           checked={checked}
                           onChange={(e) => {
                             if (e.target.checked) {
@@ -205,12 +192,11 @@ export default function SkillModal({
                               );
                             }
                           }}
-                          className="rounded border-light-outline text-light-primary"
                         />
                         <span>{srv.name}</span>
                       </label>
                       {checked && (
-                        <input
+                        <Input
                           type="text"
                           aria-label={`Optional specific tool names for ${srv.name}`}
                           value={skillAttachedToolsMap[srv.id] || ""}
@@ -221,7 +207,7 @@ export default function SkillModal({
                             }))
                           }
                           placeholder="Optional specific tool names (comma-separated, blank = whole MCP)"
-                          className="w-full rounded border border-light-outline-variant px-2 py-1 text-[11px] text-light-on-surface focus:border-light-primary focus:outline-none"
+                          className="py-1 text-[11px]"
                         />
                       )}
                     </div>
@@ -232,11 +218,11 @@ export default function SkillModal({
           )}
         </fieldset>
 
-        <div className="flex justify-end gap-2 border-t border-light-outline-variant pt-4">
+        <div className="flex justify-end gap-2 border-t border-border pt-4">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" className="bg-light-primary text-light-on-primary hover:bg-light-primary-container">
+          <Button type="submit" size="sm">
             {skillFormId ? "Save Skill" : "Create Skill"}
           </Button>
         </div>
