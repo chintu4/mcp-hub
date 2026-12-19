@@ -1,0 +1,20 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; accent-color: #4f46e5; }
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+pre { scrollbar-width: thin; scrollbar-color: #d4d4d8 transparent; }
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
+@media (prefers-reduced-motion: no-preference) {
+  :where(button):active:not(:disabled) { scale: 0.98; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin { animation: none; }
+}
+.deferred-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 150px;
+}
