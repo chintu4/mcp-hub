@@ -1,0 +1,2132 @@
+
+    const API_PREFIX = window.location.pathname.startsWith('/yantra') ? '/yantra/api' : '/api';
+    const API_BASE = `${API_PREFIX}/mcp`;
+    const SKILLS_STORAGE_KEY = 'yantra_mcp_skills_v1';
+    document.getElementById('gatewayUrl').textContent = `${window.location.origin}/yantra/mcp`;
+
+    let CATALOG = [
+      { slug: 'composio-mcp', name: 'Composio MCP', category: 'Aggregator', description: '[Official Aggregator] Connect to Composio Connect (connect.composio.dev/mcp) or your Composio Tool Router endpoint (GitHub, Gmail, Google Drive, Slack, Notion, Linear, X, Reddit, and 1,500+ apps).', defaultUrl: 'https://connect.composio.dev/mcp', transport: 'streamable-http', authType: 'bearer', authHint: 'Composio Consumer API key (ck_...), OAuth Bearer token, or Tool Router x-api-key from dashboard.composio.dev' },
+      { slug: 'zapier-mcp', name: 'Zapier MCP', category: 'Aggregator', description: '[Official Aggregator] Access 7,000+ app actions (Gmail, Slack, Notion, Google Drive, X, LinkedIn, CRM) via Zapier MCP (Streamable HTTP at mcp.zapier.com/api/v1/connect).', defaultUrl: 'https://mcp.zapier.com/api/v1/connect', transport: 'streamable-http', authType: 'bearer', authHint: 'Zapier MCP Connection Token (Bearer token from mcp.zapier.com → Settings → API token), or paste a custom /api/mcp/s/... URL' },
+      { slug: 'pipedream-mcp', name: 'Pipedream MCP', category: 'Aggregator', description: '[Official Aggregator] Access 3,000+ APIs and 10,000+ tools via Pipedream MCP (mcp.pipedream.net/v2 for end users or remote.mcp.pipedream.net/v3 for developer Connect projects).', defaultUrl: 'https://mcp.pipedream.net/v2', transport: 'streamable-http', authType: 'bearer', authHint: 'Pipedream OAuth Bearer token (for mcp.pipedream.net/v2) or Developer JWT + x-pd-* headers (for remote.mcp.pipedream.net/v3)' },
+      { slug: 'bluesky-mcp', name: 'Bluesky MCP', category: 'Social', description: '[Community] Search Bluesky posts, read feeds, and inspect profiles via AT Protocol / Bluesky MCP.', defaultUrl: 'https://bluesky.bot/api/mcp', transport: 'streamable-http', authType: 'none' },
+      { slug: 'postlake-social-mcp', name: 'PostLake Social MCP (X, LinkedIn, YouTube)', category: 'Social', description: '[Hosted] Publish, schedule, and read analytics across X, LinkedIn, Instagram, TikTok, Threads, Bluesky, and YouTube from one MCP endpoint.', defaultUrl: 'https://api.postlake.dev/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'weir-x-reddit-mcp', name: 'X (Twitter) & Reddit MCP (Weir)', category: 'Social', description: '[Community] Read-only search and data access for X (Twitter) and Reddit posts, threads, profiles, and monitors.', defaultUrl: 'https://api.weirapp.io/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'x-twitter-bridge', name: 'X (Twitter) MCP (Bridge)', category: 'Social', description: '[Community / Bridge] Connect a self-hosted X/Twitter MCP server via supergateway + Cloudflare Tunnel. Verify publisher before granting account access.', defaultUrl: 'https://your-x-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'reddit-bridge', name: 'Reddit MCP (Bridge)', category: 'Social', description: '[Community / Bridge] Browse subreddits, posts, and comments via a self-hosted Reddit MCP tunnel.', defaultUrl: 'https://your-reddit-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'linkedin-bridge', name: 'LinkedIn MCP (Bridge)', category: 'Social', description: '[Community / Bridge] Access LinkedIn profiles, posts, and job search via local/tunnel MCP or Composio.', defaultUrl: 'https://your-linkedin-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'discord-bridge', name: 'Discord MCP (Bridge)', category: 'Social', description: '[Community / Bridge] Read and send Discord messages, manage channels, and inspect servers via Discord Bot MCP.', defaultUrl: 'https://your-discord-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'telegram-bridge', name: 'Telegram MCP (Bridge)', category: 'Social', description: '[Community / Bridge] Read chats and send messages via Telegram Bot API / MTProto MCP tunnel.', defaultUrl: 'https://your-telegram-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'cloudflare-api-mcp', name: 'Cloudflare API MCP', category: 'Cloud', description: '[Official] Full Cloudflare API (2,500+ endpoints across Workers, Pages, R2, DNS, Zero Trust) via Search & Execute.', defaultUrl: 'https://mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'cloudflare-docs-mcp', name: 'Cloudflare Docs MCP', category: 'Cloud', description: '[Official] Search Cloudflare developer documentation, Workers guides, and API references.', defaultUrl: 'https://docs.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'none' },
+      { slug: 'cloudflare-browser-mcp', name: 'Cloudflare Browser Run MCP', category: 'Cloud', description: '[Official] Fetch live web pages, convert HTML to Markdown, and capture screenshots via Cloudflare Browser Rendering.', defaultUrl: 'https://browser.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'cloudflare-observability-mcp', name: 'Cloudflare Observability MCP', category: 'Cloud', description: '[Official] Query Cloudflare Workers logs, invocations, and analytics telemetry.', defaultUrl: 'https://observability.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'cloudflare-builds-mcp', name: 'Cloudflare Workers Builds MCP', category: 'Cloud', description: '[Official] Inspect and manage Cloudflare Workers CI builds and build logs.', defaultUrl: 'https://builds.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'cloudflare-radar-mcp', name: 'Cloudflare Radar MCP', category: 'Cloud', description: '[Official] Explore global internet traffic, routing, ASN, and security trends from Cloudflare Radar.', defaultUrl: 'https://radar.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'cloudflare-containers-mcp', name: 'Cloudflare Containers MCP', category: 'Cloud', description: '[Official] Spin up sandbox development environments and run commands via Cloudflare Containers.', defaultUrl: 'https://containers.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'cloudflare-dex-mcp', name: 'Cloudflare DEX MCP', category: 'Cloud', description: '[Official] Get quick insight into critical applications and digital experience for your organization.', defaultUrl: 'https://dex.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'cloudflare-casb-mcp', name: 'Cloudflare One CASB MCP', category: 'Cloud', description: '[Official] Identify SaaS security misconfigurations and safeguard users and data with Cloudflare One CASB.', defaultUrl: 'https://casb.mcp.cloudflare.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'cloudflare-agents-sdk-mcp', name: 'Cloudflare Agents SDK Docs MCP', category: 'Cloud', description: '[Official] Token-efficient search of the Cloudflare Agents SDK documentation.', defaultUrl: 'https://agents.cloudflare.com/mcp', transport: 'streamable-http', authType: 'none' },
+      { slug: 'vercel-platform-mcp', name: 'Vercel Official MCP', category: 'Cloud', description: '[Official] Manage Vercel projects, deployments, domains, and build logs.', defaultUrl: 'https://mcp.vercel.com', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'netlify-mcp', name: 'Netlify MCP', category: 'Cloud', description: '[Official] Create, deploy, and manage Netlify sites, builds, and environment variables.', defaultUrl: 'https://netlify-mcp.netlify.app/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'render-mcp', name: 'Render MCP', category: 'Cloud', description: '[Official] Deploy and inspect Render web services, databases, and logs.', defaultUrl: 'https://mcp.render.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'heroku-mcp', name: 'Heroku MCP', category: 'Cloud', description: '[Official] Manage Heroku apps, dynos, add-ons, and release logs.', defaultUrl: 'https://mcp.heroku.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'microsoft-entra-mcp', name: 'Microsoft Enterprise MCP', category: 'Cloud', description: '[Official] Query Microsoft Entra security posture, access governance, and audit telemetry via Graph API.', defaultUrl: 'https://mcp.svc.cloud.microsoft/enterprise', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'aws-mcp-bridge', name: 'AWS MCP (Bridge)', category: 'Cloud', description: '[Official / Bridge] Expose awslabs.aws-api-mcp-server or Bedrock KB Retrieval over HTTPS via supergateway.', defaultUrl: 'https://your-aws-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'azure-mcp-bridge', name: 'Azure MCP (Bridge)', category: 'Cloud', description: '[Official / Bridge] Expose Microsoft @azure/mcp (Storage, Cosmos DB, AKS, Azure CLI) over HTTPS via supergateway.', defaultUrl: 'https://your-azure-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'gcp-mcp-bridge', name: 'Google Cloud MCP (Bridge)', category: 'Cloud', description: '[Official / Bridge] Manage Compute Engine, GKE, BigQuery, and Cloud Run via Google Cloud MCP tunnel.', defaultUrl: 'https://your-gcp-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'github-remote-mcp', name: 'GitHub MCP', category: 'Developer', description: '[Official] Manage repositories, pull requests, issues, Actions, and code search via remote GitHub MCP.', defaultUrl: 'https://api.githubcopilot.com/mcp/', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'gitlab-mcp', name: 'GitLab MCP', category: 'Developer', description: '[Official] Manage GitLab projects, issues, merge requests, and CI/CD pipelines.', defaultUrl: 'https://gitlab.com/api/v4/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'sentry-mcp', name: 'Sentry MCP', category: 'Developer', description: '[Official] Inspect Sentry issues, stack traces, and releases across your projects.', defaultUrl: 'https://mcp.sentry.dev/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'rootly-mcp', name: 'Rootly MCP', category: 'Developer', description: '[Official] Manage Rootly incidents, alerts, postmortems, and on-call schedules.', defaultUrl: 'https://mcp.rootly.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'figma-mcp', name: 'Figma MCP', category: 'Developer', description: '[Official] Read Figma design files, inspect frames/tokens, and convert components into code.', defaultUrl: 'https://mcp.figma.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'deepwiki-mcp', name: 'DeepWiki MCP', category: 'Developer', description: '[Official] Ask questions and explore architecture docs for any public GitHub repository.', defaultUrl: 'https://mcp.deepwiki.com/mcp', transport: 'streamable-http', authType: 'none' },
+      { slug: 'context7-mcp', name: 'Context7 MCP', category: 'Developer', description: '[Official] Fetch up-to-date, version-specific documentation and code examples for libraries.', defaultUrl: 'https://mcp.context7.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'docker-mcp-bridge', name: 'Docker MCP (Bridge)', category: 'Developer', description: '[Official / Bridge] Manage Docker containers, images, compose stacks, and volumes via Docker MCP Toolkit tunnel.', defaultUrl: 'https://your-docker-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'kubernetes-mcp-bridge', name: 'Kubernetes MCP (Bridge)', category: 'Developer', description: '[Community / Bridge] Inspect Kubernetes pods, logs, deployments, and namespaces via tunnel bridge.', defaultUrl: 'https://your-k8s-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'supabase-mcp', name: 'Supabase MCP', category: 'Databases', description: '[Official] Run SQL, inspect schemas, manage migrations, Edge Functions, Auth, and Storage on Supabase.', defaultUrl: 'https://mcp.supabase.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'neon-mcp', name: 'Neon Postgres MCP', category: 'Databases', description: '[Official] Provision and query Neon serverless Postgres projects, branches, and databases.', defaultUrl: 'https://mcp.neon.tech/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'prisma-mcp', name: 'Prisma MCP', category: 'Databases', description: '[Official] Manage Prisma Postgres databases, schemas, and migrations.', defaultUrl: 'https://mcp.prisma.io/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'mongodb-atlas-mcp', name: 'MongoDB Atlas MCP', category: 'Databases', description: '[Official] Query MongoDB Atlas clusters and manage collections and indexes remotely.', defaultUrl: 'https://mcp.mongodb.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'postgres-mcp-bridge', name: 'PostgreSQL MCP (Bridge)', category: 'Databases', description: '[Official / Bridge] Schema inspection and guarded SQL queries against PostgreSQL via supergateway.', defaultUrl: 'https://your-postgres-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'mongodb-mcp-bridge', name: 'MongoDB MCP (Bridge)', category: 'Databases', description: '[Official / Bridge] Query local/self-hosted MongoDB collections, infer schemas, and run aggregation pipelines.', defaultUrl: 'https://your-mongodb-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'redis-mcp-bridge', name: 'Redis MCP (Bridge)', category: 'Databases', description: '[Official / Bridge] Read/write Redis keys, hashes, streams, and inspect server stats via tunnel bridge.', defaultUrl: 'https://your-redis-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'notion-mcp', name: 'Notion MCP', category: 'Productivity', description: '[Official] Search pages, update databases, and manage Notion workspace content.', defaultUrl: 'https://mcp.notion.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'linear-mcp', name: 'Linear MCP', category: 'Productivity', description: '[Official] Create and update Linear issues, projects, cycles, and team workflows.', defaultUrl: 'https://mcp.linear.app/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'atlassian-mcp', name: 'Atlassian (Jira & Confluence) MCP', category: 'Productivity', description: '[Official] Search and update Jira issues, Confluence pages, and Compass components.', defaultUrl: 'https://mcp.atlassian.com/v2/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'asana-mcp', name: 'Asana MCP', category: 'Productivity', description: '[Official] Manage Asana tasks, projects, goals, and team portfolios.', defaultUrl: 'https://mcp.asana.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'clickup-mcp', name: 'ClickUp MCP', category: 'Productivity', description: '[Official] Manage ClickUp tasks, docs, lists, and spaces.', defaultUrl: 'https://mcp.clickup.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'monday-mcp', name: 'monday.com MCP', category: 'Productivity', description: '[Official] Manage monday.com boards, items, columns, and updates.', defaultUrl: 'https://mcp.monday.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'zoho-mail-mcp', name: 'Zoho Mail MCP', category: 'Productivity', description: '[Official] Read, search, draft, and send Zoho Mail from your own Zoho MCP server endpoint (the URL embeds a per-account API key).', defaultUrl: 'https://mcp.zoho.com/mcp/your-server-key', transport: 'streamable-http', authType: 'none' },
+      { slug: 'zoho-cliq-mcp', name: 'Zoho Cliq MCP', category: 'Productivity', description: '[Official] Send messages, create channels, and read conversations in Zoho Cliq through your own Zoho MCP server endpoint.', defaultUrl: 'https://mcp.zoho.com/mcp/your-server-key', transport: 'streamable-http', authType: 'none' },
+      { slug: 'slack-mcp-bridge', name: 'Slack MCP (Bridge)', category: 'Productivity', description: '[Community / Bridge] Read channels, post messages, and search threads (or use Composio MCP).', defaultUrl: 'https://your-slack-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'gmail-mcp-bridge', name: 'Gmail MCP (Bridge)', category: 'Productivity', description: '[Community / Bridge] Search threads, read messages, and create drafts (or use Composio MCP).', defaultUrl: 'https://your-gmail-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'gmail-mcp', name: 'Gmail MCP', category: 'Productivity', description: '[Official] Search, read, draft, send, reply, forward, and label Gmail messages via the Google-hosted Gmail MCP (gmailmcp.googleapis.com) with Google OAuth in Yantra.', defaultUrl: 'https://gmailmcp.googleapis.com/mcp/v1', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'gdrive-mcp-bridge', name: 'Google Drive MCP (Bridge)', category: 'Productivity', description: '[Community / Bridge] Search and read Google Drive files and Docs (or use Composio MCP).', defaultUrl: 'https://your-gdrive-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'blogger-mcp', name: 'Google Blogger MCP', category: 'Productivity', description: '[Official / Built-in] Manage Google Blogger blogs and posts (list, create, update, publish) via one-click Google OAuth in Yantra.', defaultUrl: 'https://blogger.googleapis.com/v3', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'google-forms-mcp', name: 'Google Forms MCP', category: 'Productivity', description: '[Official / Built-in] Create Google Forms, add questions, manage quiz/publish settings, and read responses via forms.googleapis.com/v1 and one-click Google OAuth in Yantra.', defaultUrl: 'https://forms.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'google-docs-mcp', name: 'Google Docs MCP', category: 'Productivity', description: '[Official / Built-in] Create, read, and edit Google Docs documents via docs.googleapis.com/v1 and one-click Google OAuth in Yantra.', defaultUrl: 'https://docs.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'google-apps-script-mcp', name: 'Google Apps Script MCP', category: 'Productivity', description: '[Official / Built-in] Create, read, update, and run Google Apps Script projects and deployments via script.googleapis.com/v1 and one-click Google OAuth in Yantra.', defaultUrl: 'https://script.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'google-sheets-mcp', name: 'Google Sheets MCP', category: 'Productivity', description: '[Official / Built-in] Create spreadsheets, read/write cell ranges, and batch-update sheets via sheets.googleapis.com/v4 and one-click Google OAuth in Yantra.', defaultUrl: 'https://sheets.googleapis.com/v4', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'google-slides-mcp', name: 'Google Slides MCP', category: 'Productivity', description: '[Official / Built-in] Create presentations, read slides, and batch-update decks via slides.googleapis.com/v1 and one-click Google OAuth in Yantra.', defaultUrl: 'https://slides.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'wikimedia-commons-mcp', name: 'Wikimedia Commons MCP', category: 'Media', description: '[Official / Built-in] Search Wikimedia Commons media files, retrieve direct file URLs, licenses, and attribution metadata, and browse categories via commons.wikimedia.org.', defaultUrl: 'https://commons.wikimedia.org/w/api.php', transport: 'streamable-http', authType: 'none' },
+      { slug: 'unsplash-mcp', name: 'Unsplash MCP', category: 'Media', description: '[Official / Built-in] Search high-resolution photos & collections, pull random images, retrieve EXIF/attribution metadata, and trigger download tracking via api.unsplash.com.', defaultUrl: 'https://api.unsplash.com', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'razorpay-mcp', name: 'Razorpay MCP', category: 'Payments', description: '[Official] Create and track Razorpay payments, Payment Links, orders, refunds, settlements, payouts, and QR codes.', defaultUrl: 'https://mcp.razorpay.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'tavily-mcp', name: 'Tavily MCP', category: 'AI', description: '[Official] Real-time AI web search, content extraction, site crawl, map, and research via Tavily\'s remote MCP server.', defaultUrl: 'https://mcp.tavily.com/mcp/', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'serpapi-mcp', name: 'SerpApi MCP', category: 'AI', description: '[Official] Multi-engine live search (Google, Bing, Yahoo, DuckDuckGo, YouTube, eBay) with structured JSON & Markdown responses via SerpApi MCP.', defaultUrl: 'https://mcp.serpapi.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'huggingface-mcp', name: 'Hugging Face MCP', category: 'AI', description: '[Official] Search models, datasets, Spaces, and papers, and invoke Gradio Spaces via Hugging Face MCP.', defaultUrl: 'https://huggingface.co/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'exa-mcp', name: 'Exa Search MCP', category: 'AI', description: '[Official] Neural web search and research returning clean, full-page contents.', defaultUrl: 'https://mcp.exa.ai/mcp', transport: 'streamable-http', authType: 'none' },
+      { slug: 'brightdata-mcp', name: 'Bright Data MCP', category: 'AI', description: '[Official] Web scraping, structured extraction, and SERP data through a managed proxy network.', defaultUrl: 'https://mcp.brightdata.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'openai-mcp-bridge', name: 'OpenAI MCP (Bridge)', category: 'AI', description: '[Community / Bridge] Access OpenAI Responses, Assistants, Vector Stores, and Embeddings via tunnel bridge.', defaultUrl: 'https://your-openai-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'anthropic-mcp-bridge', name: 'Anthropic MCP (Bridge)', category: 'AI', description: '[Community / Bridge] Access Anthropic Messages, Batches, and Files API via tunnel bridge.', defaultUrl: 'https://your-anthropic-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
+      { slug: 'cloudflare-worker-mcp', name: 'Cloudflare Worker MCP', category: 'Custom / Edge', description: 'Remote Streamable HTTP or SSE MCP server deployed on Cloudflare Workers.', defaultUrl: 'https://your-worker.workers.dev/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'vercel-mcp', name: 'Vercel Hosted MCP', category: 'Custom / Edge', description: 'Any custom Next.js / TypeScript MCP server deployed on Vercel (/mcp or /api/mcp).', defaultUrl: 'https://your-app.vercel.app/mcp', transport: 'streamable-http', authType: 'none' },
+      { slug: 'custom-sse-bridge', name: 'Local / Tunnel Bridge (SSE)', category: 'Bridge', description: 'Connect to any local stdio MCP exposed over HTTPS via supergateway + Cloudflare Tunnel / ngrok.', defaultUrl: 'https://your-tunnel-url.trycloudflare.com/sse', transport: 'sse', authType: 'none' }
+    ];
+
+    let servers = [];
+    let skills = [];
+    let selectedServerId = null;
+    let selectedTool = null;
+    let activeInspectorTab = 'tools';
+    let toolSearchQuery = '';
+    const GRID_PAGE_SIZE = 6;
+    const SKILLS_SH_MAX_LIMIT = 36;
+    let catalogSearchQuery = '';
+    let selectedCatalogCategory = 'All';
+    let catalogExpanded = false;
+    let catalogVisibleCount = GRID_PAGE_SIZE;
+    let skillsExpanded = false;
+    let skillsVisibleCount = GRID_PAGE_SIZE;
+
+    // Async panel state. Each panel renders one of three things: skeleton,
+    // error-with-retry, or content (which itself has an empty variant).
+    let serversLoading = true;
+    let catalogLoading = true;
+    let catalogFailed = false;
+    let skillsShLoading = true;
+    let skillsShFailed = false;
+    const gridObservers = new Map();
+
+    function attachLazyPaginationObserver(sentinelEl, shouldObserve, onIntersect) {
+      const prev = gridObservers.get(sentinelEl);
+      if (prev) {
+        prev.disconnect();
+        gridObservers.delete(sentinelEl);
+      }
+      if (!sentinelEl || !shouldObserve || typeof IntersectionObserver === 'undefined') return;
+      const observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          onIntersect();
+        }
+      }, { rootMargin: '200px' });
+      observer.observe(sentinelEl);
+      gridObservers.set(sentinelEl, observer);
+    }
+
+    function renderGridPagination(containerId, { total, visible, expanded, hasMoreRemote = false, loadingMore = false, showAllLabel, loadMoreLabel, onExpand, onLoadMore, onCollapse }) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      el.replaceChildren();
+      const hasMore = visible < total || hasMoreRemote;
+      if (total <= GRID_PAGE_SIZE && !hasMoreRemote) {
+        attachLazyPaginationObserver(el, false, () => {});
+        return;
+      }
+      if (!expanded) {
+        const showBtn = document.createElement('button');
+        showBtn.type = 'button';
+        showBtn.className = 'inline-flex min-h-11 items-center rounded-lg border border-zinc-200 bg-white px-3.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50';
+        showBtn.textContent = showAllLabel;
+        showBtn.onclick = onExpand;
+        el.appendChild(showBtn);
+        attachLazyPaginationObserver(el, false, () => {});
+        return;
+      }
+      if (hasMore) {
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.disabled = loadingMore;
+        moreBtn.className = 'inline-flex min-h-11 items-center rounded-lg border border-zinc-200 bg-white px-3.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50';
+        moreBtn.textContent = loadingMore ? 'Loading more...' : loadMoreLabel;
+        moreBtn.onclick = onLoadMore;
+        el.appendChild(moreBtn);
+      }
+      const lessBtn = document.createElement('button');
+      lessBtn.type = 'button';
+      lessBtn.className = 'inline-flex min-h-11 items-center rounded-lg px-3 text-xs font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800';
+      lessBtn.textContent = 'Show less';
+      lessBtn.onclick = onCollapse;
+      el.appendChild(lessBtn);
+      attachLazyPaginationObserver(el, hasMore && !loadingMore, onLoadMore);
+    }
+    let currentUser = null;
+    let dbConfigured = false;
+    let editingServerId = null;
+    let editingSkillId = null;
+    let skillAttachmentMode = 'independent';
+
+    function getStorageKey() {
+      return currentUser?.email
+        ? `yantra_mcp_servers_v1_${currentUser.email.toLowerCase()}`
+        : 'yantra_mcp_servers_v1';
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showBanner(msg) {
+      const el = document.getElementById('statusBanner');
+      document.getElementById('statusBannerText').textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    const LEGACY_AGGREGATOR_URL_MAP = [
+      [/^https:\/\/mcp\.composio\.dev\/your-server-id\/?$/i, 'https://connect.composio.dev/mcp'],
+      [/^https:\/\/mcp\.zapier\.com\/api\/mcp\/s\/your-server-key\/mcp\/?$/i, 'https://mcp.zapier.com/api/v1/connect'],
+      [/^https:\/\/mcp\.pipedream\.com\/?$/i, 'https://mcp.pipedream.net/v2']
+    ];
+
+    function migrateLegacyServers(list) {
+      return (Array.isArray(list) ? list : []).map((srv) => {
+        const trimmed = String(srv?.url || '').trim();
+        for (const [pattern, replacement] of LEGACY_AGGREGATOR_URL_MAP) {
+          if (pattern.test(trimmed)) return { ...srv, url: replacement };
+        }
+        return srv;
+      });
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(getStorageKey());
+        servers = raw ? migrateLegacyServers(JSON.parse(raw)) : [];
+      } catch {
+        servers = [];
+      }
+      if (!servers.length) {
+        servers = [{
+          id: 'srv-bluesky',
+          name: 'Bluesky MCP',
+          url: 'https://bluesky.bot/api/mcp',
+          transport: 'streamable-http',
+          authType: 'none',
+          bearerToken: '',
+          status: 'disconnected',
+          tools: [],
+          resources: [],
+          prompts: []
+        }];
+        saveState();
+      }
+      if (!selectedServerId && servers.length > 0) selectedServerId = servers[0].id;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(getStorageKey(), JSON.stringify(servers));
+      } catch {}
+      document.getElementById('exportJsonBox').textContent = buildExportJson();
+    }
+
+    function loadLocalSkills() {
+      try {
+        const raw = localStorage.getItem(SKILLS_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        skills = Array.isArray(parsed) ? parsed : [];
+      } catch {
+        skills = [];
+      }
+    }
+
+    function saveLocalSkills() {
+      try {
+        localStorage.setItem(SKILLS_STORAGE_KEY, JSON.stringify(skills));
+      } catch {}
+    }
+
+    function buildExportJson() {
+      const includeSecrets = Boolean(document.getElementById('includeSecretsToggle')?.checked);
+      const mcpServers = {};
+      for (const s of servers) {
+        const slug = s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || s.id;
+        const entry = { url: s.url };
+        if (s.authType === 'bearer' && s.bearerToken) {
+          entry.headers = {
+            Authorization: includeSecrets
+              ? (s.bearerToken.startsWith('Bearer ') ? s.bearerToken : `Bearer ${s.bearerToken}`)
+              : 'Bearer <REDACTED>'
+          };
+        }
+        mcpServers[slug] = entry;
+      }
+      return JSON.stringify({ mcpServers }, null, 2);
+    }
+
+    function setText(id, value) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = value;
+    }
+
+    function skeletonCards(count) {
+      let html = '';
+      for (let i = 0; i < count; i++) html += '<div class="skeleton h-28" aria-hidden="true"></div>';
+      return html;
+    }
+
+    function renderStats() {
+      const connected = servers.filter((s) => s.status === 'connected');
+      const totalTools = connected.reduce((acc, s) => acc + (s.tools?.length || 0), 0);
+      if (serversLoading) {
+        setText('statTotal', '\u2026');
+        setText('statConnected', '\u2026');
+        setText('statTools', '\u2026');
+        return;
+      }
+      setText('statTotal', String(servers.length));
+      setText('statConnected', String(connected.length));
+      setText('statTools', String(totalTools));
+      setText('statTotalWord', servers.length === 1 ? 'MCP' : 'MCPs');
+      setText('statToolsWord', totalTools === 1 ? 'tool' : 'tools');
+    }
+
+    function render() {
+      renderStats();
+      document.getElementById('serverCount').textContent = String(servers.length);
+      document.getElementById('storageModeLabel').textContent = currentUser && dbConfigured ? 'Synced to your account' : 'Saved in this browser';
+      const listEl = document.getElementById('serversList');
+      listEl.replaceChildren();
+
+      if (serversLoading) {
+        listEl.setAttribute('aria-busy', 'true');
+        listEl.innerHTML = '<div class="skeleton h-24" aria-hidden="true"></div><div class="skeleton h-24" aria-hidden="true"></div>';
+        renderInspector();
+        renderSkills();
+        return;
+      }
+      listEl.removeAttribute('aria-busy');
+
+      if (!servers.length) {
+        listEl.innerHTML = `<div class="rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center">
+          <p class="text-sm font-medium text-zinc-700">No MCP servers yet</p>
+          <p class="mt-1 text-xs text-zinc-500">Add your first server to see its tools, or configure one from the catalog below.</p>
+          <button type="button" data-action="open-modal" class="mt-3 inline-flex min-h-11 items-center rounded-lg bg-indigo-600 px-3.5 text-xs font-medium text-white hover:bg-indigo-500">+ Add MCP Server</button>
+        </div>`;
+        renderInspector();
+        renderSkills();
+        return;
+      }
+
+      for (const s of servers) {
+        const isSelected = s.id === selectedServerId;
+        const badgeClass = s.status === 'connected'
+          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          : s.status === 'connecting'
+          ? 'bg-amber-50 text-amber-700 border-amber-200'
+          : s.status === 'error'
+          ? 'bg-rose-50 text-rose-700 border-rose-200'
+          : 'bg-zinc-100 text-zinc-600 border-zinc-300';
+
+        const card = document.createElement('article');
+        card.className = `rounded-xl border p-4 transition ${isSelected ? 'border-indigo-500 bg-indigo-50/30 ring-1 ring-indigo-500/20' : 'border-zinc-200 bg-white hover:border-zinc-300'}`;
+        card.innerHTML = `
+          <button type="button" data-select-server="${escapeHtml(s.id)}" aria-pressed="${isSelected ? 'true' : 'false'}" class="flex min-h-11 w-full items-center text-left">
+            <div class="flex w-full min-w-0 items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <h3 class="truncate text-sm font-semibold text-zinc-900">${escapeHtml(s.name)}</h3>
+                <p class="mt-0.5 truncate font-mono text-xs text-zinc-500">${escapeHtml(s.url)}</p>
+              </div>
+              <span class="shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${badgeClass}">${escapeHtml(s.status)}</span>
+            </div>
+          </button>
+          ${s.lastError ? `<p class="mt-2 truncate rounded bg-rose-50 px-2 py-1 text-[11px] text-rose-700" title="${escapeHtml(s.lastError)}">${escapeHtml(s.lastError)}</p>` : ''}
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 text-xs text-zinc-600">
+            <span class="shrink-0">${(s.tools || []).length} tools</span>
+            <div class="flex flex-wrap items-center justify-end gap-1">
+              <button type="button" data-edit-server="${escapeHtml(s.id)}" class="inline-flex min-h-11 items-center px-2 text-zinc-500 hover:text-zinc-900">Edit</button>
+              <button type="button" data-delete-server="${escapeHtml(s.id)}" class="inline-flex min-h-11 items-center px-2 text-rose-600 hover:underline">Remove</button>
+              <button type="button" data-toggle-server="${escapeHtml(s.id)}" class="inline-flex min-h-11 items-center rounded-md bg-indigo-50 px-2.5 font-medium text-indigo-700 hover:bg-indigo-100">
+                ${s.status === 'connected' ? 'Disconnect' : 'Connect'}
+              </button>
+            </div>
+          </div>
+        `;
+        listEl.appendChild(card);
+      }
+
+      renderInspector();
+      renderSkills();
+    }
+
+    function getMatchingSkills(server, tool) {
+      if (!server) return [];
+      const srvUrl = (server.url || '').toLowerCase();
+      const srvId = (server.id || '').toLowerCase();
+      const toolName = (tool?.name || '').toLowerCase();
+      return skills.filter((sk) => {
+        const atts = sk.attachedMcps || [];
+        if (!atts.length) return false;
+        return atts.some((att) => {
+          const srvMatch = (att.serverId && att.serverId.toLowerCase() === srvId) ||
+            (att.url && (srvUrl.includes(att.url.toLowerCase()) || att.url.toLowerCase().includes(srvUrl)));
+          const tools = (att.toolNames || []).map((t) => t.toLowerCase());
+          const toolMatch = tools.length === 0 || (toolName ? tools.includes(toolName) : true);
+          return Boolean(srvMatch && toolMatch);
+        });
+      });
+    }
+
+    function renderInspector() {
+      const s = servers.find((x) => x.id === selectedServerId);
+      const emptyEl = document.getElementById('inspectorEmpty');
+      const panelEl = document.getElementById('inspectorPanel');
+      if (!s) {
+        emptyEl.classList.remove('hidden');
+        panelEl.classList.add('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+      panelEl.classList.remove('hidden');
+
+      document.getElementById('inspName').textContent = s.name;
+      const metaEl = document.getElementById('inspMeta');
+      metaEl.textContent = `${s.url} · ${s.tools?.length || 0} tools`;
+      metaEl.title = `${s.url} · ${s.tools?.length || 0} tools`;
+
+      const connBtn = document.getElementById('inspConnectBtn');
+      connBtn.textContent = s.status === 'connected' ? 'Reconnect' : 'Connect';
+      connBtn.onclick = () => connectServer(s.id);
+      document.getElementById('inspDeleteBtn').onclick = () => deleteServerById(s.id);
+
+      const errEl = document.getElementById('inspError');
+      if (s.lastError) {
+        errEl.textContent = s.lastError;
+        errEl.classList.remove('hidden');
+      } else {
+        errEl.classList.add('hidden');
+      }
+
+      const tools = s.tools || [];
+      const resources = s.resources || [];
+      const prompts = s.prompts || [];
+      document.getElementById('toolCount').textContent = String(tools.length);
+      document.getElementById('resourceCount').textContent = String(resources.length);
+      document.getElementById('promptCount').textContent = String(prompts.length);
+
+      for (const tabBtn of document.querySelectorAll('[data-insp-tab]')) {
+        const isActive = tabBtn.getAttribute('data-insp-tab') === activeInspectorTab;
+        tabBtn.setAttribute('tabindex', isActive ? '0' : '-1');
+        tabBtn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        tabBtn.className = `inline-flex min-h-11 shrink-0 items-center rounded-md border-b-2 px-3 text-xs font-medium ${isActive ? 'border-indigo-600 bg-white text-zinc-900 shadow-sm' : 'border-transparent text-zinc-600 hover:text-zinc-900'}`;
+      }
+
+      document.getElementById('toolsTabPanel').classList.toggle('hidden', activeInspectorTab !== 'tools');
+      document.getElementById('resourcesTabPanel').classList.toggle('hidden', activeInspectorTab !== 'resources');
+      document.getElementById('promptsTabPanel').classList.toggle('hidden', activeInspectorTab !== 'prompts');
+
+      const filteredTools = toolSearchQuery
+        ? tools.filter((t) => t.name.toLowerCase().includes(toolSearchQuery) || (t.description || '').toLowerCase().includes(toolSearchQuery))
+        : tools;
+
+      const toolsGrid = document.getElementById('toolsGrid');
+      toolsGrid.replaceChildren();
+      if (!filteredTools.length) {
+        toolsGrid.innerHTML = '<p class="py-6 text-center text-xs text-zinc-500">No tools available yet. Click Connect above.</p>';
+      } else {
+        for (const t of filteredTools) {
+          const active = selectedTool && selectedTool.name === t.name;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `w-full rounded-lg border p-3 text-left transition ${active ? 'border-indigo-500 bg-indigo-50/50' : 'border-zinc-200 bg-white hover:border-zinc-300'}`;
+          btn.onclick = () => selectTool(t);
+          btn.innerHTML = `
+            <p class="truncate font-mono text-xs font-semibold text-indigo-700">${escapeHtml(t.name)}</p>
+            <p class="mt-1 line-clamp-2 text-xs text-zinc-600">${escapeHtml(t.description || 'No description')}</p>
+          `;
+          toolsGrid.appendChild(btn);
+        }
+      }
+
+      const runner = document.getElementById('toolRunner');
+      if (selectedTool && activeInspectorTab === 'tools') {
+        runner.classList.remove('hidden');
+        document.getElementById('runToolName').textContent = selectedTool.name;
+        document.getElementById('runToolDesc').textContent = selectedTool.description || '';
+        const matched = getMatchingSkills(s, selectedTool);
+        const box = document.getElementById('suggestedSkillsBox');
+        const list = document.getElementById('suggestedSkillsList');
+        list.replaceChildren();
+        if (matched.length) {
+          box.classList.remove('hidden');
+          for (const sk of matched) {
+            const li = document.createElement('li');
+            li.textContent = `${sk.name} [${sk.tier.toUpperCase()}] — ${sk.instructions.slice(0, 90)}`;
+            list.appendChild(li);
+          }
+        } else {
+          box.classList.add('hidden');
+        }
+      } else {
+        runner.classList.add('hidden');
+      }
+
+      const resEl = document.getElementById('resourcesTabPanel');
+      resEl.replaceChildren();
+      if (!resources.length) {
+        resEl.innerHTML = '<p class="py-6 text-center text-xs text-zinc-500">No resources advertised by this server.</p>';
+      } else {
+        for (const r of resources) {
+          const d = document.createElement('div');
+          d.className = 'rounded-lg border border-zinc-200 bg-white p-3';
+          d.innerHTML = `<p class="text-xs font-semibold text-zinc-900">${escapeHtml(r.name)}</p><p class="mt-0.5 font-mono text-[11px] text-indigo-600">${escapeHtml(r.uri)}</p>`;
+          resEl.appendChild(d);
+        }
+      }
+
+      const prmEl = document.getElementById('promptsTabPanel');
+      prmEl.replaceChildren();
+      if (!prompts.length) {
+        prmEl.innerHTML = '<p class="py-6 text-center text-xs text-zinc-500">No prompts advertised by this server.</p>';
+      } else {
+        for (const p of prompts) {
+          const d = document.createElement('div');
+          d.className = 'rounded-lg border border-zinc-200 bg-white p-3';
+          d.innerHTML = `<p class="font-mono text-xs font-semibold text-indigo-700">${escapeHtml(p.name)}</p>${p.description ? `<p class="mt-1 text-xs text-zinc-600">${escapeHtml(p.description)}</p>` : ''}`;
+          prmEl.appendChild(d);
+        }
+      }
+    }
+
+    function renderSkills() {
+      document.getElementById('skillsCount').textContent = String(skills.length);
+      const grid = document.getElementById('skillsGrid');
+      grid.replaceChildren();
+      if (!skills.length) {
+        grid.innerHTML = '<div class="col-span-full rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center text-xs text-zinc-500">No custom skills yet. Create a playbook to guide your agent across tools.</div>';
+        renderGridPagination('skillsPagination', { total: 0, visible: 0, expanded: false, showAllLabel: '', loadMoreLabel: '', onExpand: () => {}, onLoadMore: () => {}, onCollapse: () => {} });
+        return;
+      }
+      const limit = skillsExpanded ? Math.min(skillsVisibleCount, skills.length) : Math.min(GRID_PAGE_SIZE, skills.length);
+      const slice = skills.slice(0, limit);
+      for (let i = 0; i < slice.length; i++) {
+        const sk = slice[i];
+        const card = document.createElement('article');
+        card.className = `flex min-w-0 flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3 shadow-sm sm:p-4${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
+        const tagsHtml = (!sk.attachedMcps?.length)
+          ? '<span class="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">Independent</span>'
+          : sk.attachedMcps.slice(0, 2).map((att) => {
+              const owner = att.serverName
+                || att.slug
+                || (att.serverId ? servers.find((srv) => srv.id === att.serverId)?.name : '')
+                || att.url
+                || 'Linked server';
+              return `<span class="max-w-full truncate rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700" title="${escapeHtml(att.serverId || owner)}">${escapeHtml(owner)}</span>`;
+            }).join(' ');
+        card.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-start justify-between gap-1.5">
+              <h3 class="truncate text-xs font-semibold text-zinc-900 sm:text-sm">${escapeHtml(sk.name)}</h3>
+              <span class="shrink-0 rounded-full border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-indigo-700">${escapeHtml(sk.tier || 'low')}</span>
+            </div>
+            ${sk.description ? `<p class="mt-1 line-clamp-1 text-[11px] text-zinc-500 sm:text-xs">${escapeHtml(sk.description)}</p>` : ''}
+            <p class="mt-1.5 line-clamp-2 text-[11px] text-zinc-700 sm:mt-2 sm:line-clamp-3 sm:text-xs">${escapeHtml(sk.instructions)}</p>
+            <div class="mt-2.5 flex flex-wrap gap-1 sm:mt-3">${tagsHtml}</div>
+          </div>
+          <div class="mt-2.5 flex flex-wrap items-center justify-end gap-1 border-t border-zinc-100 pt-2 sm:mt-3 sm:gap-3 sm:pt-2.5">
+            <button type="button" data-edit-skill="${escapeHtml(sk.id)}" aria-label="Edit skill ${escapeHtml(sk.name)}" class="inline-flex min-h-11 items-center px-2 text-xs font-medium text-indigo-600 hover:underline">Edit</button>
+            <button type="button" data-delete-skill="${escapeHtml(sk.id)}" aria-label="Delete skill ${escapeHtml(sk.name)}" class="inline-flex min-h-11 items-center px-2 text-xs font-medium text-rose-600 hover:underline">Delete</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      }
+      renderGridPagination('skillsPagination', {
+        total: skills.length,
+        visible: slice.length,
+        expanded: skillsExpanded,
+        showAllLabel: `Show all (${skills.length})`,
+        loadMoreLabel: `Load more (${skills.length - slice.length} remaining)`,
+        onExpand: () => {
+          skillsExpanded = true;
+          skillsVisibleCount = Math.min(GRID_PAGE_SIZE * 2, skills.length);
+          renderSkills();
+        },
+        onLoadMore: () => {
+          skillsVisibleCount = Math.min(skillsVisibleCount + GRID_PAGE_SIZE, skills.length);
+          renderSkills();
+        },
+        onCollapse: () => {
+          skillsExpanded = false;
+          skillsVisibleCount = GRID_PAGE_SIZE;
+          renderSkills();
+        }
+      });
+    }
+
+    function selectServer(id) {
+      selectedServerId = id;
+      selectedTool = null;
+      render();
+    }
+
+    function selectTool(tool) {
+      selectedTool = tool;
+      const sample = {};
+      const props = tool.inputSchema?.properties || {};
+      for (const [k, v] of Object.entries(props)) {
+        if (v.type === 'string') sample[k] = '';
+        else if (v.type === 'number' || v.type === 'integer') sample[k] = 0;
+        else if (v.type === 'boolean') sample[k] = false;
+      }
+      document.getElementById('runToolArgs').value = JSON.stringify(sample, null, 2);
+      document.getElementById('runToolOutput').textContent = 'Ready.';
+      renderInspector();
+    }
+
+    async function toggleConnection(id) {
+      const s = servers.find((x) => x.id === id);
+      if (!s) return;
+      if (s.status === 'connected') {
+        s.status = 'disconnected';
+        s.sessionId = undefined;
+        saveState();
+        render();
+        fetch(API_BASE, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({
+            action: 'disconnect',
+            serverId: s.id,
+            url: s.url,
+            transport: s.transport,
+            authType: s.authType,
+            sessionId: s.sessionId
+          })
+        }).catch(() => {});
+      } else {
+        await connectServer(id);
+      }
+    }
+
+    async function deleteServerById(delId) {
+      servers = servers.filter((x) => x.id !== delId);
+      if (selectedServerId === delId) selectedServerId = servers[0]?.id || null;
+      selectedTool = null;
+      saveState();
+      render();
+      if (currentUser && dbConfigured) {
+        fetch(`${API_PREFIX}/servers?id=${encodeURIComponent(delId)}`, {
+          method: 'DELETE',
+          credentials: 'same-origin'
+        }).catch(() => {});
+      }
+    }
+
+    async function connectServer(id) {
+      const s = servers.find((x) => x.id === id);
+      if (!s) return;
+      selectedServerId = id;
+      s.status = 'connecting';
+      s.lastError = '';
+      render();
+
+      try {
+        const res = await fetch(API_BASE, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({
+            action: 'connect',
+            serverId: s.id,
+            slug: s.slug,
+            name: s.name,
+            url: s.url,
+            transport: s.transport,
+            authType: s.authType,
+            bearerToken: s.bearerToken
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Connection failed');
+        s.status = 'connected';
+        if (data.resolvedUrl) s.url = data.resolvedUrl;
+        s.sessionId = data.sessionId;
+        s.serverInfo = data.serverInfo;
+        s.tools = data.tools || [];
+        s.resources = data.resources || [];
+        s.prompts = data.prompts || [];
+      } catch (err) {
+        s.status = 'error';
+        s.lastError = err.message || String(err);
+      }
+      saveState();
+      render();
+    }
+
+    async function executeSelectedTool() {
+      const s = servers.find((x) => x.id === selectedServerId);
+      if (!s || !selectedTool) return;
+      const outEl = document.getElementById('runToolOutput');
+      const setOutput = (text, tone) => {
+        outEl.textContent = text;
+        outEl.classList.remove('text-zinc-700', 'text-emerald-700', 'text-rose-700');
+        outEl.classList.add(tone === 'error' ? 'text-rose-700' : tone === 'ok' ? 'text-emerald-700' : 'text-zinc-700');
+      };
+      setOutput('Running...', 'idle');
+      try {
+        const args = JSON.parse(document.getElementById('runToolArgs').value || '{}');
+        const res = await fetch(API_BASE, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({
+            action: 'call-tool',
+            serverId: s.id,
+            slug: s.slug,
+            url: s.url,
+            transport: s.transport,
+            authType: s.authType,
+            bearerToken: s.bearerToken,
+            sessionId: s.sessionId,
+            toolName: selectedTool.name,
+            toolArgs: args
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Tool call failed');
+        setOutput(JSON.stringify(data.result, null, 2), 'ok');
+      } catch (err) {
+        setOutput(`Error: ${err.message || String(err)}`, 'error');
+      }
+    }
+
+    function setCatalogSearch(val) {
+      catalogSearchQuery = String(val || '').trim().toLowerCase();
+      catalogExpanded = false;
+      catalogVisibleCount = GRID_PAGE_SIZE;
+      renderCatalog();
+    }
+
+    function setCatalogCategory(cat) {
+      selectedCatalogCategory = cat || 'All';
+      catalogExpanded = false;
+      catalogVisibleCount = GRID_PAGE_SIZE;
+      renderCatalog();
+    }
+
+    async function loadCatalog() {
+      catalogLoading = true;
+      catalogFailed = false;
+      renderCatalog();
+      try {
+        const cRes = await fetch(`${API_PREFIX}/catalog`, { cache: 'no-store' });
+        if (!cRes.ok) throw new Error(`HTTP ${cRes.status}`);
+        const cData = await cRes.json();
+        if (Array.isArray(cData.catalog) && cData.catalog.length > 0) CATALOG = cData.catalog;
+      } catch {
+        catalogFailed = true;
+      } finally {
+        catalogLoading = false;
+        renderCatalog();
+      }
+    }
+
+    function renderCatalog() {
+      const catsEl = document.getElementById('catalogCategories');
+      const gridEl = document.getElementById('catalogGrid');
+      const countEl = document.getElementById('catalogCount');
+      const noticeEl = document.getElementById('catalogNotice');
+      if (noticeEl) {
+        const showNotice = catalogFailed && !catalogLoading;
+        noticeEl.classList.toggle('hidden', !showNotice);
+        noticeEl.classList.toggle('flex', showNotice);
+        noticeEl.innerHTML = showNotice
+          ? '<span>Showing the built-in catalog \u2014 we could not refresh it.</span><button type="button" data-action="retry-catalog" class="inline-flex min-h-11 shrink-0 items-center rounded-md border border-amber-300 bg-white px-2.5 text-xs font-medium text-amber-900 hover:bg-amber-100">Retry</button>'
+          : '';
+      }
+      if (catalogLoading) {
+        catsEl.replaceChildren();
+        countEl.textContent = '\u2026';
+        gridEl.setAttribute('aria-busy', 'true');
+        gridEl.innerHTML = skeletonCards(6);
+        renderGridPagination('catalogPagination', { total: 0, visible: 0, expanded: false, showAllLabel: '', loadMoreLabel: '', onExpand: () => {}, onLoadMore: () => {}, onCollapse: () => {} });
+        return;
+      }
+      gridEl.removeAttribute('aria-busy');
+      const categories = ['All', ...Array.from(new Set(CATALOG.map((c) => c.category)))];
+      catsEl.replaceChildren();
+      for (const cat of categories) {
+        const active = selectedCatalogCategory === cat;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.className = `inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-medium transition ${active ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zinc-200 bg-white text-zinc-600 hover:text-zinc-900'}`;
+        btn.textContent = cat;
+        btn.onclick = () => setCatalogCategory(cat);
+        catsEl.appendChild(btn);
+      }
+
+      const filtered = CATALOG.filter((item) => {
+        const matchCat = selectedCatalogCategory === 'All' || item.category === selectedCatalogCategory;
+        const matchQ = !catalogSearchQuery ||
+          item.name.toLowerCase().includes(catalogSearchQuery) ||
+          item.category.toLowerCase().includes(catalogSearchQuery) ||
+          item.description.toLowerCase().includes(catalogSearchQuery) ||
+          item.defaultUrl.toLowerCase().includes(catalogSearchQuery);
+        return matchCat && matchQ;
+      });
+
+      countEl.textContent = String(filtered.length);
+      const grid = gridEl;
+      grid.replaceChildren();
+      if (!filtered.length) {
+        const hasFilter = Boolean(catalogSearchQuery) || selectedCatalogCategory !== 'All';
+        const filterLabel = catalogSearchQuery || selectedCatalogCategory;
+        grid.innerHTML = `<div class="col-span-full rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center">
+          <p class="text-sm font-medium text-zinc-700">${hasFilter ? 'No connectors match this filter' : 'No connectors available yet'}</p>
+          <p class="mt-1 text-xs text-zinc-500">${hasFilter ? `Nothing matches \u201c${escapeHtml(filterLabel)}\u201d. Try another search or category.` : 'The catalog is empty right now. You can still add a server by URL.'}</p>
+          ${hasFilter ? '<button type="button" data-action="clear-catalog-filter" class="mt-3 inline-flex min-h-11 items-center rounded-lg border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50">Clear filters</button>' : ''}
+        </div>`;
+        renderGridPagination('catalogPagination', { total: 0, visible: 0, expanded: false, showAllLabel: '', loadMoreLabel: '', onExpand: () => {}, onLoadMore: () => {}, onCollapse: () => {} });
+        return;
+      }
+      const limit = catalogExpanded ? Math.min(catalogVisibleCount, filtered.length) : Math.min(GRID_PAGE_SIZE, filtered.length);
+      const slice = filtered.slice(0, limit);
+      for (let i = 0; i < slice.length; i++) {
+        const item = slice[i];
+        const card = document.createElement('article');
+        card.className = `flex min-w-0 flex-col justify-between gap-2.5 rounded-xl border border-zinc-200 bg-white p-3 shadow-sm transition hover:border-zinc-300 sm:gap-3 sm:p-4${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
+        card.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-start justify-between gap-1.5">
+              <h3 class="truncate text-xs font-semibold text-zinc-900 sm:text-sm">${escapeHtml(item.name)}</h3>
+              <span class="hidden shrink-0 rounded bg-zinc-100 px-2 py-0.5 text-[10px] text-zinc-600 sm:inline-block">${escapeHtml(item.category)}</span>
+            </div>
+            <p class="mt-1.5 line-clamp-3 text-[11px] leading-relaxed text-zinc-600 sm:line-clamp-2 sm:text-xs">${escapeHtml(item.description)}</p>
+          </div>
+          <div class="flex items-center justify-between gap-2 border-t border-zinc-100 pt-2">
+            <code class="min-w-0 flex-1 select-all truncate text-[11px] text-zinc-500" title="${escapeHtml(item.defaultUrl)}">${escapeHtml(item.defaultUrl)}</code>
+            <button type="button" data-use-template="${escapeHtml(item.slug)}" class="ml-auto inline-flex min-h-11 shrink-0 items-center rounded-lg bg-zinc-100 px-2.5 text-xs font-medium text-zinc-800 transition hover:bg-indigo-600 hover:text-white">Configure</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      }
+      renderGridPagination('catalogPagination', {
+        total: filtered.length,
+        visible: slice.length,
+        expanded: catalogExpanded,
+        showAllLabel: `Show all (${filtered.length})`,
+        loadMoreLabel: `Load more connectors (${filtered.length - slice.length} remaining)`,
+        onExpand: () => {
+          catalogExpanded = true;
+          catalogVisibleCount = Math.min(GRID_PAGE_SIZE * 2, filtered.length);
+          renderCatalog();
+        },
+        onLoadMore: () => {
+          catalogVisibleCount = Math.min(catalogVisibleCount + GRID_PAGE_SIZE, filtered.length);
+          renderCatalog();
+        },
+        onCollapse: () => {
+          catalogExpanded = false;
+          catalogVisibleCount = GRID_PAGE_SIZE;
+          renderCatalog();
+        }
+      });
+    }
+
+    function openModal(server) {
+      editingServerId = server ? server.id : null;
+      document.getElementById('serverModalTitle').textContent = server ? 'Edit MCP Server' : 'Add MCP Server';
+      document.getElementById('serverModalError').classList.add('hidden');
+      document.getElementById('fName').value = server ? server.name : '';
+      document.getElementById('fUrl').value = server ? server.url : '';
+      document.getElementById('fTransport').value = server ? server.transport : 'streamable-http';
+      document.getElementById('fAuthType').value = server ? server.authType : 'none';
+      document.getElementById('fBearer').value = server ? (server.bearerToken || '') : '';
+      document.getElementById('fClientId').value = server ? (server.clientId || '') : '';
+      document.getElementById('fClientSecret').value = server ? (server.clientSecret || '') : '';
+      toggleBearerInput();
+      document.getElementById('serverModal').showModal();
+    }
+
+    function openModalWithTemplate(slug) {
+      const tpl = CATALOG.find((x) => x.slug === slug);
+      if (!tpl) return openModal();
+      editingServerId = null;
+      document.getElementById('serverModalTitle').textContent = 'Add MCP Server';
+      document.getElementById('serverModalError').classList.add('hidden');
+      document.getElementById('fName').value = tpl.name;
+      document.getElementById('fUrl').value = tpl.defaultUrl;
+      document.getElementById('fTransport').value = tpl.transport;
+      document.getElementById('fAuthType').value = tpl.authType;
+      document.getElementById('fBearer').value = '';
+      document.getElementById('fClientId').value = '';
+      document.getElementById('fClientSecret').value = '';
+      toggleBearerInput();
+      document.getElementById('serverModal').showModal();
+    }
+
+    function closeModal() {
+      document.getElementById('serverModal').close();
+    }
+
+    function toggleBearerInput() {
+      const v = document.getElementById('fAuthType').value;
+      document.getElementById('fBearerWrap').classList.toggle('hidden', v !== 'bearer');
+    }
+
+    async function saveServer() {
+      const errBox = document.getElementById('serverModalError');
+      errBox.classList.add('hidden');
+      const name = document.getElementById('fName').value.trim() || 'MCP Server';
+      const url = document.getElementById('fUrl').value.trim();
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('Protocol');
+      } catch {
+        errBox.textContent = 'Please enter a valid http:// or https:// MCP endpoint URL.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      const nextSrv = {
+        id: editingServerId || `srv-${Date.now()}`,
+        name,
+        url,
+        transport: document.getElementById('fTransport').value,
+        authType: document.getElementById('fAuthType').value,
+        bearerToken: document.getElementById('fBearer').value.trim(),
+        clientId: document.getElementById('fClientId').value.trim(),
+        clientSecret: document.getElementById('fClientSecret').value.trim(),
+        status: 'disconnected',
+        tools: [],
+        resources: [],
+        prompts: []
+      };
+      if (editingServerId) {
+        servers = servers.map((s) => (s.id === editingServerId ? { ...s, ...nextSrv } : s));
+      } else {
+        servers.unshift(nextSrv);
+        selectedServerId = nextSrv.id;
+      }
+      saveState();
+      if (currentUser && dbConfigured) {
+        try {
+          await fetch(`${API_PREFIX}/servers`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify(nextSrv)
+          });
+        } catch {}
+      }
+      closeModal();
+      await connectServer(nextSrv.id);
+    }
+
+    function setSkillAttachmentMode(mode, precheckedIds = [], toolsMap = {}) {
+      skillAttachmentMode = mode;
+      const indBtn = document.getElementById('skModeIndependent');
+      const attBtn = document.getElementById('skModeAttached');
+      indBtn.setAttribute('aria-pressed', mode === 'independent' ? 'true' : 'false');
+      attBtn.setAttribute('aria-pressed', mode === 'attached' ? 'true' : 'false');
+      indBtn.className = `rounded-lg border px-3 py-2 text-left text-xs ${mode === 'independent' ? 'border-indigo-600 bg-indigo-50 text-indigo-800' : 'border-zinc-200 bg-white text-zinc-700'}`;
+      attBtn.className = `rounded-lg border px-3 py-2 text-left text-xs ${mode === 'attached' ? 'border-indigo-600 bg-indigo-50 text-indigo-800' : 'border-zinc-200 bg-white text-zinc-700'}`;
+      const list = document.getElementById('skAttachList');
+      list.classList.toggle('hidden', mode !== 'attached');
+      list.replaceChildren();
+      if (!servers.length) {
+        list.innerHTML = '<p class="text-xs text-zinc-500">Add an MCP server first, or save as an Independent Skill.</p>';
+        return;
+      }
+      for (const srv of servers) {
+        const checked = precheckedIds.includes(srv.id);
+        const wrap = document.createElement('div');
+        wrap.className = 'space-y-1.5 rounded-md border border-zinc-200 bg-white p-2.5';
+        wrap.innerHTML = `
+          <label class="flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-900">
+            <input type="checkbox" data-skill-srv="${escapeHtml(srv.id)}" ${checked ? 'checked' : ''} class="rounded border-zinc-300 text-indigo-600" />
+            <span>${escapeHtml(srv.name)}</span>
+          </label>
+          <input type="text" data-skill-tools="${escapeHtml(srv.id)}" aria-label="Optional tool names for ${escapeHtml(srv.name)}" value="${escapeHtml(toolsMap[srv.id] || '')}" placeholder="Optional tool names (comma-separated, blank = whole MCP)" class="${checked ? '' : 'hidden '}w-full rounded border border-zinc-200 px-2 py-1 text-[11px] text-zinc-800" />
+        `;
+        list.appendChild(wrap);
+      }
+    }
+
+    function openSkillModal(existing) {
+      editingSkillId = existing ? existing.id : null;
+      document.getElementById('skillModalTitle').textContent = existing ? 'Edit Agent Skill' : 'Teach AI a New Skill';
+      document.getElementById('skSubmitBtn').textContent = existing ? 'Save Skill' : 'Create Skill';
+      document.getElementById('skillFormError').classList.add('hidden');
+      document.getElementById('skName').value = existing ? existing.name : '';
+      document.getElementById('skDesc').value = existing ? (existing.description || '') : '';
+      document.getElementById('skInstructions').value = existing ? (existing.instructions || '') : '';
+      document.getElementById('skTier').value = existing ? (existing.tier || 'low') : 'low';
+      const atts = existing?.attachedMcps || [];
+      const mode = atts.length ? 'attached' : 'independent';
+      const ids = atts.map((a) => a.serverId).filter(Boolean);
+      const tMap = {};
+      for (const a of atts) {
+        if (a.serverId && a.toolNames?.length) tMap[a.serverId] = a.toolNames.join(', ');
+      }
+      setSkillAttachmentMode(mode, ids, tMap);
+      document.getElementById('skillModal').showModal();
+    }
+
+    function closeSkillModal() {
+      document.getElementById('skillModal').close();
+    }
+
+    async function saveSkill(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('skillFormError');
+      errEl.classList.add('hidden');
+      const name = document.getElementById('skName').value.trim();
+      const description = document.getElementById('skDesc').value.trim();
+      const instructions = document.getElementById('skInstructions').value.trim();
+      const tier = document.getElementById('skTier').value;
+      if (!name || !instructions) {
+        errEl.textContent = 'Please enter a skill name and instructions.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      const attachedMcps = [];
+      if (skillAttachmentMode === 'attached') {
+        for (const cb of document.querySelectorAll('[data-skill-srv]:checked')) {
+          const sid = cb.getAttribute('data-skill-srv');
+          const srv = servers.find((s) => s.id === sid);
+          if (!srv) continue;
+          const rawTools = document.querySelector(`[data-skill-tools="${CSS.escape(sid)}"]`)?.value || '';
+          attachedMcps.push({
+            serverId: srv.id,
+            serverName: srv.name,
+            url: srv.url,
+            toolNames: rawTools.split(',').map((t) => t.trim()).filter(Boolean)
+          });
+        }
+        if (!attachedMcps.length) {
+          errEl.textContent = 'Pick at least one MCP to attach to, or choose Independent Skill.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+      }
+      const payload = { id: editingSkillId || undefined, name, description, instructions, tier, attachedMcps };
+      if (currentUser && dbConfigured) {
+        try {
+          const res = await fetch(`${API_PREFIX}/skills`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.skill) {
+            const idx = skills.findIndex((s) => s.id === data.skill.id);
+            if (idx >= 0) skills[idx] = data.skill;
+            else skills.unshift(data.skill);
+            saveLocalSkills();
+            closeSkillModal();
+            render();
+            return;
+          }
+        } catch {}
+      }
+      const now = Date.now();
+      const localSkill = {
+        ...payload,
+        id: editingSkillId || `skill-${now}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: now,
+        updatedAt: now
+      };
+      const idx = skills.findIndex((s) => s.id === localSkill.id);
+      if (idx >= 0) skills[idx] = localSkill;
+      else skills.unshift(localSkill);
+      saveLocalSkills();
+      closeSkillModal();
+      render();
+    }
+
+    async function deleteSkillById(id) {
+      skills = skills.filter((s) => s.id !== id);
+      saveLocalSkills();
+      render();
+      if (currentUser && dbConfigured) {
+        fetch(`${API_PREFIX}/skills?id=${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          credentials: 'same-origin'
+        }).catch(() => {});
+      }
+    }
+
+    function toggleJsonPanel() {
+      const el = document.getElementById('jsonPanel');
+      el.classList.toggle('hidden');
+      document.getElementById('exportJsonBox').textContent = buildExportJson();
+    }
+
+    async function copyGatewayUrl(btn) {
+      try {
+        await navigator.clipboard.writeText(document.getElementById('gatewayUrl').textContent.trim());
+        btn.textContent = 'Copied!';
+      } catch {
+        btn.textContent = 'Copy failed';
+      }
+      setTimeout(() => { btn.textContent = 'Copy URL'; }, 1500);
+    }
+
+    async function copyExportJson(btn) {
+      try {
+        await navigator.clipboard.writeText(document.getElementById('exportJsonBox').textContent);
+        btn.textContent = 'Copied!';
+      } catch {
+        btn.textContent = 'Copy failed';
+      }
+      setTimeout(() => { btn.textContent = 'Copy JSON'; }, 1500);
+    }
+
+    function importMcpJson() {
+      const errEl = document.getElementById('importJsonError');
+      errEl.classList.add('hidden');
+      try {
+        const parsed = JSON.parse(document.getElementById('importJsonBox').value);
+        if (!parsed.mcpServers || typeof parsed.mcpServers !== 'object') {
+          errEl.textContent = "Expected JSON with a top-level 'mcpServers' object.";
+          errEl.classList.remove('hidden');
+          return;
+        }
+        let added = 0;
+        for (const [k, v] of Object.entries(parsed.mcpServers)) {
+          if (v && typeof v.url === 'string') {
+            try {
+              const u = new URL(v.url);
+              if (u.protocol !== 'http:' && u.protocol !== 'https:') continue;
+            } catch {
+              continue;
+            }
+            servers.push({
+              id: `srv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              name: k,
+              url: v.url,
+              transport: v.url.includes('/sse') ? 'sse' : 'streamable-http',
+              authType: 'none',
+              bearerToken: '',
+              status: 'disconnected',
+              tools: [],
+              resources: [],
+              prompts: []
+            });
+            added += 1;
+          }
+        }
+        if (!added) {
+          errEl.textContent = "No entries with a valid http:// or https:// 'url' were found.";
+          errEl.classList.remove('hidden');
+          return;
+        }
+        saveState();
+        render();
+        toggleJsonPanel();
+      } catch (e) {
+        errEl.textContent = `Invalid JSON: ${e.message}`;
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    async function logoutGoogle() {
+      await fetch(`${API_PREFIX}/oauth/logout`, { method: 'POST', credentials: 'same-origin' });
+      window.location.reload();
+    }
+
+    async function syncCloudData() {
+      if (!currentUser || !dbConfigured) return false;
+      let loadedServers = false;
+      try {
+        let localById = new Map();
+        try {
+          const rawLocal = localStorage.getItem(getStorageKey());
+          const parsedLocal = rawLocal ? JSON.parse(rawLocal) : [];
+          if (Array.isArray(parsedLocal)) {
+            localById = new Map(parsedLocal.map((item) => [item.id, item]));
+          }
+        } catch {}
+        const res = await fetch(`${API_PREFIX}/servers`, { credentials: 'same-origin' });
+        const data = await res.json();
+        if (res.ok && data.ok && Array.isArray(data.servers) && data.servers.length > 0) {
+          servers = migrateLegacyServers(data.servers).map((srv) => {
+            const localMatch = localById.get(srv.id);
+            if (srv.status !== 'connected' && (!srv.tools || srv.tools.length === 0) && localMatch?.status === 'connected') {
+              return {
+                ...srv,
+                status: localMatch.status,
+                sessionId: localMatch.sessionId,
+                serverInfo: localMatch.serverInfo,
+                tools: localMatch.tools || [],
+                resources: localMatch.resources || [],
+                prompts: localMatch.prompts || []
+              };
+            }
+            return srv;
+          });
+          if (!selectedServerId) selectedServerId = servers[0].id;
+          saveState();
+          loadedServers = true;
+        }
+      } catch {}
+      try {
+        const sRes = await fetch(`${API_PREFIX}/skills`, { credentials: 'same-origin' });
+        const sData = await sRes.json();
+        if (sRes.ok && sData.ok && Array.isArray(sData.skills)) {
+          skills = sData.skills;
+          saveLocalSkills();
+        }
+      } catch {}
+      return loadedServers;
+    }
+
+    async function initGoogleAuth() {
+      try {
+        const res = await fetch(`${API_PREFIX}/oauth/me`, { credentials: 'same-origin' });
+        const data = await res.json();
+        dbConfigured = Boolean(data.dbConfigured);
+        const authArea = document.getElementById('authArea');
+        if (data.authenticated && data.user) {
+          currentUser = data.user;
+          const avatarHtml = data.user.picture
+            ? `<img src="${escapeHtml(data.user.picture)}" alt="" class="h-6 w-6 rounded-full border border-zinc-300" referrerpolicy="no-referrer" />`
+            : `<span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">${escapeHtml((data.user.name || 'G')[0].toUpperCase())}</span>`;
+          authArea.innerHTML = `
+            <div class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-zinc-300 bg-white px-1.5 text-xs text-zinc-800 sm:px-3">
+              ${avatarHtml}
+              <span class="hidden max-w-[150px] truncate xl:inline" title="${escapeHtml(data.user.email)}">${escapeHtml(data.user.email || data.user.name)}</span>
+              <button type="button" data-action="logout-google" class="ml-1 hidden text-zinc-600 underline hover:text-zinc-900 xl:inline">Sign out</button>
+            </div>
+          `;
+          // Signed-in users on a phone reach Sign out through the overflow menu.
+          const moreSignOut = document.getElementById('moreSignOut');
+          if (moreSignOut) { moreSignOut.classList.remove('hidden'); moreSignOut.classList.add('inline-flex'); }
+        }
+      } catch {}
+    }
+
+    function wireDialogLightDismiss(dialog) {
+      if ('closedBy' in HTMLDialogElement.prototype) return;
+      let pressedOutside = false;
+      const isOutside = (e) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      dialog.addEventListener('pointerdown', (e) => { pressedOutside = isOutside(e); });
+      dialog.addEventListener('pointerup', (e) => { if (pressedOutside && isOutside(e)) dialog.close(); });
+    }
+
+    wireDialogLightDismiss(document.getElementById('serverModal'));
+    wireDialogLightDismiss(document.getElementById('skillModal'));
+    wireDialogLightDismiss(document.getElementById('skillPreviewModal'));
+    wireDialogLightDismiss(document.getElementById('tokensModal'));
+
+    const SKILLS_SH_TOPICS = ['react', 'nextjs', 'typescript', 'tailwind', 'supabase', 'mcp'];
+    let skillsShResults = [];
+    let skillsShQuery = 'react';
+    let skillsShExpanded = false;
+    let skillsShVisibleCount = GRID_PAGE_SIZE;
+    let skillsShHasMoreRemote = true;
+    let skillsShLoadingMore = false;
+    let previewedSkillsSh = null;
+
+    function renderSkillsShTopics() {
+      const wrap = document.getElementById('skillsShTopics');
+      wrap.replaceChildren();
+      for (const topic of SKILLS_SH_TOPICS) {
+        const active = skillsShQuery.trim().toLowerCase() === topic;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.setAttribute('data-skillssh-topic', topic);
+        btn.className = `inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-medium transition ${active ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zinc-200 bg-white text-zinc-600 hover:text-zinc-900'}`;
+        btn.textContent = topic;
+        wrap.appendChild(btn);
+      }
+    }
+
+    function loadMoreSkillsShPage() {
+      if (skillsShLoadingMore) return;
+      if (skillsShVisibleCount < skillsShResults.length) {
+        skillsShVisibleCount = Math.min(skillsShVisibleCount + GRID_PAGE_SIZE, skillsShResults.length);
+        renderSkillsShGrid();
+        return;
+      }
+      if (skillsShHasMoreRemote) {
+        const nextLimit = Math.min(skillsShResults.length + GRID_PAGE_SIZE, SKILLS_SH_MAX_LIMIT);
+        skillsShVisibleCount = nextLimit;
+        searchSkillsShDir(skillsShQuery, nextLimit, true);
+      }
+    }
+
+    function renderSkillsShGrid() {
+      const grid = document.getElementById('skillsShGrid');
+      grid.replaceChildren();
+      const pagEl = document.getElementById('skillsShPagination');
+      if (skillsShLoading) {
+        grid.setAttribute('aria-busy', 'true');
+        grid.innerHTML = skeletonCards(6);
+        pagEl.replaceChildren();
+        return;
+      }
+      grid.removeAttribute('aria-busy');
+      if (skillsShFailed) {
+        grid.innerHTML = `<div class="col-span-full rounded-xl border border-rose-200 bg-rose-50 p-6 text-center">
+          <p class="text-sm font-medium text-rose-800">Could not reach skills.sh</p>
+          <p class="mt-1 text-xs text-rose-700">The directory did not respond, so this is not an empty result. Your search is still in the box.</p>
+          <button type="button" data-action="retry-skillssh" class="mt-3 inline-flex min-h-11 items-center rounded-lg bg-rose-700 px-3 text-xs font-medium text-white hover:bg-rose-800">Retry</button>
+        </div>`;
+        pagEl.replaceChildren();
+        return;
+      }
+      const limit = skillsShExpanded ? Math.min(skillsShVisibleCount, skillsShResults.length) : Math.min(GRID_PAGE_SIZE, skillsShResults.length);
+      const slice = skillsShResults.slice(0, limit);
+      if (!slice.length) {
+        grid.innerHTML = '<div class="col-span-full rounded-xl border border-zinc-200 bg-zinc-50 p-6 text-center text-xs text-zinc-600">No matching skills found on skills.sh.</div>';
+        renderGridPagination('skillsShPagination', { total: 0, visible: 0, expanded: false, showAllLabel: '', loadMoreLabel: '', onExpand: () => {}, onLoadMore: () => {}, onCollapse: () => {} });
+        return;
+      }
+      for (let i = 0; i < slice.length; i++) {
+        const item = slice[i];
+        const card = document.createElement('article');
+        card.className = `flex min-w-0 flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3 shadow-sm sm:p-4${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
+        card.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-start justify-between gap-1.5">
+              <h3 class="truncate text-xs font-semibold text-zinc-900 sm:text-sm">${escapeHtml(item.name)}</h3>
+              <span class="hidden shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 sm:inline-block">${Number(item.installs || 0).toLocaleString()} installs</span>
+            </div>
+            <p class="mt-1 truncate font-mono text-[10px] text-zinc-500 sm:text-[11px]">${escapeHtml(item.source)}</p>
+            <code class="mt-2 hidden truncate rounded bg-zinc-50 px-2 py-1 font-mono text-[10px] text-zinc-600 sm:block">${escapeHtml(item.cliCommand)}</code>
+          </div>
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-1.5 border-t border-zinc-100 pt-2.5 sm:mt-4 sm:pt-3">
+            <div class="flex items-center gap-1">
+              <button type="button" data-skillssh-preview="${escapeHtml(item.id)}" class="inline-flex min-h-11 items-center rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50">Preview</button>
+              <button type="button" data-skillssh-cli="${escapeHtml(item.id)}" class="hidden min-h-11 items-center rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 sm:inline-flex">CLI</button>
+            </div>
+            <button type="button" data-skillssh-add="${escapeHtml(item.id)}" class="inline-flex min-h-11 items-center rounded-md bg-indigo-600 px-2 text-[11px] font-medium text-white hover:bg-indigo-500 sm:px-2.5">Add</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      }
+      renderGridPagination('skillsShPagination', {
+        total: skillsShResults.length,
+        visible: slice.length,
+        expanded: skillsShExpanded,
+        hasMoreRemote: skillsShHasMoreRemote,
+        loadingMore: skillsShLoadingMore,
+        showAllLabel: 'Show all skills',
+        loadMoreLabel: 'Load more skills',
+        onExpand: () => {
+          skillsShExpanded = true;
+          const nextLimit = Math.min(GRID_PAGE_SIZE * 2, SKILLS_SH_MAX_LIMIT);
+          skillsShVisibleCount = nextLimit;
+          if (skillsShResults.length < nextLimit && skillsShHasMoreRemote) {
+            searchSkillsShDir(skillsShQuery, nextLimit, true);
+          } else {
+            renderSkillsShGrid();
+          }
+        },
+        onLoadMore: loadMoreSkillsShPage,
+        onCollapse: () => {
+          skillsShExpanded = false;
+          skillsShVisibleCount = GRID_PAGE_SIZE;
+          renderSkillsShGrid();
+        }
+      });
+    }
+
+    async function searchSkillsShDir(nextQuery, nextLimit = GRID_PAGE_SIZE, append = false) {
+      skillsShQuery = String(nextQuery || 'react').trim() || 'react';
+      if (!append) {
+        skillsShExpanded = false;
+        skillsShVisibleCount = GRID_PAGE_SIZE;
+      }
+      document.getElementById('skillsShSearchInput').value = skillsShQuery;
+      renderSkillsShTopics();
+      const errEl = document.getElementById('skillsShError');
+      errEl.classList.add('hidden');
+      const btn = document.getElementById('skillsShSearchBtn');
+      if (append) {
+        skillsShLoadingMore = true;
+        renderSkillsShGrid();
+      } else {
+        skillsShLoading = true;
+        skillsShFailed = false;
+        renderSkillsShGrid();
+        btn.textContent = 'Searching...';
+        btn.disabled = true;
+      }
+      try {
+        const res = await fetch(`${API_PREFIX}/skills/directory?q=${encodeURIComponent(skillsShQuery)}&limit=${nextLimit}`, { cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Search failed');
+        skillsShResults = Array.isArray(data.skills) ? data.skills : [];
+        skillsShHasMoreRemote = skillsShResults.length >= nextLimit && nextLimit < SKILLS_SH_MAX_LIMIT;
+        skillsShLoadingMore = false;
+        skillsShLoading = false;
+        skillsShFailed = false;
+        errEl.classList.add('hidden');
+        renderSkillsShGrid();
+      } catch (err) {
+        skillsShLoadingMore = false;
+        skillsShLoading = false;
+        if (append) {
+          // Keep the results already on screen; surface the failure inline.
+          skillsShFailed = false;
+          errEl.innerHTML = `Could not load more skills. <button type="button" data-action="retry-skillssh" class="underline">Retry</button>`;
+          errEl.title = err.message || String(err);
+          errEl.classList.remove('hidden');
+        } else {
+          skillsShFailed = true;
+          errEl.classList.add('hidden');
+        }
+        renderSkillsShGrid();
+      } finally {
+        btn.textContent = 'Search';
+        btn.disabled = false;
+      }
+    }
+
+    async function loadSkillsShFull(entry) {
+      const res = await fetch(`${API_PREFIX}/skills/directory`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source: entry.source, skillId: entry.skillId })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok || !data.skill) throw new Error(data.error || 'Failed to load SKILL.md');
+      return data.skill;
+    }
+
+    async function saveLoadedSkillsShToYantra(loaded) {
+      const payload = {
+        name: loaded.name,
+        description: loaded.description || `Imported from skills.sh (${loaded.source}/${loaded.skillId})`,
+        instructions: loaded.instructions,
+        tier: 'low',
+        attachedMcps: []
+      };
+      if (currentUser && dbConfigured) {
+        try {
+          const res = await fetch(`${API_PREFIX}/skills`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.skill) {
+            skills.unshift(data.skill);
+            saveLocalSkills();
+            render();
+            showBanner(`Added "${data.skill.name}" from skills.sh to Yantra Skills.`);
+            return;
+          }
+        } catch {}
+      }
+      const now = Date.now();
+      const localSkill = {
+        ...payload,
+        id: `skill-${now}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: now,
+        updatedAt: now
+      };
+      skills.unshift(localSkill);
+      saveLocalSkills();
+      render();
+      showBanner(`Added "${localSkill.name}" from skills.sh to Yantra Skills.`);
+    }
+
+    document.getElementById('skillsShForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      searchSkillsShDir(document.getElementById('skillsShSearchInput').value);
+    });
+    document.getElementById('skillPreviewSaveBtn').addEventListener('click', async () => {
+      if (!previewedSkillsSh) return;
+      await saveLoadedSkillsShToYantra(previewedSkillsSh);
+      document.getElementById('skillPreviewModal').close();
+    });
+
+    document.getElementById('catalogSearchInput').addEventListener('input', (e) => setCatalogSearch(e.target.value));
+    document.getElementById('toolSearchInput').addEventListener('input', (e) => {
+      toolSearchQuery = String(e.target.value || '').trim().toLowerCase();
+      renderInspector();
+    });
+    document.getElementById('fAuthType').addEventListener('change', toggleBearerInput);
+    document.getElementById('includeSecretsToggle').addEventListener('change', () => {
+      document.getElementById('exportJsonBox').textContent = buildExportJson();
+    });
+    document.getElementById('quickGoalForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = document.getElementById('quickGoalInput').value.trim();
+      if (!q) return;
+      document.getElementById('catalogSearchInput').value = q;
+      selectedCatalogCategory = 'All';
+      setCatalogSearch(q);
+      document.getElementById('catalog-section').scrollIntoView({ behavior: 'smooth' });
+    });
+    document.getElementById('skModeIndependent').addEventListener('click', () => setSkillAttachmentMode('independent'));
+    document.getElementById('skModeAttached').addEventListener('click', () => setSkillAttachmentMode('attached'));
+    document.getElementById('skAttachList').addEventListener('change', (e) => {
+      const cb = e.target.closest('[data-skill-srv]');
+      if (!cb) return;
+      const sid = cb.getAttribute('data-skill-srv');
+      const input = document.querySelector(`[data-skill-tools="${CSS.escape(sid)}"]`);
+      if (input) input.classList.toggle('hidden', !cb.checked);
+    });
+    document.getElementById('skillForm').addEventListener('submit', saveSkill);
+
+    let selectedFeedbackCategory = 'suggestion';
+    const FB_PLACEHOLDERS = {
+      suggestion: 'Share an improvement, missing MCP integration, or workflow idea...',
+      error: 'Describe what happened, which MCP or action failed, and any error shown...',
+      other: 'Ask a question or tell us anything else on your mind...'
+    };
+    function setFeedbackCategory(cat) {
+      selectedFeedbackCategory = FB_PLACEHOLDERS[cat] ? cat : 'suggestion';
+      document.querySelectorAll('[data-fb-category]').forEach((btn) => {
+        const active = btn.getAttribute('data-fb-category') === selectedFeedbackCategory;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.className = active
+          ? 'rounded-lg border border-indigo-600 bg-indigo-50 px-3 py-2 text-left text-xs text-indigo-900 ring-1 ring-indigo-600/20'
+          : 'rounded-lg border border-zinc-200 bg-white px-3 py-2 text-left text-xs text-zinc-700 hover:bg-zinc-50';
+      });
+      const msgEl = document.getElementById('fbMessage');
+      if (msgEl) msgEl.placeholder = FB_PLACEHOLDERS[selectedFeedbackCategory];
+    }
+    function updateFeedbackEmailDisplay() {
+      const infoEl = document.getElementById('fbEmailInfo');
+      if (!infoEl) return;
+      if (currentUser?.email) {
+        infoEl.textContent = `Reply email (automatic): ${currentUser.email}`;
+      } else {
+        infoEl.textContent = 'Sign in with Google if you want your reply email attached automatically.';
+      }
+    }
+    function resetFeedbackForm() {
+      const formEl = document.getElementById('feedbackForm');
+      const successEl = document.getElementById('fbSuccessView');
+      const errEl = document.getElementById('fbError');
+      const msgEl = document.getElementById('fbMessage');
+      if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+      }
+      if (msgEl) msgEl.value = '';
+      updateFeedbackEmailDisplay();
+      setFeedbackCategory('suggestion');
+      successEl?.classList.add('hidden');
+      formEl?.classList.remove('hidden');
+    }
+    function openFeedbackModal() {
+      resetFeedbackForm();
+      document.getElementById('feedbackModal')?.showModal();
+      document.getElementById('fbMessage')?.focus();
+    }
+    function closeFeedbackModal() {
+      document.getElementById('feedbackModal')?.close();
+    }
+
+    let accessTokensCache = [];
+    let createdRawTokenValue = '';
+    let createdRawTokenCmd = '';
+    function getTokenMcpEndpoint() {
+      return window.location.hostname.includes('vidhak.com')
+        ? 'https://vidhak.com/yantra/mcp'
+        : `${window.location.origin}/yantra/mcp`;
+    }
+    function setTokensError(msg) {
+      const box = document.getElementById('tokensError');
+      const txt = document.getElementById('tokensErrorText');
+      const link = document.getElementById('tokensSignInLink');
+      if (!box || !txt) return;
+      if (!msg) {
+        box.classList.add('hidden');
+        txt.textContent = '';
+        link?.classList.add('hidden');
+        return;
+      }
+      txt.textContent = msg;
+      box.classList.remove('hidden');
+      if (!currentUser && link) {
+        link.classList.remove('hidden');
+      } else {
+        link?.classList.add('hidden');
+      }
+    }
+    function renderAccessTokens() {
+      const listEl = document.getElementById('tokensList');
+      const countEl = document.getElementById('tokensActiveCount');
+      if (!listEl) return;
+      const activeCount = accessTokensCache.filter((t) => !t.revokedAt).length;
+      if (countEl) countEl.textContent = String(activeCount);
+      listEl.replaceChildren();
+      if (accessTokensCache.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'rounded-lg border border-zinc-200 bg-zinc-50/50 p-6 text-center text-xs text-zinc-500';
+        empty.textContent = 'No personal access tokens yet. Generate one above to connect agy.';
+        listEl.appendChild(empty);
+        return;
+      }
+      for (const tok of accessTokensCache) {
+        const row = document.createElement('div');
+        row.className = 'flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5 text-xs';
+
+        const info = document.createElement('div');
+        info.className = 'min-w-0 space-y-1';
+
+        const top = document.createElement('div');
+        top.className = 'flex flex-wrap items-center gap-2';
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'font-semibold text-zinc-900';
+        nameSpan.textContent = tok.name || 'Agent Token';
+        const prefixCode = document.createElement('code');
+        prefixCode.className = 'rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] text-zinc-600';
+        prefixCode.textContent = `${tok.tokenPrefix || 'yantra_pat_'}...`;
+        const statusBadge = document.createElement('span');
+        statusBadge.className = tok.revokedAt
+          ? 'rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-medium text-rose-700'
+          : 'rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700';
+        statusBadge.textContent = tok.revokedAt ? 'Revoked' : 'Active';
+        top.append(nameSpan, prefixCode, statusBadge);
+
+        const meta = document.createElement('p');
+        meta.className = 'text-[11px] text-zinc-500';
+        const createdStr = tok.createdAt ? new Date(tok.createdAt).toLocaleString() : 'Unknown';
+        const lastUsedStr = tok.lastUsedAt ? new Date(tok.lastUsedAt).toLocaleString() : 'Never used';
+        meta.textContent = `Created ${createdStr} · Last used: ${lastUsedStr}${tok.revokedAt ? ` · Revoked ${new Date(tok.revokedAt).toLocaleString()}` : ''}`;
+
+        info.append(top, meta);
+        row.appendChild(info);
+
+        if (!tok.revokedAt) {
+          const revokeBtn = document.createElement('button');
+          revokeBtn.type = 'button';
+          revokeBtn.setAttribute('data-revoke-token', tok.id);
+          revokeBtn.setAttribute('aria-label', `Revoke access token ${tok.name || tok.tokenPrefix}`);
+          revokeBtn.className = 'rounded-md border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700';
+          revokeBtn.textContent = 'Revoke';
+          row.appendChild(revokeBtn);
+        }
+        listEl.appendChild(row);
+      }
+    }
+    async function loadAccessTokens() {
+      setTokensError('');
+      try {
+        const res = await fetch(`${API_PREFIX}/tokens`, { credentials: 'same-origin', cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || `Failed to load access tokens (HTTP ${res.status}).`);
+        }
+        accessTokensCache = Array.isArray(data.tokens) ? data.tokens : [];
+        renderAccessTokens();
+      } catch (err) {
+        setTokensError(err.message || 'Failed to load access tokens');
+        renderAccessTokens();
+      }
+    }
+    async function revokeAccessToken(id, btn) {
+      setTokensError('');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Revoking...';
+      }
+      try {
+        const res = await fetch(`${API_PREFIX}/tokens?id=${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          credentials: 'same-origin'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || 'Failed to revoke access token');
+        }
+        if (data.revoked) {
+          const revokedAt = typeof data.revokedAt === 'number' ? data.revokedAt : Date.now();
+          accessTokensCache = accessTokensCache.map((t) => (t.id === id ? { ...t, revokedAt } : t));
+          renderAccessTokens();
+        } else {
+          await loadAccessTokens();
+        }
+      } catch (err) {
+        setTokensError(err.message || 'Failed to revoke access token');
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Revoke';
+        }
+      }
+    }
+    function openTokensModal() {
+      createdRawTokenValue = '';
+      createdRawTokenCmd = '';
+      document.getElementById('createdTokenBox')?.classList.add('hidden');
+      const tplEl = document.getElementById('tokTemplateCmd');
+      if (tplEl) {
+        tplEl.textContent = `agy mcp add --header "Authorization: Bearer YOUR_TOKEN" yantra ${getTokenMcpEndpoint()}`;
+      }
+      document.getElementById('tokensModal')?.showModal();
+      loadAccessTokens();
+    }
+    function closeTokensModal() {
+      document.getElementById('tokensModal')?.close();
+    }
+    document.getElementById('createTokenForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setTokensError('');
+      const inputEl = document.getElementById('tokNameInput');
+      const btn = document.getElementById('tokCreateBtn');
+      const name = String(inputEl?.value || '').trim() || 'Agent Token';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Generating...';
+      }
+      try {
+        const res = await fetch(`${API_PREFIX}/tokens`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || 'Failed to generate access token');
+        }
+        createdRawTokenValue = data.token || '';
+        createdRawTokenCmd = data.command || `agy mcp add --header "Authorization: Bearer ${createdRawTokenValue}" yantra ${getTokenMcpEndpoint()}`;
+        const valEl = document.getElementById('createdTokenValue');
+        const cmdEl = document.getElementById('createdTokenCmd');
+        if (valEl) valEl.textContent = createdRawTokenValue;
+        if (cmdEl) cmdEl.textContent = createdRawTokenCmd;
+        if (createdRawTokenValue) {
+          document.getElementById('createdTokenBox')?.classList.remove('hidden');
+        }
+        if (inputEl) inputEl.value = '';
+        if (data.tokenInfo) {
+          accessTokensCache = [data.tokenInfo, ...accessTokensCache];
+          renderAccessTokens();
+        } else {
+          await loadAccessTokens();
+        }
+      } catch (err) {
+        setTokensError(err.message || 'Failed to generate access token');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Generate Token';
+        }
+      }
+    });
+    document.getElementById('feedbackForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('fbError');
+      const msgEl = document.getElementById('fbMessage');
+      const submitBtn = document.getElementById('fbSubmitBtn');
+      const message = String(msgEl?.value || '').trim();
+      if (message.length < 2) {
+        if (errEl) {
+          errEl.textContent = 'Please enter a brief message before submitting.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+      if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+      }
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Sending...';
+      }
+      try {
+        const res = await fetch(`${API_PREFIX}/feedback`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            category: selectedFeedbackCategory,
+            message,
+            pageUrl: window.location.pathname
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          if (errEl) {
+            errEl.textContent = data.error || 'Unable to send feedback right now. Please try again shortly.';
+            errEl.classList.remove('hidden');
+          }
+          return;
+        }
+        document.getElementById('feedbackForm')?.classList.add('hidden');
+        document.getElementById('fbSuccessView')?.classList.remove('hidden');
+      } catch {
+        if (errEl) {
+          errEl.textContent = 'Network error while sending feedback. Please try again.';
+          errEl.classList.remove('hidden');
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Send Feedback';
+        }
+      }
+    });
+
+    // APG tab pattern: one tab stop per tablist, arrow keys move between tabs.
+    function wireTablist(list, activate) {
+      if (!list) return;
+      list.addEventListener('keydown', (e) => {
+        if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+        const tabs = Array.from(list.querySelectorAll('[role="tab"]'));
+        const idx = tabs.indexOf(document.activeElement);
+        if (idx === -1) return;
+        e.preventDefault();
+        let next = idx;
+        if (e.key === 'ArrowRight') next = (idx + 1) % tabs.length;
+        if (e.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
+        if (e.key === 'Home') next = 0;
+        if (e.key === 'End') next = tabs.length - 1;
+        tabs[next].focus();
+        activate(tabs[next]);
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      const selectSrv = e.target.closest('[data-select-server]');
+      if (selectSrv) { selectServer(selectSrv.getAttribute('data-select-server')); return; }
+
+      const editSrv = e.target.closest('[data-edit-server]');
+      if (editSrv) {
+        const srv = servers.find((x) => x.id === editSrv.getAttribute('data-edit-server'));
+        if (srv) openModal(srv);
+        return;
+      }
+
+      const delSrv = e.target.closest('[data-delete-server]');
+      if (delSrv) { deleteServerById(delSrv.getAttribute('data-delete-server')); return; }
+
+      const toggleBtn = e.target.closest('[data-toggle-server]');
+      if (toggleBtn) { toggleConnection(toggleBtn.getAttribute('data-toggle-server')); return; }
+
+      const editSkillBtn = e.target.closest('[data-edit-skill]');
+      if (editSkillBtn) {
+        const sk = skills.find((x) => x.id === editSkillBtn.getAttribute('data-edit-skill'));
+        if (sk) openSkillModal(sk);
+        return;
+      }
+
+      const delSkillBtn = e.target.closest('[data-delete-skill]');
+      if (delSkillBtn) { deleteSkillById(delSkillBtn.getAttribute('data-delete-skill')); return; }
+
+      const tabBtn = e.target.closest('[data-insp-tab]');
+      if (tabBtn) {
+        activeInspectorTab = tabBtn.getAttribute('data-insp-tab');
+        document.querySelectorAll('[data-insp-tab]').forEach((b) => b.setAttribute('tabindex', b === tabBtn ? '0' : '-1'));
+        renderInspector();
+        return;
+      }
+
+      const quickBtn = e.target.closest('[data-quick-template]');
+      if (quickBtn) {
+        const slug = quickBtn.getAttribute('data-quick-template');
+        const tpl = CATALOG.find((x) => x.slug === slug);
+        if (tpl && tpl.authType === 'none' && !tpl.defaultUrl.includes('your-')) {
+          const quickSrv = {
+            id: `srv-${Date.now()}`,
+            name: tpl.name,
+            url: tpl.defaultUrl,
+            transport: tpl.transport,
+            authType: 'none',
+            bearerToken: '',
+            status: 'disconnected',
+            tools: [],
+            resources: [],
+            prompts: []
+          };
+          servers.unshift(quickSrv);
+          selectedServerId = quickSrv.id;
+          saveState();
+          connectServer(quickSrv.id);
+        } else {
+          openModalWithTemplate(slug);
+        }
+        return;
+      }
+
+      const tplBtn = e.target.closest('[data-use-template]');
+      if (tplBtn) { openModalWithTemplate(tplBtn.getAttribute('data-use-template')); return; }
+
+      const topicBtn = e.target.closest('[data-skillssh-topic]');
+      if (topicBtn) { searchSkillsShDir(topicBtn.getAttribute('data-skillssh-topic')); return; }
+
+      const cliBtn = e.target.closest('[data-skillssh-cli]');
+      if (cliBtn) {
+        const entry = skillsShResults.find((x) => x.id === cliBtn.getAttribute('data-skillssh-cli'));
+        if (entry) {
+          navigator.clipboard.writeText(entry.cliCommand).then(() => {
+            cliBtn.textContent = 'Copied!';
+            setTimeout(() => { cliBtn.textContent = 'CLI'; }, 1500);
+          }).catch(() => {});
+        }
+        return;
+      }
+
+      const prevBtn = e.target.closest('[data-skillssh-preview]');
+      if (prevBtn) {
+        const entry = skillsShResults.find((x) => x.id === prevBtn.getAttribute('data-skillssh-preview'));
+        if (entry) {
+          prevBtn.textContent = 'Loading...';
+          loadSkillsShFull(entry).then((loaded) => {
+            previewedSkillsSh = loaded;
+            document.getElementById('skillPreviewTitle').textContent = loaded.name;
+            document.getElementById('skillPreviewSource').textContent = loaded.source;
+            document.getElementById('skillPreviewRawLink').href = loaded.rawUrl;
+            const descEl = document.getElementById('skillPreviewDesc');
+            if (loaded.description) {
+              descEl.textContent = loaded.description;
+              descEl.classList.remove('hidden');
+            } else {
+              descEl.classList.add('hidden');
+            }
+            document.getElementById('skillPreviewBody').textContent = loaded.markdown;
+            document.getElementById('skillPreviewModal').showModal();
+          }).catch((err) => {
+            const errEl = document.getElementById('skillsShError');
+            errEl.textContent = err.message || String(err);
+            errEl.classList.remove('hidden');
+          }).finally(() => { prevBtn.textContent = 'Preview'; });
+        }
+        return;
+      }
+
+      const addShBtn = e.target.closest('[data-skillssh-add]');
+      if (addShBtn) {
+        const entry = skillsShResults.find((x) => x.id === addShBtn.getAttribute('data-skillssh-add'));
+        if (entry) {
+          addShBtn.textContent = 'Adding...';
+          loadSkillsShFull(entry)
+            .then((loaded) => saveLoadedSkillsShToYantra(loaded))
+            .catch((err) => {
+              const errEl = document.getElementById('skillsShError');
+              errEl.textContent = err.message || String(err);
+              errEl.classList.remove('hidden');
+            })
+            .finally(() => { addShBtn.textContent = 'Add to Yantra'; });
+        }
+        return;
+      }
+
+      const promoTabBtn = e.target.closest('[data-promo-tab]');
+      if (promoTabBtn) {
+        const tabId = promoTabBtn.getAttribute('data-promo-tab');
+        document.querySelectorAll('[data-promo-tab]').forEach((b) => {
+          const active = b.getAttribute('data-promo-tab') === tabId;
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+          b.setAttribute('tabindex', active ? '0' : '-1');
+          b.className = active
+            ? 'inline-flex min-h-11 items-center rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white shadow-sm transition'
+            : 'inline-flex min-h-11 items-center rounded-lg px-3 text-xs font-medium text-zinc-600 transition hover:bg-zinc-200/70 hover:text-zinc-900';
+        });
+        document.querySelectorAll('[data-promo-panel]').forEach((p) => {
+          p.classList.toggle('hidden', p.getAttribute('data-promo-panel') !== tabId);
+        });
+        return;
+      }
+
+      const fbCatBtn = e.target.closest('[data-fb-category]');
+      if (fbCatBtn) {
+        setFeedbackCategory(fbCatBtn.getAttribute('data-fb-category'));
+        return;
+      }
+
+      const revokeTokBtn = e.target.closest('[data-revoke-token]');
+      if (revokeTokBtn) {
+        revokeAccessToken(revokeTokBtn.getAttribute('data-revoke-token'), revokeTokBtn);
+        return;
+      }
+
+      const actionBtn = e.target.closest('[data-action]');
+      if (!actionBtn) return;
+      document.querySelectorAll('details[open]').forEach((d) => d.removeAttribute('open'));
+      const action = actionBtn.getAttribute('data-action');
+      if (action === 'retry-catalog') {
+        loadCatalog();
+        return;
+      }
+      if (action === 'retry-skillssh') {
+        searchSkillsShDir(skillsShQuery, GRID_PAGE_SIZE);
+        return;
+      }
+      if (action === 'clear-catalog-filter') {
+        document.getElementById('catalogSearchInput').value = '';
+        setCatalogSearch('');
+        setCatalogCategory('All');
+        return;
+      }
+      if (action === 'enter-hub') {
+        try { sessionStorage.setItem('yantra_entered_hub', '1'); } catch {}
+        document.getElementById('promoLanding')?.classList.add('hidden');
+        document.getElementById('hubApp')?.classList.remove('hidden');
+        if (window.location.hash !== '#mcp-hub') {
+          history.replaceState(null, '', `${window.location.pathname}${window.location.search}#mcp-hub`);
+        }
+        return;
+      }
+      if (action === 'show-landing') {
+        try { sessionStorage.removeItem('yantra_entered_hub'); } catch {}
+        document.getElementById('hubApp')?.classList.add('hidden');
+        document.getElementById('promoLanding')?.classList.remove('hidden');
+        if (window.location.hash === '#mcp-hub') {
+          history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (action === 'promo-copy-url') {
+        const urlText = `${window.location.origin}/yantra/mcp`;
+        navigator.clipboard?.writeText(urlText).catch(() => {});
+        actionBtn.textContent = 'Copied!';
+        setTimeout(() => { actionBtn.textContent = 'Copy'; }, 1600);
+        return;
+      }
+      if (action === 'promo-copy-snippet') {
+        const snippetText = document.getElementById('promoSnippetCode')?.textContent || '';
+        navigator.clipboard?.writeText(snippetText).catch(() => {});
+        actionBtn.textContent = 'Copied!';
+        setTimeout(() => { actionBtn.textContent = 'Copy JSON'; }, 1600);
+        return;
+      }
+      if (action === 'open-modal') openModal();
+      else if (action === 'close-modal') closeModal();
+      else if (action === 'open-skill-modal') openSkillModal();
+      else if (action === 'close-skill-modal') closeSkillModal();
+      else if (action === 'open-feedback-modal') openFeedbackModal();
+      else if (action === 'close-feedback-modal') closeFeedbackModal();
+      else if (action === 'feedback-reset') resetFeedbackForm();
+      else if (action === 'open-tokens-modal') openTokensModal();
+      else if (action === 'close-tokens-modal') closeTokensModal();
+      else if (action === 'refresh-tokens') loadAccessTokens();
+      else if (action === 'copy-token-template') {
+        const txt = document.getElementById('tokTemplateCmd')?.textContent || '';
+        navigator.clipboard?.writeText(txt).catch(() => {});
+        actionBtn.textContent = 'Copied!';
+        setTimeout(() => { actionBtn.textContent = 'Copy'; }, 1600);
+      } else if (action === 'copy-created-token') {
+        navigator.clipboard?.writeText(createdRawTokenValue).catch(() => {});
+        actionBtn.textContent = 'Copied!';
+        setTimeout(() => { actionBtn.textContent = 'Copy Token'; }, 1600);
+      } else if (action === 'copy-created-command') {
+        navigator.clipboard?.writeText(createdRawTokenCmd).catch(() => {});
+        actionBtn.textContent = 'Copied!';
+        setTimeout(() => { actionBtn.textContent = 'Copy Command'; }, 1600);
+      }
+      else if (action === 'close-preview-modal') document.getElementById('skillPreviewModal').close();
+      else if (action === 'toggle-json') toggleJsonPanel();
+      else if (action === 'copy-gateway-url') copyGatewayUrl(actionBtn);
+      else if (action === 'copy-export-json') copyExportJson(actionBtn);
+      else if (action === 'import-mcp-json') importMcpJson();
+      else if (action === 'execute-tool') executeSelectedTool();
+      else if (action === 'save-server') saveServer();
+      else if (action === 'logout-google') logoutGoogle();
+      else if (action === 'dismiss-banner') document.getElementById('statusBanner').classList.add('hidden');
+      else if (action === 'connect-all') {
+        Promise.all(servers.filter((s) => s.status !== 'connected').map((s) => connectServer(s.id)));
+      } else if (action === 'disconnect-all') {
+        for (const s of servers) {
+          if (s.status === 'connected') {
+            s.status = 'disconnected';
+            s.sessionId = undefined;
+          }
+        }
+        saveState();
+        render();
+      }
+    });
+
+    (async () => {
+      const params = new URLSearchParams(window.location.search);
+      const gh = params.get('gh_connected');
+      const gf = params.get('gforms_connected');
+      const gd = params.get('gdocs_connected');
+      const gas = params.get('gappsscript_connected');
+      const gs = params.get('gsheets_connected');
+      const gsl = params.get('gslides_connected');
+      const gm = params.get('gmail_connected');
+      const oauthErr = params.get('auth_error');
+      if (gh) showBanner(`GitHub (@${gh}) connected to Vidhak Yantra.`);
+      else if (gf) showBanner(`Google Forms (${gf}) connected to Vidhak Yantra.`);
+      else if (gd) showBanner(`Google Docs (${gd}) connected to Vidhak Yantra.`);
+      else if (gas) showBanner(`Google Apps Script (${gas}) connected to Vidhak Yantra.`);
+      else if (gs) showBanner(`Google Sheets (${gs}) connected to Vidhak Yantra.`);
+      else if (gsl) showBanner(`Google Slides (${gsl}) connected to Vidhak Yantra.`);
+      else if (gm) showBanner(`Gmail (${gm}) connected to Vidhak Yantra.`);
+      else if (oauthErr) showBanner(`Google authorization failed: ${oauthErr}`);
+      loadLocalSkills();
+      const promoGw = `${window.location.origin}/yantra/mcp`;
+      const promoGwEl = document.getElementById('promoGatewayUrl');
+      if (promoGwEl) promoGwEl.textContent = promoGw;
+      const promoSnippetEl = document.getElementById('promoSnippetCode');
+      if (promoSnippetEl) {
+        promoSnippetEl.textContent = JSON.stringify({ mcpServers: { yantra: { url: promoGw } } }, null, 2);
+      }
+      await initGoogleAuth();
+      const hasOAuthReturn = Boolean(gh || gf || gd || gas || gs || gsl || gm || params.get('blogger_connected') || oauthErr);
+      let enteredHub = false;
+      try { enteredHub = sessionStorage.getItem('yantra_entered_hub') === '1'; } catch {}
+      const hasHubHash = window.location.hash === '#mcp-hub';
+      if (currentUser || hasOAuthReturn || enteredHub || hasHubHash) {
+        document.getElementById('promoLanding')?.classList.add('hidden');
+        document.getElementById('hubApp')?.classList.remove('hidden');
+      }
+      window.addEventListener('hashchange', () => {
+        if (window.location.hash === '#mcp-hub') {
+          try { sessionStorage.setItem('yantra_entered_hub', '1'); } catch {}
+          document.getElementById('promoLanding')?.classList.add('hidden');
+          document.getElementById('hubApp')?.classList.remove('hidden');
+        }
+      });
+      const loadedFromCloud = await syncCloudData();
+      if (!loadedFromCloud) loadState();
+      const oauthTargetSlug = gh
+        ? 'github-mcp'
+        : params.get('blogger_connected')
+          ? 'blogger-mcp'
+          : gf
+            ? 'google-forms-mcp'
+            : gd
+              ? 'google-docs-mcp'
+              : gas
+                ? 'google-apps-script-mcp'
+                : gs
+                  ? 'google-sheets-mcp'
+                  : gsl
+                    ? 'google-slides-mcp'
+                    : gm
+                      ? 'gmail-mcp'
+                      : '';
+      if (oauthTargetSlug) {
+        const oauthServer = servers.find((s) =>
+          s.slug === oauthTargetSlug ||
+          (oauthTargetSlug === 'github-mcp' && (s.id?.startsWith('srv-github-') || s.url?.includes('github')))
+        );
+        if (oauthServer) {
+          selectedServerId = oauthServer.id;
+          if (oauthServer.status !== 'connected' || !(oauthServer.tools?.length)) {
+            await connectServer(oauthServer.id);
+          }
+        }
+      }
+      await loadCatalog();
+      serversLoading = false;
+      render();
+      searchSkillsShDir('react');
+      wireTablist(document.querySelector('[aria-label="Product preview tabs"]'), (t) => t.click());
+      wireTablist(document.querySelector('[aria-label="Server capabilities"]'), (t) => t.click());
+    })();
+  
