@@ -360,7 +360,7 @@ export default function PromoLanding({
                 href={loginHref}
                 className={cn(
                   buttonVariants({ variant: "default", size: "lg" }),
-                  "bg-light-primary px-6 text-sm font-semibold text-light-on-primary shadow-md shadow-light-primary/20 hover:bg-light-primary-container",
+                  "bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-md hover:bg-primary/90",
                 )}
               >
                 <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -805,7 +805,7 @@ export default function PromoLanding({
                   href={loginHref}
                   className={cn(
                     buttonVariants({ variant: "default", size: "lg" }),
-                    "bg-light-primary px-6 text-sm font-semibold text-light-on-primary hover:bg-light-primary-container",
+                    "bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-primary/90",
                   )}
                 >
                   <Play className="mr-2 h-4 w-4" aria-hidden="true" />
