@@ -1,0 +1,56 @@
+name: optimize-landing
+on:
+  push:
+    branches: [perf/lighthouse-100]
+permissions:
+  contents: write
+jobs:
+  optimize:
+    if: "!contains(github.event.head_commit.message, '[skip-opt]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Extract inline script
+        run: |
+          cat > /tmp/opt.mjs <<'EOF'
+          import fs from 'node:fs';
+          const idx = 'public/index.html';
+          const html = fs.readFileSync(idx, 'utf8');
+          const mode = process.argv[2];
+          const m = /<script>([\s\S]*?)<\/script>/.exec(html);
+          if (!m) throw new Error('inline app script not found');
+          if (mode === 'extract') {
+            fs.writeFileSync('/tmp/hub.src.js', m[1]);
+            console.log('extracted bytes', m[1].length);
+          } else if (mode === 'rewrite') {
+            let out = html.slice(0, m.index) + '<script src="/yantra/yantra.js" defer></script>' + html.slice(m.index + m[0].length);
+            const oldLabel = 'aria-label="Feedback (Responds within 1 hour)"';
+            const newLabel = 'aria-label="Feedback Responds within 1 hour"';
+            if (out.split(oldLabel).length !== 2) throw new Error('feedback label not unique');
+            out = out.replace(oldLabel, newLabel);
+            const oldHeader = '<header class="sticky top-0 z-30 border-b border-zinc-200 bg-white/90 backdrop-blur-md">';
+            const newHeader = '<header class="sticky top-0 z-30 border-b border-zinc-200 bg-white/95">';
+            if (out.split(oldHeader).length !== 2) throw new Error('header not unique');
+            out = out.replace(oldHeader, newHeader);
+            fs.writeFileSync(idx, out);
+            console.log('rewritten bytes', out.length);
+          } else {
+            throw new Error('unknown mode');
+          }
+          EOF
+          node /tmp/opt.mjs extract
+      - name: Minify to public/yantra.js
+        run: npx -y terser@5.51.4 /tmp/hub.src.js -c -m --comments false -o public/yantra.js
+      - name: Rewrite index.html and commit
+        run: |
+          node /tmp/opt.mjs rewrite
+          git rm -q .github/workflows/optimize-landing.yml
+          git config user.name "${{ github.actor }}"
+          git config user.email "${{ github.actor }}@users.noreply.github.com"
+          git add -A public/index.html public/yantra.js .github/workflows/optimize-landing.yml
+          git commit -q -m "perf(landing): defer + minify inline hub script, drop backdrop blur on sticky header, fix label-in-name [skip-opt]"
+          git push origin HEAD:perf/lighthouse-100
+          git log --oneline -1
