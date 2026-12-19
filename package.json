@@ -18,7 +18,8 @@
     "deadcode": "npx -y fallow@3.58.0 dead-code",
     "a11y": "node scripts/a11y-axe.mjs",
     "lint:oxlint": "oxlint src worker scripts tests",
-    "build:yantra-css": "tailwindcss -c ./tailwind.yantra.config.js -i ./src/yantra-input.css -o ./public/yantra.css --minify"
+    "build:yantra-css": "tailwindcss -c ./tailwind.yantra.config.js -i ./src/yantra-input.css -o ./public/yantra.css --minify",
+    "build:yantra": "node scripts/build-yantra.mjs"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.9.1",
