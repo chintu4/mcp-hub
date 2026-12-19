@@ -46,11 +46,16 @@ jobs:
         run: npx -y terser@5.51.4 /tmp/hub.src.js -c -m --comments false -o public/yantra.js
       - name: Rewrite index.html and commit
         run: |
+          set -x
           node /tmp/opt.mjs rewrite
-          git rm -q .github/workflows/optimize-landing.yml
+          ls -la .github/workflows/ || true
+          git ls-files .github/workflows || true
+          git hash-object public/index.html public/yantra.js
+          rm -f .github/workflows/optimize-landing.yml
+          git add -A
+          git status --short
           git config user.name "${{ github.actor }}"
           git config user.email "${{ github.actor }}@users.noreply.github.com"
-          git add -A public/index.html public/yantra.js .github/workflows/optimize-landing.yml
           git commit -q -m "perf(landing): defer + minify inline hub script, drop backdrop blur on sticky header, fix label-in-name [skip-opt]"
           git push origin HEAD:perf/lighthouse-100
           git log --oneline -1
