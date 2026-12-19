@@ -239,7 +239,7 @@ export default function PromoLanding({
               href="/"
               aria-label="Yantra MCP Hub home"
               className="-m-1 flex items-center gap-3 rounded-lg p-1 transition-colors hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            >
+            ><a href = "https://vidhak.com/yantra">
               <Image
                 src={logoMarkSrc}
                 alt=""
@@ -247,11 +247,12 @@ export default function PromoLanding({
                 width={36}
                 height={36}
                 unoptimized
-              />
+              /></a>
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-base font-semibold tracking-tight text-light-on-surface">
-                    Yantra MCP Hub
+                    <a href = "https://vidhak.com/yantra">
+                    Yantra MCP Hub</a>
                   </span>
                   <Badge
                     variant="secondary"
