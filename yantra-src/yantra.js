@@ -179,10 +179,41 @@
         .replace(/"/g, '&quot;');
     }
 
-    function showBanner(msg) {
+    // --- Status banner -------------------------------------------------------
+    // Three severities: success/info announce politely and clear themselves,
+    // errors are announced assertively and stay until the user dismisses them.
+    const BANNER_TONE_CLASSES = ['banner--success', 'banner--info', 'banner--error'];
+    let bannerTimer = null;
+
+    function hideBanner() {
       const el = document.getElementById('statusBanner');
-      document.getElementById('statusBannerText').textContent = msg;
-      el.classList.remove('hidden');
+      if (bannerTimer) {
+        clearTimeout(bannerTimer);
+        bannerTimer = null;
+      }
+      if (el) el.classList.add('hidden');
+    }
+
+    function showBanner(msg, tone = 'success') {
+      const el = document.getElementById('statusBanner');
+      const textEl = document.getElementById('statusBannerText');
+      if (!el || !textEl) return;
+      const variant = tone === 'error' ? 'error' : tone === 'info' ? 'info' : 'success';
+      textEl.textContent = msg;
+      el.classList.remove('hidden', ...BANNER_TONE_CLASSES);
+      el.classList.add(`banner--${variant}`);
+      el.setAttribute('role', variant === 'error' ? 'alert' : 'status');
+      el.setAttribute('aria-live', variant === 'error' ? 'assertive' : 'polite');
+      if (bannerTimer) {
+        clearTimeout(bannerTimer);
+        bannerTimer = null;
+      }
+      if (variant !== 'error') {
+        bannerTimer = setTimeout(() => {
+          bannerTimer = null;
+          el.classList.add('hidden');
+        }, 6000);
+      }
     }
 
     const LEGACY_AGGREGATOR_URL_MAP = [
@@ -400,7 +431,7 @@
       const connBtn = document.getElementById('inspConnectBtn');
       connBtn.textContent = s.status === 'connected' ? 'Reconnect' : 'Connect';
       connBtn.onclick = () => connectServer(s.id);
-      document.getElementById('inspDeleteBtn').onclick = () => deleteServerById(s.id);
+      document.getElementById('inspDeleteBtn').onclick = () => requestDeleteServer(s.id);
 
       const errEl = document.getElementById('inspError');
       if (s.lastError) {
@@ -584,6 +615,7 @@
       document.getElementById('runToolArgs').value = JSON.stringify(sample, null, 2);
       document.getElementById('runToolOutput').textContent = 'Ready.';
       renderInspector();
+      syncToolOutputToggle();
     }
 
     async function toggleConnection(id) {
@@ -610,6 +642,38 @@
       } else {
         await connectServer(id);
       }
+    }
+
+    function requestDeleteServer(delId) {
+      const srv = servers.find((x) => x.id === delId);
+      if (!srv) return;
+      const scope = currentUser && dbConfigured ? 'this browser and your account' : 'this browser';
+      confirmAction({
+        title: 'Remove MCP server?',
+        body: `"${srv.name}" and its saved tool list will be removed from ${scope}. This cannot be undone.`,
+        confirmLabel: 'Remove server',
+        onConfirm: async () => {
+          await deleteServerById(delId);
+          showBanner(`Removed "${srv.name}".`, 'info');
+          focusAfterRemoval('[data-select-server]');
+        }
+      });
+    }
+
+    function requestDeleteSkill(id) {
+      const sk = skills.find((x) => x.id === id);
+      if (!sk) return;
+      const scope = currentUser && dbConfigured ? 'this browser and your account' : 'this browser';
+      confirmAction({
+        title: 'Delete agent skill?',
+        body: `"${sk.name}" will be deleted from ${scope}. This cannot be undone.`,
+        confirmLabel: 'Delete skill',
+        onConfirm: async () => {
+          await deleteSkillById(id);
+          showBanner(`Deleted "${sk.name}".`, 'info');
+          focusAfterRemoval('[data-edit-skill]');
+        }
+      });
     }
 
     async function deleteServerById(delId) {
@@ -667,6 +731,24 @@
       render();
     }
 
+    // The response box is capped so the inspector stays usable; the toggle is
+    // only offered when there is more text than fits, and says so (aria-expanded).
+    function syncToolOutputToggle() {
+      const outEl = document.getElementById('runToolOutput');
+      const btn = document.getElementById('runToolOutputToggle');
+      if (!outEl || !btn) return;
+      if (outEl.classList.contains('output-expanded')) {
+        btn.classList.remove('hidden');
+        btn.setAttribute('aria-expanded', 'true');
+        btn.textContent = 'Collapse';
+        return;
+      }
+      const overflowing = outEl.scrollHeight > outEl.clientHeight + 4;
+      btn.classList.toggle('hidden', !overflowing);
+      btn.setAttribute('aria-expanded', 'false');
+      btn.textContent = 'Expand';
+    }
+
     async function executeSelectedTool() {
       const s = servers.find((x) => x.id === selectedServerId);
       if (!s || !selectedTool) return;
@@ -675,6 +757,7 @@
         outEl.textContent = text;
         outEl.classList.remove('text-zinc-700', 'text-emerald-700', 'text-rose-700');
         outEl.classList.add(tone === 'error' ? 'text-rose-700' : tone === 'ok' ? 'text-emerald-700' : 'text-zinc-700');
+        syncToolOutputToggle();
       };
       setOutput('Running...', 'idle');
       try {
@@ -850,7 +933,7 @@
       document.getElementById('fClientId').value = server ? (server.clientId || '') : '';
       document.getElementById('fClientSecret').value = server ? (server.clientSecret || '') : '';
       toggleBearerInput();
-      document.getElementById('serverModal').showModal();
+      openDialog(document.getElementById('serverModal'));
     }
 
     function openModalWithTemplate(slug) {
@@ -867,7 +950,7 @@
       document.getElementById('fClientId').value = '';
       document.getElementById('fClientSecret').value = '';
       toggleBearerInput();
-      document.getElementById('serverModal').showModal();
+      openDialog(document.getElementById('serverModal'));
     }
 
     function closeModal() {
@@ -974,7 +1057,7 @@
         if (a.serverId && a.toolNames?.length) tMap[a.serverId] = a.toolNames.join(', ');
       }
       setSkillAttachmentMode(mode, ids, tMap);
-      document.getElementById('skillModal').showModal();
+      openDialog(document.getElementById('skillModal'));
     }
 
     function closeSkillModal() {
@@ -1212,6 +1295,60 @@
       } catch {}
     }
 
+    // --- Dialog plumbing -----------------------------------------------------
+    // <dialog>.showModal() returns focus to whatever was focused before it opened
+    // only while that node is still in the document. These lists are re-rendered
+    // on every change, so the opener is remembered explicitly and focus falls
+    // back to the hub's main landmark when the trigger has been replaced.
+    const dialogOpeners = new WeakMap();
+    let lastInteracted = null;
+
+    function openDialog(dialog, opener) {
+      if (!dialog) return;
+      const trigger = opener || lastInteracted || document.activeElement;
+      if (trigger && trigger !== document.body && !dialog.contains(trigger) && typeof trigger.focus === 'function') {
+        dialogOpeners.set(dialog, trigger);
+      }
+      if (!dialog.open) dialog.showModal();
+    }
+
+    function restoreDialogFocus(dialog) {
+      const opener = dialogOpeners.get(dialog);
+      dialogOpeners.delete(dialog);
+      // The browser already restores focus to the opener on close; if the caller
+      // has meanwhile focused the next item (after a delete, say), leave it be.
+      const active = document.activeElement;
+      if (active && active !== document.body && !dialog.contains(active)) return;
+      const fallback = document.getElementById('hub-main-content');
+      const target = opener && opener.isConnected ? opener : fallback;
+      if (target && typeof target.focus === 'function' && target !== document.body) target.focus();
+    }
+
+    function focusAfterRemoval(selector) {
+      const next = document.querySelector(selector);
+      const target = next || document.getElementById('hub-main-content');
+      if (target && typeof target.focus === 'function') target.focus();
+    }
+
+    // Destructive actions ask first. Cancel holds initial focus, so a stray
+    // Enter or Escape can never delete anything; the backdrop is one of three
+    // dismiss paths (Cancel, ✕, Escape), never the only one.
+    let pendingConfirm = null;
+
+    function confirmAction({ title, body, confirmLabel = 'Remove', onConfirm }) {
+      const dlg = document.getElementById('confirmDialog');
+      if (!dlg) {
+        if (window.confirm(`${title}\n\n${body}`)) onConfirm();
+        return;
+      }
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmBody').textContent = body;
+      document.getElementById('confirmAcceptBtn').textContent = confirmLabel;
+      pendingConfirm = onConfirm;
+      openDialog(dlg);
+      document.getElementById('confirmCancelBtn').focus();
+    }
+
     function wireDialogLightDismiss(dialog) {
       if ('closedBy' in HTMLDialogElement.prototype) return;
       let pressedOutside = false;
@@ -1227,6 +1364,25 @@
     wireDialogLightDismiss(document.getElementById('skillModal'));
     wireDialogLightDismiss(document.getElementById('skillPreviewModal'));
     wireDialogLightDismiss(document.getElementById('tokensModal'));
+    wireDialogLightDismiss(document.getElementById('confirmDialog'));
+
+    for (const dlg of document.querySelectorAll('dialog')) {
+      dlg.addEventListener('close', () => restoreDialogFocus(dlg));
+    }
+    document.getElementById('confirmDialog').addEventListener('close', () => {
+      pendingConfirm = null;
+    });
+
+    // The header overflow menu is a <details>; Escape closes it like a menu.
+    const hubMoreMenu = document.getElementById('hubMoreMenu');
+    if (hubMoreMenu) {
+      hubMoreMenu.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || !hubMoreMenu.open) return;
+        e.preventDefault();
+        hubMoreMenu.removeAttribute('open');
+        hubMoreMenu.querySelector('summary')?.focus();
+      });
+    }
 
     const SKILLS_SH_TOPICS = ['react', 'nextjs', 'typescript', 'tailwind', 'supabase', 'mcp'];
     let skillsShResults = [];
@@ -1528,7 +1684,7 @@
     }
     function openFeedbackModal() {
       resetFeedbackForm();
-      document.getElementById('feedbackModal')?.showModal();
+      openDialog(document.getElementById('feedbackModal'));
       document.getElementById('fbMessage')?.focus();
     }
     function closeFeedbackModal() {
@@ -1672,7 +1828,7 @@
       if (tplEl) {
         tplEl.textContent = `agy mcp add --header "Authorization: Bearer YOUR_TOKEN" yantra ${getTokenMcpEndpoint()}`;
       }
-      document.getElementById('tokensModal')?.showModal();
+      openDialog(document.getElementById('tokensModal'));
       loadAccessTokens();
     }
     function closeTokensModal() {
@@ -1798,6 +1954,9 @@
     }
 
     document.addEventListener('click', (e) => {
+      const interacted = e.target.closest('button, a, [role="tab"], summary');
+      if (interacted && !interacted.closest('dialog')) lastInteracted = interacted;
+
       const selectSrv = e.target.closest('[data-select-server]');
       if (selectSrv) { selectServer(selectSrv.getAttribute('data-select-server')); return; }
 
@@ -1809,7 +1968,7 @@
       }
 
       const delSrv = e.target.closest('[data-delete-server]');
-      if (delSrv) { deleteServerById(delSrv.getAttribute('data-delete-server')); return; }
+      if (delSrv) { requestDeleteServer(delSrv.getAttribute('data-delete-server')); return; }
 
       const toggleBtn = e.target.closest('[data-toggle-server]');
       if (toggleBtn) { toggleConnection(toggleBtn.getAttribute('data-toggle-server')); return; }
@@ -1822,7 +1981,7 @@
       }
 
       const delSkillBtn = e.target.closest('[data-delete-skill]');
-      if (delSkillBtn) { deleteSkillById(delSkillBtn.getAttribute('data-delete-skill')); return; }
+      if (delSkillBtn) { requestDeleteSkill(delSkillBtn.getAttribute('data-delete-skill')); return; }
 
       const tabBtn = e.target.closest('[data-insp-tab]');
       if (tabBtn) {
@@ -1895,7 +2054,7 @@
               descEl.classList.add('hidden');
             }
             document.getElementById('skillPreviewBody').textContent = loaded.markdown;
-            document.getElementById('skillPreviewModal').showModal();
+            openDialog(document.getElementById('skillPreviewModal'), prevBtn);
           }).catch((err) => {
             const errEl = document.getElementById('skillsShError');
             errEl.textContent = err.message || String(err);
@@ -2032,9 +2191,26 @@
       else if (action === 'copy-export-json') copyExportJson(actionBtn);
       else if (action === 'import-mcp-json') importMcpJson();
       else if (action === 'execute-tool') executeSelectedTool();
+      else if (action === 'toggle-tool-output') {
+        const outEl = document.getElementById('runToolOutput');
+        const toggle = document.getElementById('runToolOutputToggle');
+        const expanded = outEl.classList.toggle('output-expanded');
+        toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        toggle.textContent = expanded ? 'Collapse' : 'Expand';
+      }
+      else if (action === 'accept-confirm') {
+        const run = pendingConfirm;
+        pendingConfirm = null;
+        document.getElementById('confirmDialog').close();
+        if (run) run();
+      }
+      else if (action === 'cancel-confirm') {
+        pendingConfirm = null;
+        document.getElementById('confirmDialog').close();
+      }
       else if (action === 'save-server') saveServer();
       else if (action === 'logout-google') logoutGoogle();
-      else if (action === 'dismiss-banner') document.getElementById('statusBanner').classList.add('hidden');
+      else if (action === 'dismiss-banner') hideBanner();
       else if (action === 'connect-all') {
         Promise.all(servers.filter((s) => s.status !== 'connected').map((s) => connectServer(s.id)));
       } else if (action === 'disconnect-all') {
@@ -2066,7 +2242,7 @@
       else if (gs) showBanner(`Google Sheets (${gs}) connected to Vidhak Yantra.`);
       else if (gsl) showBanner(`Google Slides (${gsl}) connected to Vidhak Yantra.`);
       else if (gm) showBanner(`Gmail (${gm}) connected to Vidhak Yantra.`);
-      else if (oauthErr) showBanner(`Google authorization failed: ${oauthErr}`);
+      else if (oauthErr) showBanner(`Google authorization failed: ${oauthErr}. Try signing in again from the header.`, 'error');
       loadLocalSkills();
       const promoGw = `${window.location.origin}/yantra/mcp`;
       const promoGwEl = document.getElementById('promoGatewayUrl');
