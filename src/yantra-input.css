@@ -40,6 +40,8 @@
   /* accent */
   --accent: #4f46e5;               /* indigo-600 */
   --accent-solid: #4f46e5;         /* filled buttons keep white ink in both themes */
+  --accent-on: #ffffff;            /* ink on a filled accent control (6.4:1 on #4f46e5) */
+  --success-solid: #047857;        /* filled run/confirm control; white ink is 4.9:1 */
   --grad-1: #4f46e5;               /* hero headline gradient: indigo-600 */
   --grad-2: #7c3aed;               /* violet-600 */
   --grad-3: #d97706;               /* amber-600 */
@@ -377,8 +379,8 @@ details[open] > summary { background-color: var(--surface-sunken); }
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  min-height: 32px;
-  min-width: 32px;
+  min-height: 44px;
+  min-width: 44px;
   border-radius: var(--radius-sm);
   font-size: 0.875rem;
   line-height: 1;
@@ -420,7 +422,8 @@ details[open] > summary { background-color: var(--surface-sunken); }
 .output-toggle {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 0 0.5rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
@@ -468,4 +471,333 @@ details[open] > summary { background-color: var(--surface-sunken); }
 @keyframes skeleton-shimmer { 100% { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) {
   .skeleton::after { animation: none; }
+}
+
+/* ============================================================================
+   Type ramp and spacing scale
+   ----------------------------------------------------------------------------
+   Six type steps and a 4px spacing scale, taken from the Stitch prototype and
+   re-expressed on the token layer above. Two deliberate departures from the
+   prototype: its 11px label step is raised to 12px (it was the dominant label
+   size on the page and sits under the readable floor at 360), and its 36/28
+   display steps are dropped — a dashboard has no display type, and shipping
+   unused steps is how a ramp rots.
+   Sizes: 24 / 18 / 15 / 14 / 13 / 12, plus 12 for mono.
+   ========================================================================== */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --type-headline-size: 1.5rem;    /* 24 */
+  --type-headline-lh: 2rem;        /* 32 */
+  --type-title-size: 1.125rem;     /* 18 */
+  --type-title-lh: 1.625rem;       /* 26 */
+  --type-subtitle-size: 0.9375rem; /* 15 */
+  --type-subtitle-lh: 1.375rem;    /* 22 */
+  --type-body-size: 0.875rem;      /* 14 */
+  --type-body-lh: 1.375rem;        /* 22 */
+  --type-body-sm-size: 0.8125rem;  /* 13 */
+  --type-body-sm-lh: 1.1875rem;    /* 19 */
+  --type-label-size: 0.75rem;      /* 12 — the prototype's 11px step, raised */
+  --type-label-lh: 1rem;           /* 16 */
+  --type-mono-size: 0.75rem;       /* 12 */
+  --type-mono-lh: 1.125rem;        /* 18 */
+}
+
+.t-headline { font-size: var(--type-headline-size); line-height: var(--type-headline-lh); font-weight: 700; letter-spacing: -0.02em; }
+.t-title { font-size: var(--type-title-size); line-height: var(--type-title-lh); font-weight: 600; letter-spacing: -0.01em; }
+.t-subtitle { font-size: var(--type-subtitle-size); line-height: var(--type-subtitle-lh); font-weight: 600; letter-spacing: 0; }
+.t-body { font-size: var(--type-body-size); line-height: var(--type-body-lh); font-weight: 400; }
+.t-body-sm { font-size: var(--type-body-sm-size); line-height: var(--type-body-sm-lh); font-weight: 400; }
+.t-label { font-size: var(--type-label-size); line-height: var(--type-label-lh); font-weight: 600; letter-spacing: 0.01em; }
+.t-mono { font-family: ui-monospace, SFMono-Regular, "Source Code Pro", Menlo, monospace; font-size: var(--type-mono-size); line-height: var(--type-mono-lh); font-weight: 500; }
+
+/* ============================================================================
+   Controls
+   ----------------------------------------------------------------------------
+   Every control below is at least 44x44 in both axes: the prototype's 28px
+   kebab/icon buttons and 24px Connect are the reason this section exists.
+   ========================================================================== */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  background-color: transparent;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.icon-btn:hover { background-color: var(--surface-sunken); color: var(--text); }
+.icon-btn[data-copied="1"] { color: var(--success); }
+
+.btn-primary,
+.btn-secondary,
+.btn-ghost,
+.btn-run,
+.btn-danger-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-lh);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+}
+.btn-primary { background-color: var(--accent-solid); color: var(--accent-on); }
+.btn-primary:hover { background-color: var(--accent); filter: brightness(1.08); }
+.btn-secondary { border-color: var(--border-strong); background-color: var(--surface); color: var(--text-700); }
+.btn-secondary:hover { background-color: var(--surface-muted); }
+.btn-ghost { background-color: transparent; color: var(--text-muted); }
+.btn-ghost:hover { background-color: var(--surface-sunken); color: var(--text); }
+.btn-run { background-color: var(--success-solid); color: var(--text-inverse); }
+.btn-run:hover { filter: brightness(1.1); }
+.btn-danger-ghost { background-color: transparent; color: var(--danger); }
+.btn-danger-ghost:hover { background-color: var(--danger-soft); }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-3);
+  border-radius: 9999px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface);
+  color: var(--text-700);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-lh);
+  font-weight: 600;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+}
+.chip:hover { background-color: var(--surface-muted); }
+.chip[aria-pressed="true"] {
+  border-color: var(--accent-border);
+  background-color: var(--accent-soft);
+  color: var(--accent-on-soft);
+}
+.chip--accent { border-color: var(--accent-soft-border); background-color: var(--accent-soft); color: var(--accent-on-soft); }
+.chip--accent:hover { background-color: var(--accent-soft-hover); }
+
+.badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 var(--space-2);
+  border-radius: 9999px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: var(--type-label-size);
+  line-height: 1;
+  font-weight: 600;
+  text-transform: lowercase;
+}
+.badge--connected { border-color: var(--success-border); background-color: var(--success-soft); color: var(--success); }
+.badge--connecting { border-color: var(--warning-border); background-color: var(--warning-soft); color: var(--warning); }
+.badge--error { border-color: var(--danger-border); background-color: var(--danger-soft); color: var(--danger); }
+
+/* ============================================================================
+   Workspace: stat strip, server list, inspector
+   ========================================================================== */
+.stat-tile {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background-color: var(--surface-muted);
+}
+
+.server-logo {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background-color: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+.server-card {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+.server-card:hover { border-color: var(--border-strong); }
+.server-card[data-selected="true"] {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 1px var(--accent-border);
+}
+
+.insp-tab,
+.client-tab {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-lh);
+  font-weight: 600;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.insp-tab:hover,
+.client-tab:hover { color: var(--text); }
+.insp-tab.is-active,
+.client-tab.is-active {
+  background-color: var(--surface);
+  color: var(--text-strong);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+/* Per-tab inspector empty state: icon, one sentence of why, one route out. */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px dashed var(--border-strong);
+  background-color: var(--surface-muted);
+  text-align: center;
+}
+.empty-state__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text-subtle);
+}
+.empty-state__title { font-size: var(--type-subtitle-size); line-height: var(--type-subtitle-lh); font-weight: 600; color: var(--text-800); }
+.empty-state__body { max-width: 34ch; font-size: var(--type-body-sm-size); line-height: var(--type-body-sm-lh); color: var(--text-muted); }
+
+/* ============================================================================
+   Dialogs
+   ----------------------------------------------------------------------------
+   Capped at the viewport, not at 90vh, so mobile browser chrome cannot push the
+   close and Done controls out of reach (the prototype's 673px panel in a 568px
+   viewport). `--split` dialogs keep a sticky footer with their own scroll body.
+   ========================================================================== */
+.dialog-shell {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.24);
+}
+.dialog-shell--split[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+/* A display rule on a <dialog> outranks the UA's `dialog:not([open])`, which
+   would leave a closed dialog painted in the page. Say it explicitly. */
+dialog:not([open]) { display: none; }
+.dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.dialog-footer {
+  flex: 0 0 auto;
+  background-color: var(--surface);
+}
+.client-snippet {
+  margin: 0;
+  max-height: 15rem;
+  overflow: auto;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--code-border);
+  background-color: var(--code-surface);
+  color: #e4e4e7;
+  font-family: ui-monospace, SFMono-Regular, "Source Code Pro", Menlo, monospace;
+  font-size: var(--type-mono-size);
+  line-height: var(--type-mono-lh);
+  white-space: pre-wrap;
+  word-break: break-word;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) transparent;
+}
+
+/* --- The 44px floor --------------------------------------------------------
+   Enforced once, here, so no call site can quietly ship a 28px kebab again.
+   Plain text links are excluded: an inline link inside a paragraph cannot be
+   44px tall without wrecking its line box, so links that are controls are
+   styled as controls instead. */
+:where(button, [role="tab"], summary, [role="button"], input[type="button"], input[type="submit"], input[type="reset"]) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Text fields keep the same floor, in the dialogs as well as the page: a 42px
+   field is under the minimum on touch and is where the prototype's forms sat. */
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) {
+  min-height: 44px;
+}
+
+/* --- Switch -----------------------------------------------------------------
+   A real 44px target for a boolean, instead of a 16px checkbox. */
+.switch-track {
+  position: relative;
+  display: inline-block;
+  width: 34px;
+  height: 20px;
+  border-radius: 9999px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface-sunken);
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+.switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background-color: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform 120ms ease-out;
+}
+[role="switch"][aria-checked="true"] .switch-track {
+  border-color: var(--accent-border);
+  background-color: var(--accent-solid);
+}
+[role="switch"][aria-checked="true"] .switch-knob { transform: translateX(14px); }
+@media (prefers-reduced-motion: reduce) {
+  .switch-track, .switch-knob { transition: none; }
 }
