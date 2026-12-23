@@ -860,14 +860,24 @@ details[open] > summary { background-color: var(--surface-sunken); }
 .card-detail {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-2) var(--space-3);
-  margin-top: var(--space-2);
-  padding-top: var(--space-2);
+  gap: 4px var(--space-3);
+  margin-top: 6px;
+  padding-top: 6px;
   border-top: 1px solid var(--border);
 }
-.card-detail-row { display: flex; min-width: 0; flex-direction: column; gap: 1px; }
+/* Label and value sit on one line: the record reads as a dense key/value
+   list rather than three stacked blocks, which is most of the card's height
+   saving. Long values wrap under the label (flex-wrap) instead of clipping. */
+.card-detail-row {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+}
+.card-detail-row dt { flex: 0 0 auto; }
 .card-detail-row--wide { grid-column: 1 / -1; }
-.card-detail-row dt { color: var(--text-muted); }
+.card-detail-row dt { color: var(--text-muted); font-size: var(--type-label-size); line-height: var(--type-body-sm-lh); }
 .card-detail-row dd {
   margin: 0;
   min-width: 0;
@@ -889,8 +899,8 @@ details[open] > summary { background-color: var(--surface-sunken); }
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-1);
-  margin-top: var(--space-2);
-  padding-top: var(--space-2);
+  margin-top: 6px;
+  padding-top: 6px;
   border-top: 1px solid var(--border);
 }
 
@@ -898,6 +908,80 @@ details[open] > summary { background-color: var(--surface-sunken); }
 @media (prefers-reduced-motion: reduce) {
   .card-face { transition: none; }
 }
+
+/* --- Discovery drawer ------------------------------------------------------
+   The three discovery panels are one region with three tabs, matching the
+   prototype's drawer. The tablist is an underline strip (the prototype's
+   shape) rather than the inspector's segmented pill, so the two tab widgets
+   on the page read as different things: a strip switches what a section
+   shows, a pill switches a detail pane.
+
+   Every tab is 44px tall - the prototype's 28px rows are exactly the
+   regression this page must not take. Below `sm` the strip scrolls
+   horizontally inside its own box instead of stacking, so it keeps reading as
+   tabs (the prototype stacked them into three nav rows at 360, which the
+   audit measured as a lost affordance). */
+.discovery-tablist {
+  display: flex;
+  min-width: 0;
+  align-items: stretch;
+  gap: var(--space-1);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) transparent;
+}
+.discovery-tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--text-muted);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-lh);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color 120ms ease-out, border-color 120ms ease-out;
+}
+.discovery-tab:hover { color: var(--text); }
+.discovery-tab[aria-selected="true"] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+/* A hidden panel is display:none even if a utility on it says otherwise: the
+   drawer hides panels with the attribute, never by un-rendering them. */
+[role="tabpanel"][hidden] { display: none !important; }
+
+/* --- Header secondary controls ---------------------------------------------
+   Pricing / API Tokens / Feedback / Import-Export sit in the bar at >=1024 as
+   the prototype has them, and stay in the overflow menu below that. 44px tall
+   like every other control on the page. */
+.hdr-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--text-700);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-lh);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.hdr-link:hover { background-color: var(--surface-sunken); color: var(--text); }
 
 .insp-tab,
 .client-tab {

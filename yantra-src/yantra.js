@@ -448,7 +448,7 @@
         const backId = `srv-back-${String(s.id).replace(/[^A-Za-z0-9_-]/g, '-')}`;
         const connectLabel = s.status === 'connected' ? 'Disconnect' : 'Connect';
         const card = document.createElement('article');
-        card.className = 'server-card p-3';
+        card.className = 'server-card p-2.5';
         card.setAttribute('data-selected', isSelected ? 'true' : 'false');
         card.setAttribute('data-server-card', s.id);
         card.innerHTML = `
@@ -457,7 +457,7 @@
           </button>
           <div class="card-stage">
             <div class="card-face card-face-front" data-face="front">
-              <button type="button" data-select-server="${sid}" aria-pressed="${isSelected ? 'true' : 'false'}" class="flex min-h-11 w-full items-start gap-2.5 pr-12 text-left">
+              <button type="button" data-select-server="${sid}" aria-pressed="${isSelected ? 'true' : 'false'}" class="flex min-h-11 w-full items-start gap-2 pr-12 text-left">
                 <span class="server-logo" aria-hidden="true">
                   <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v6m0 6v6M3 12h6m6 0h6"/><circle cx="12" cy="12" r="2.5"/></svg>
                 </span>
@@ -470,8 +470,8 @@
                 </span>
                 <span class="badge ${statusBadgeClass(s.status)}">${escapeHtml(s.status)}</span>
               </button>
-              ${s.lastError ? `<p class="mt-2 break-words rounded bg-rose-50 px-2 py-1 text-[12px] text-rose-700" title="${escapeHtml(s.lastError)}">${escapeHtml(s.lastError)}</p>` : ''}
-              <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2">
+              ${s.lastError ? `<p class="mt-1.5 break-words rounded bg-rose-50 px-2 py-1 text-[12px] text-rose-700" title="${escapeHtml(s.lastError)}">${escapeHtml(s.lastError)}</p>` : ''}
+              <div class="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-1.5">
                 <span class="t-label tabular-nums text-zinc-500">${toolCountLabel((s.tools || []).length)}</span>
                 <div class="flex flex-wrap items-center justify-end gap-1">
                   <button type="button" data-edit-server="${sid}" class="btn-ghost">Edit</button>
@@ -713,6 +713,43 @@
           prmEl.appendChild(d);
         }
       }
+    }
+
+    // --- Discovery drawer ------------------------------------------------------
+    // Three discovery panels share one region, as the prototype's drawer does.
+    // The panels are static DOM: switching tabs only flips `hidden`,
+    // `aria-selected` and the roving tabindex. It never re-renders and never
+    // re-fetches, so each panel keeps its own async state - a skills.sh fetch
+    // that failed stays failed (with its Retry) while the user looks at the
+    // catalog, and a skeleton that was on screen is still on screen on return.
+    const DISCOVERY_TABS = ['skills', 'skillssh', 'catalog'];
+    let discoveryTab = 'skills';
+
+    function discoveryTabEl(name) {
+      return document.getElementById(`discoveryTab-${name}`);
+    }
+
+    function discoveryPanelEl(name) {
+      return document.getElementById(`discoveryPanel-${name}`);
+    }
+
+    // Only visibility and the tab ARIA change here. Anything that renders into
+    // a panel does so from its own loader, which runs whether or not the panel
+    // is on screen.
+    function activateDiscoveryTab(name, { focus = false } = {}) {
+      if (!DISCOVERY_TABS.includes(name)) return;
+      discoveryTab = name;
+      for (const key of DISCOVERY_TABS) {
+        const tab = discoveryTabEl(key);
+        const panel = discoveryPanelEl(key);
+        const on = key === name;
+        if (tab) {
+          tab.setAttribute('aria-selected', on ? 'true' : 'false');
+          tab.tabIndex = on ? 0 : -1;
+        }
+        if (panel) panel.hidden = !on;
+      }
+      if (focus) discoveryTabEl(name)?.focus();
     }
 
     function renderSkills() {
@@ -2294,6 +2331,12 @@
       const interacted = e.target.closest('button, a, [role="tab"], summary');
       if (interacted && !interacted.closest('dialog')) lastInteracted = interacted;
 
+      const discoveryTabBtn = e.target.closest('[data-discovery-tab]');
+      if (discoveryTabBtn) {
+        activateDiscoveryTab(discoveryTabBtn.getAttribute('data-discovery-tab'));
+        return;
+      }
+
       const flipBtn = e.target.closest('[data-flip-server]');
       if (flipBtn) {
         const flipId = flipBtn.getAttribute('data-flip-server');
@@ -2705,6 +2748,8 @@
       render();
       searchSkillsShDir('react');
       wireTablist(document.querySelector('[aria-label="Product preview tabs"]'), (t) => t.click());
+      wireTablist(document.querySelector('[aria-label="Discovery sources"]'), (t) => t.click());
+      activateDiscoveryTab(discoveryTab);
       wireTablist(document.querySelector('[aria-label="Server capabilities"]'), (t) => t.click());
       wireTablist(document.querySelector('[aria-label="AI client tabs"]'), (t) => t.click());
     })();
