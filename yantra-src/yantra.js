@@ -2,7 +2,9 @@
     const API_PREFIX = window.location.pathname.startsWith('/yantra') ? '/yantra/api' : '/api';
     const API_BASE = `${API_PREFIX}/mcp`;
     const SKILLS_STORAGE_KEY = 'yantra_mcp_skills_v1';
-    document.getElementById('gatewayUrl').textContent = `${window.location.origin}/yantra/mcp`;
+    const gatewayEl = document.getElementById('gatewayUrl');
+    gatewayEl.textContent = `${window.location.origin}/yantra/mcp`;
+    gatewayEl.title = gatewayEl.textContent;
     setText('shellEndpoint', `${window.location.origin}/yantra/mcp`);
 
     let CATALOG = [
@@ -178,6 +180,12 @@
       return currentUser?.email
         ? `yantra_mcp_servers_v1_${currentUser.email.toLowerCase()}`
         : 'yantra_mcp_servers_v1';
+    }
+
+    function breakableUrl(url) {
+      // Break a URL only at path and query boundaries, so a narrow card shows
+      // https://bluesky.bot/api/mcp rather than https://bluesky.b / ot/api/mcp.
+      return escapeHtml(url).replace(/\//g, '/<wbr>').replace(/\?/g, '<wbr>?');
     }
 
     function escapeHtml(str) {
@@ -466,7 +474,7 @@
                     <span class="line-clamp-2 t-subtitle text-zinc-900">${escapeHtml(s.name)}</span>
                     <span class="badge">${escapeHtml(authLabel(s))}</span>
                   </span>
-                  <span class="mt-0.5 block break-all font-mono text-[12px] leading-snug text-zinc-500">${escapeHtml(s.url)}</span>
+                  <span class="mt-0.5 block truncate font-mono text-[12px] leading-snug text-zinc-500" title="${escapeHtml(s.url)}">${escapeHtml(s.url)}</span>
                 </span>
                 <span class="badge ${statusBadgeClass(s.status)}">${escapeHtml(s.status)}</span>
               </button>
@@ -488,7 +496,7 @@
               <dl class="card-detail">
                 <div class="card-detail-row card-detail-row--wide">
                   <dt class="t-label">Endpoint</dt>
-                  <dd class="card-detail-url">${escapeHtml(s.url)}</dd>
+                  <dd class="card-detail-url">${breakableUrl(s.url)}</dd>
                 </div>
                 <div class="card-detail-row">
                   <dt class="t-label">Transport</dt>
@@ -689,7 +697,7 @@
         for (const r of resources) {
           const d = document.createElement('div');
           d.className = 'rounded-lg border border-zinc-200 bg-white p-3';
-          d.innerHTML = `<p class="t-subtitle text-zinc-900">${escapeHtml(r.name)}</p><p class="mt-0.5 break-all font-mono text-[12px] text-indigo-600">${escapeHtml(r.uri)}</p>`;
+          d.innerHTML = `<p class="t-subtitle text-zinc-900">${escapeHtml(r.name)}</p><p class="mt-0.5 break-words font-mono text-[12px] text-indigo-600">${escapeHtml(r.uri)}</p>`;
           resEl.appendChild(d);
         }
       }
@@ -1182,7 +1190,7 @@
             <p class="mt-1.5 line-clamp-3 t-body-sm text-zinc-600 sm:line-clamp-2">${escapeHtml(item.description)}</p>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2">
-            <code class="min-w-0 flex-1 basis-full select-all break-all text-[12px] text-zinc-500 sm:basis-auto" title="${escapeHtml(item.defaultUrl)}">${escapeHtml(item.defaultUrl)}</code>
+            <code class="min-w-0 flex-1 basis-full select-all break-words text-[12px] text-zinc-500 sm:basis-auto" title="${escapeHtml(item.defaultUrl)}">${escapeHtml(item.defaultUrl)}</code>
             <button type="button" data-use-template="${escapeHtml(item.slug)}" class="btn-secondary ml-auto shrink-0">Configure</button>
           </div>
         `;
@@ -1766,7 +1774,7 @@
               <h3 class="line-clamp-2 t-subtitle text-zinc-900">${escapeHtml(item.name)}</h3>
               <span class="hidden shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-[12px] font-medium text-emerald-700 sm:inline-block">${Number(item.installs || 0).toLocaleString()} installs</span>
             </div>
-            <p class="mt-1 break-all font-mono text-[12px] text-zinc-500">${escapeHtml(item.source)}</p>
+            <p class="mt-1 break-words font-mono text-[12px] text-zinc-500">${breakableUrl(item.source)}</p>
             <code class="mt-2 hidden truncate rounded bg-zinc-50 px-2 py-1 font-mono text-[12px] text-zinc-600 sm:block">${escapeHtml(item.cliCommand)}</code>
           </div>
           <div class="mt-3 flex flex-wrap items-center justify-between gap-1.5 border-t border-zinc-100 pt-2.5 sm:mt-4 sm:pt-3">

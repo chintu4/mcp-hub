@@ -888,7 +888,8 @@ details[open] > summary { background-color: var(--surface-sunken); }
 }
 .card-detail-url {
   font-family: ui-monospace, SFMono-Regular, "Source Code Pro", Menlo, monospace;
-  word-break: break-all;
+  overflow-wrap: break-word;
+  word-break: normal;
   -webkit-user-select: text;
   user-select: text;
 }
