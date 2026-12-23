@@ -795,6 +795,30 @@ details[open] > summary { background-color: var(--surface-sunken); }
   color: var(--text-muted);
 }
 
+/* --- Per-service icon tile --------------------------------------------------
+   The tile stays light in both themes. Plenty of favicons are dark artwork on
+   a transparent background and would vanish on the dark surface; an <img>
+   cannot be recoloured the way the glyph could, so the fix is the surface
+   under it, not the image. The glyph that replaces a failed icon is drawn in a
+   fixed dark ink for the same reason: it always sits on this light tile.
+   Both the tile (32px, 24px on catalog cards) and the image inside it (16px)
+   are fixed boxes, so swapping image -> glyph moves nothing. */
+.server-logo--icon {
+  background-color: #f4f4f5;
+  border-color: #d4d4d8;
+  color: #3f3f46;
+}
+.server-logo__img {
+  display: block;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+.catalog-logo {
+  width: 24px;
+  height: 24px;
+}
+
 .server-card {
   position: relative;
   border-radius: var(--radius-lg);
