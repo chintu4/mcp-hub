@@ -1,3 +1,10 @@
+import {
+  authTypeRequiresCredentials,
+  CREDENTIALS_UNREADABLE_ERROR,
+  resolveStoredCredentials,
+  sanitizeCredentialError,
+} from "./stored-credentials.mjs";
+
 const PROTOCOL_VERSION = "2025-03-26";
 const DEFAULT_PAGES_ORIGIN = "https://vidhak-yantra.pages.dev";
 
@@ -5250,8 +5257,14 @@ async function listUserSavedMcps(env, userSub) {
   );
   const out = [];
   for (const row of rows) {
-    const creds = await decryptSecretJson(row.encrypted_secret, row.iv, env);
-    if (creds === null) {
+    // A server that needs no credentials has nothing to decrypt. Reading the
+    // stale blob anyway is what made a no-auth server report "credentials could
+    // not be decrypted" after a key rotation, so skip it entirely.
+    const creds = authTypeRequiresCredentials(row.auth_type)
+      ? await decryptSecretJson(row.encrypted_secret, row.iv, env)
+      : {};
+    const resolved = resolveStoredCredentials(row, creds);
+    if (resolved.credentialsUnreadable) {
       out.push({
         id: row.id,
         slug: row.mcp_slug,
@@ -5259,10 +5272,9 @@ async function listUserSavedMcps(env, userSub) {
         url: row.server_url,
         transport: row.transport || "streamable-http",
         authType: row.auth_type || "none",
-        status: "error",
+        status: resolved.status,
         credentialsUnreadable: true,
-        lastError:
-          "Stored credentials could not be decrypted (the encryption key changed). Reconnect this server.",
+        lastError: resolved.lastError || CREDENTIALS_UNREADABLE_ERROR,
         tools: [],
         resources: [],
         prompts: [],
@@ -5270,6 +5282,7 @@ async function listUserSavedMcps(env, userSub) {
       });
       continue;
     }
+    const storedCreds = resolved.credentials;
     out.push({
       id: row.id,
       slug: row.mcp_slug,
@@ -5277,20 +5290,20 @@ async function listUserSavedMcps(env, userSub) {
       url: row.server_url,
       transport: row.transport || "streamable-http",
       authType: row.auth_type || "none",
-      bearerToken: creds.bearerToken || "",
-      refreshToken: creds.refreshToken || "",
-      tokenExpiresAt: creds.tokenExpiresAt || null,
-      refreshTokenExpiresAt: creds.refreshTokenExpiresAt || null,
-      clientId: creds.clientId || "",
-      clientSecret: creds.clientSecret || "",
-      tokenAuthMethod: creds.tokenAuthMethod || "",
-      oauthScope: creds.oauthScope || "",
-      authorizationEndpoint: creds.authorizationEndpoint || "",
-      tokenEndpoint: creds.tokenEndpoint || "",
-      oauthResource: creds.oauthResource || "",
-      customHeaders: creds.customHeaders || undefined,
-      sessionId: creds.sessionId || "",
-      status: "disconnected",
+      bearerToken: storedCreds.bearerToken || "",
+      refreshToken: storedCreds.refreshToken || "",
+      tokenExpiresAt: storedCreds.tokenExpiresAt || null,
+      refreshTokenExpiresAt: storedCreds.refreshTokenExpiresAt || null,
+      clientId: storedCreds.clientId || "",
+      clientSecret: storedCreds.clientSecret || "",
+      tokenAuthMethod: storedCreds.tokenAuthMethod || "",
+      oauthScope: storedCreds.oauthScope || "",
+      authorizationEndpoint: storedCreds.authorizationEndpoint || "",
+      tokenEndpoint: storedCreds.tokenEndpoint || "",
+      oauthResource: storedCreds.oauthResource || "",
+      customHeaders: storedCreds.customHeaders || undefined,
+      sessionId: storedCreds.sessionId || "",
+      status: resolved.status,
       tools: [],
       resources: [],
       prompts: [],
@@ -9179,6 +9192,14 @@ export default {
                   : builtin && (hasCredentials || authType === "none")
                     ? builtin.tools
                     : [];
+              // Same rule as listUserSavedMcps: a server that needs no
+              // credentials can never carry the key-rotation error, whichever
+              // producer put it on the row.
+              const credentialError = sanitizeCredentialError({
+                authType,
+                credentialsUnreadable,
+                lastError: storedLastError,
+              });
               const effectiveStatus =
                 (githubRefreshError &&
                   (!bearerToken || Number(tokenExpiresAt || 0) <= Date.now())) ||
@@ -9198,10 +9219,10 @@ export default {
                 transport,
                 authType,
                 hasCredentials,
-                credentialsUnreadable: credentialsUnreadable === true,
+                credentialsUnreadable: credentialError.credentialsUnreadable,
                 status: effectiveStatus,
                 lastError:
-                  storedLastError ||
+                  credentialError.lastError ||
                   githubRefreshError ||
                   (effectiveStatus === "error"
                     ? slug.includes("github")
