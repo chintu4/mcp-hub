@@ -3,6 +3,7 @@
     const API_BASE = `${API_PREFIX}/mcp`;
     const SKILLS_STORAGE_KEY = 'yantra_mcp_skills_v1';
     document.getElementById('gatewayUrl').textContent = `${window.location.origin}/yantra/mcp`;
+    setText('shellEndpoint', `${window.location.origin}/yantra/mcp`);
 
     let CATALOG = [
       { slug: 'composio-mcp', name: 'Composio MCP', category: 'Aggregator', description: '[Official Aggregator] Connect to Composio Connect (connect.composio.dev/mcp) or your Composio Tool Router endpoint (GitHub, Gmail, Google Drive, Slack, Notion, Linear, X, Reddit, and 1,500+ apps).', defaultUrl: 'https://connect.composio.dev/mcp', transport: 'streamable-http', authType: 'bearer', authHint: 'Composio Consumer API key (ck_...), OAuth Bearer token, or Tool Router x-api-key from dashboard.composio.dev' },
@@ -89,6 +90,10 @@
     let selectedTool = null;
     let activeInspectorTab = 'tools';
     let toolSearchQuery = '';
+    // Master-detail list filters. A filter that matches nothing renders its
+    // own empty state with a way back, never a blank panel.
+    let serverFilterQuery = '';
+    let serverStatusFilter = 'all';
     const GRID_PAGE_SIZE = 6;
     const SKILLS_SH_MAX_LIMIT = 36;
     let catalogSearchQuery = '';
@@ -179,10 +184,41 @@
         .replace(/"/g, '&quot;');
     }
 
-    function showBanner(msg) {
+    // --- Status banner -------------------------------------------------------
+    // Three severities: success/info announce politely and clear themselves,
+    // errors are announced assertively and stay until the user dismisses them.
+    const BANNER_TONE_CLASSES = ['banner--success', 'banner--info', 'banner--error'];
+    let bannerTimer = null;
+
+    function hideBanner() {
       const el = document.getElementById('statusBanner');
-      document.getElementById('statusBannerText').textContent = msg;
-      el.classList.remove('hidden');
+      if (bannerTimer) {
+        clearTimeout(bannerTimer);
+        bannerTimer = null;
+      }
+      if (el) el.classList.add('hidden');
+    }
+
+    function showBanner(msg, tone = 'success') {
+      const el = document.getElementById('statusBanner');
+      const textEl = document.getElementById('statusBannerText');
+      if (!el || !textEl) return;
+      const variant = tone === 'error' ? 'error' : tone === 'info' ? 'info' : 'success';
+      textEl.textContent = msg;
+      el.classList.remove('hidden', ...BANNER_TONE_CLASSES);
+      el.classList.add(`banner--${variant}`);
+      el.setAttribute('role', variant === 'error' ? 'alert' : 'status');
+      el.setAttribute('aria-live', variant === 'error' ? 'assertive' : 'polite');
+      if (bannerTimer) {
+        clearTimeout(bannerTimer);
+        bannerTimer = null;
+      }
+      if (variant !== 'error') {
+        bannerTimer = setTimeout(() => {
+          bannerTimer = null;
+          el.classList.add('hidden');
+        }, 6000);
+      }
     }
 
     const LEGACY_AGGREGATOR_URL_MAP = [
@@ -250,7 +286,7 @@
     }
 
     function buildExportJson() {
-      const includeSecrets = Boolean(document.getElementById('includeSecretsToggle')?.checked);
+      const includeSecrets = document.getElementById('includeSecretsToggle')?.getAttribute('aria-checked') === 'true';
       const mcpServers = {};
       for (const s of servers) {
         const slug = s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || s.id;
@@ -285,17 +321,72 @@
         setText('statTotal', '\u2026');
         setText('statConnected', '\u2026');
         setText('statTools', '\u2026');
+        setText('statSkills', '\u2026');
         return;
       }
       setText('statTotal', String(servers.length));
       setText('statConnected', String(connected.length));
       setText('statTools', String(totalTools));
+      setText('statSkills', String(skills.length));
       setText('statTotalWord', servers.length === 1 ? 'MCP' : 'MCPs');
       setText('statToolsWord', totalTools === 1 ? 'tool' : 'tools');
     }
 
+    function statusBadgeClass(status) {
+      if (status === 'connected') return 'badge--connected';
+      if (status === 'connecting') return 'badge--connecting';
+      if (status === 'error') return 'badge--error';
+      return '';
+    }
+
+    function toolCountLabel(n) {
+      return `${n} ${n === 1 ? 'tool' : 'tools'}`;
+    }
+
+    function authLabel(s) {
+      if (s.authType === 'oauth') return 'oauth';
+      if (s.authType === 'bearer') return 'api key';
+      return 'no auth';
+    }
+
+    const EMPTY_ICONS = {
+      lock: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>',
+      search: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+      list: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+      doc: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>',
+      chat: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H8l-4 3v-5.5A8 8 0 0 1 13 4a8 8 0 0 1 8 8z"/></svg>'
+    };
+
+    function emptyStateHtml({ icon, title, body, action = '' }) {
+      return `<div class="empty-state">
+        <span class="empty-state__icon" aria-hidden="true">${icon}</span>
+        <p class="empty-state__title">${title}</p>
+        <p class="empty-state__body">${body}</p>
+        ${action}
+      </div>`;
+    }
+
+    function getVisibleServers() {
+      const q = serverFilterQuery.trim().toLowerCase();
+      return servers.filter((s) => {
+        if (serverStatusFilter === 'connected' && s.status !== 'connected') return false;
+        if (serverStatusFilter === 'offline' && s.status === 'connected') return false;
+        if (!q) return true;
+        return (s.name || '').toLowerCase().includes(q) || (s.url || '').toLowerCase().includes(q);
+      });
+    }
+
+    function renderServerFilters() {
+      setText('serverFilterAllCount', String(servers.length));
+      for (const btn of document.querySelectorAll('[data-server-filter]')) {
+        const on = btn.getAttribute('data-server-filter') === serverStatusFilter;
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+
     function render() {
       renderStats();
+      renderServerFilters();
       document.getElementById('serverCount').textContent = String(servers.length);
       document.getElementById('storageModeLabel').textContent = currentUser && dbConfigured ? 'Synced to your account' : 'Saved in this browser';
       const listEl = document.getElementById('serversList');
@@ -303,55 +394,73 @@
 
       if (serversLoading) {
         listEl.setAttribute('aria-busy', 'true');
-        listEl.innerHTML = '<div class="skeleton h-24" aria-hidden="true"></div><div class="skeleton h-24" aria-hidden="true"></div>';
+        listEl.innerHTML = '<div class="skeleton h-28" aria-hidden="true"></div><div class="skeleton h-28" aria-hidden="true"></div>';
         renderInspector();
         renderSkills();
         return;
       }
       listEl.removeAttribute('aria-busy');
 
+      // Master-detail opens on a server at desktop width, where both panes fit;
+      // on a phone the list is the screen, so nothing is selected for you.
+      if (!selectedServerId && servers.length && window.matchMedia('(min-width: 1024px)').matches) {
+        selectedServerId = servers[0].id;
+      }
+
       if (!servers.length) {
-        listEl.innerHTML = `<div class="rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center">
-          <p class="text-sm font-medium text-zinc-700">No MCP servers yet</p>
-          <p class="mt-1 text-xs text-zinc-500">Add your first server to see its tools, or configure one from the catalog below.</p>
-          <button type="button" data-action="open-modal" class="mt-3 inline-flex min-h-11 items-center rounded-lg bg-indigo-600 px-3.5 text-xs font-medium text-white hover:bg-indigo-500">+ Add MCP Server</button>
-        </div>`;
+        listEl.innerHTML = emptyStateHtml({
+          icon: EMPTY_ICONS.list,
+          title: 'No MCP servers yet',
+          body: 'Add your first server to see its tools here, or configure one from the catalog below.',
+          action: '<button type="button" data-action="open-modal" class="btn-primary mt-1">+ Add MCP Server</button>'
+        });
         renderInspector();
         renderSkills();
         return;
       }
 
-      for (const s of servers) {
-        const isSelected = s.id === selectedServerId;
-        const badgeClass = s.status === 'connected'
-          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-          : s.status === 'connecting'
-          ? 'bg-amber-50 text-amber-700 border-amber-200'
-          : s.status === 'error'
-          ? 'bg-rose-50 text-rose-700 border-rose-200'
-          : 'bg-zinc-100 text-zinc-600 border-zinc-300';
+      const visible = getVisibleServers();
+      if (!visible.length) {
+        const filterLabel = serverFilterQuery.trim()
+          ? `\u201c${escapeHtml(serverFilterQuery.trim())}\u201d`
+          : serverStatusFilter;
+        listEl.innerHTML = emptyStateHtml({
+          icon: EMPTY_ICONS.search,
+          title: 'No servers match this filter',
+          body: `Nothing matches ${filterLabel}. Clear the filter to see all ${servers.length} server${servers.length === 1 ? '' : 's'}.`,
+          action: '<button type="button" data-action="clear-server-filter" class="btn-secondary mt-1">Clear filter</button>'
+        });
+        renderInspector();
+        renderSkills();
+        return;
+      }
 
+      for (const s of visible) {
+        const isSelected = s.id === selectedServerId;
         const card = document.createElement('article');
-        card.className = `rounded-xl border p-4 transition ${isSelected ? 'border-indigo-500 bg-indigo-50/30 ring-1 ring-indigo-500/20' : 'border-zinc-200 bg-white hover:border-zinc-300'}`;
+        card.className = 'server-card p-3';
+        card.setAttribute('data-selected', isSelected ? 'true' : 'false');
         card.innerHTML = `
-          <button type="button" data-select-server="${escapeHtml(s.id)}" aria-pressed="${isSelected ? 'true' : 'false'}" class="flex min-h-11 w-full items-center text-left">
-            <div class="flex w-full min-w-0 items-start justify-between gap-2">
-              <div class="min-w-0 flex-1">
-                <h3 class="truncate text-sm font-semibold text-zinc-900">${escapeHtml(s.name)}</h3>
-                <p class="mt-0.5 truncate font-mono text-xs text-zinc-500">${escapeHtml(s.url)}</p>
-              </div>
-              <span class="shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${badgeClass}">${escapeHtml(s.status)}</span>
-            </div>
+          <button type="button" data-select-server="${escapeHtml(s.id)}" aria-pressed="${isSelected ? 'true' : 'false'}" class="flex min-h-11 w-full items-start gap-2.5 text-left">
+            <span class="server-logo" aria-hidden="true">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v6m0 6v6M3 12h6m6 0h6"/><circle cx="12" cy="12" r="2.5"/></svg>
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span class="line-clamp-2 t-subtitle text-zinc-900">${escapeHtml(s.name)}</span>
+                <span class="badge">${escapeHtml(authLabel(s))}</span>
+              </span>
+              <span class="mt-0.5 block break-all font-mono text-[12px] leading-snug text-zinc-500">${escapeHtml(s.url)}</span>
+            </span>
+            <span class="badge ${statusBadgeClass(s.status)}">${escapeHtml(s.status)}</span>
           </button>
-          ${s.lastError ? `<p class="mt-2 truncate rounded bg-rose-50 px-2 py-1 text-[11px] text-rose-700" title="${escapeHtml(s.lastError)}">${escapeHtml(s.lastError)}</p>` : ''}
-          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 text-xs text-zinc-600">
-            <span class="shrink-0">${(s.tools || []).length} tools</span>
+          ${s.lastError ? `<p class="mt-2 break-words rounded bg-rose-50 px-2 py-1 text-[12px] text-rose-700" title="${escapeHtml(s.lastError)}">${escapeHtml(s.lastError)}</p>` : ''}
+          <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2">
+            <span class="t-label tabular-nums text-zinc-500">${toolCountLabel((s.tools || []).length)}</span>
             <div class="flex flex-wrap items-center justify-end gap-1">
-              <button type="button" data-edit-server="${escapeHtml(s.id)}" class="inline-flex min-h-11 items-center px-2 text-zinc-500 hover:text-zinc-900">Edit</button>
-              <button type="button" data-delete-server="${escapeHtml(s.id)}" class="inline-flex min-h-11 items-center px-2 text-rose-600 hover:underline">Remove</button>
-              <button type="button" data-toggle-server="${escapeHtml(s.id)}" class="inline-flex min-h-11 items-center rounded-md bg-indigo-50 px-2.5 font-medium text-indigo-700 hover:bg-indigo-100">
-                ${s.status === 'connected' ? 'Disconnect' : 'Connect'}
-              </button>
+              <button type="button" data-edit-server="${escapeHtml(s.id)}" class="btn-ghost">Edit</button>
+              <button type="button" data-delete-server="${escapeHtml(s.id)}" class="btn-danger-ghost">Remove</button>
+              <button type="button" data-toggle-server="${escapeHtml(s.id)}" class="btn-secondary">${s.status === 'connected' ? 'Disconnect' : 'Connect'}</button>
             </div>
           </div>
         `;
@@ -393,14 +502,21 @@
       panelEl.classList.remove('hidden');
 
       document.getElementById('inspName').textContent = s.name;
+      const badgeEl = document.getElementById('inspAuthBadge');
+      badgeEl.textContent = authLabel(s);
+      badgeEl.className = `badge ${statusBadgeClass(s.status)}`;
       const metaEl = document.getElementById('inspMeta');
-      metaEl.textContent = `${s.url} · ${s.tools?.length || 0} tools`;
-      metaEl.title = `${s.url} · ${s.tools?.length || 0} tools`;
+      const meta = `${s.url} \u00b7 ${toolCountLabel(s.tools?.length || 0)} \u00b7 ${s.status}`;
+      metaEl.textContent = meta;
+      metaEl.title = meta;
 
       const connBtn = document.getElementById('inspConnectBtn');
       connBtn.textContent = s.status === 'connected' ? 'Reconnect' : 'Connect';
       connBtn.onclick = () => connectServer(s.id);
-      document.getElementById('inspDeleteBtn').onclick = () => deleteServerById(s.id);
+      document.getElementById('inspDeleteBtn').onclick = () => requestDeleteServer(s.id);
+
+      const statusLine = document.getElementById('inspStatusLine');
+      if (statusLine) statusLine.textContent = `${s.status} \u00b7 ${toolCountLabel(s.tools?.length || 0)}`;
 
       const errEl = document.getElementById('inspError');
       if (s.lastError) {
@@ -421,7 +537,7 @@
         const isActive = tabBtn.getAttribute('data-insp-tab') === activeInspectorTab;
         tabBtn.setAttribute('tabindex', isActive ? '0' : '-1');
         tabBtn.setAttribute('aria-selected', isActive ? 'true' : 'false');
-        tabBtn.className = `inline-flex min-h-11 shrink-0 items-center rounded-md border-b-2 px-3 text-xs font-medium ${isActive ? 'border-indigo-600 bg-white text-zinc-900 shadow-sm' : 'border-transparent text-zinc-600 hover:text-zinc-900'}`;
+        tabBtn.className = `insp-tab${isActive ? ' is-active' : ''}`;
       }
 
       document.getElementById('toolsTabPanel').classList.toggle('hidden', activeInspectorTab !== 'tools');
@@ -432,10 +548,39 @@
         ? tools.filter((t) => t.name.toLowerCase().includes(toolSearchQuery) || (t.description || '').toLowerCase().includes(toolSearchQuery))
         : tools;
 
+      // One empty state per tab: each says why that tab is empty and offers the
+      // one action that changes it, instead of a single grey "nothing here".
+      const notConnected = s.status !== 'connected';
+      const connectAction = notConnected
+        ? `<button type="button" data-action="insp-connect" class="btn-primary mt-1">${s.authType === 'oauth' ? 'Authorize with OAuth' : 'Connect'}</button>`
+        : '';
       const toolsGrid = document.getElementById('toolsGrid');
       toolsGrid.replaceChildren();
-      if (!filteredTools.length) {
-        toolsGrid.innerHTML = '<p class="py-6 text-center text-xs text-zinc-500">No tools available yet. Click Connect above.</p>';
+      const runner = document.getElementById('toolRunner');
+      if (toolSearchQuery && !filteredTools.length) {
+        toolsGrid.innerHTML = emptyStateHtml({
+          icon: EMPTY_ICONS.search,
+          title: 'No tools match this filter',
+          body: `Nothing in ${escapeHtml(s.name)} matches \u201c${escapeHtml(toolSearchQuery)}\u201d.`,
+          action: '<button type="button" data-action="clear-tool-filter" class="btn-secondary mt-1">Clear filter</button>'
+        });
+        runner.classList.add('hidden');
+      } else if (!tools.length) {
+        toolsGrid.innerHTML = notConnected
+          ? emptyStateHtml({
+              icon: EMPTY_ICONS.lock,
+              title: `Connect ${escapeHtml(s.name)} to stream tools`,
+              body: s.authType === 'oauth'
+                ? 'OAuth authorization is still pending. Authorize access and its tool definitions stream into your unified endpoint.'
+                : 'Its tool definitions stream into your unified endpoint as soon as the connection succeeds.',
+              action: connectAction
+            })
+          : emptyStateHtml({
+              icon: EMPTY_ICONS.list,
+              title: 'This server exposes no tools',
+              body: 'The connection succeeded but the server returned an empty tool list. Resources and prompts may still be available.',
+              action: '<button type="button" data-action="insp-connect" class="btn-secondary mt-1">Re-check</button>'
+            });
       } else {
         for (const t of filteredTools) {
           const active = selectedTool && selectedTool.name === t.name;
@@ -444,14 +589,16 @@
           btn.className = `w-full rounded-lg border p-3 text-left transition ${active ? 'border-indigo-500 bg-indigo-50/50' : 'border-zinc-200 bg-white hover:border-zinc-300'}`;
           btn.onclick = () => selectTool(t);
           btn.innerHTML = `
-            <p class="truncate font-mono text-xs font-semibold text-indigo-700">${escapeHtml(t.name)}</p>
-            <p class="mt-1 line-clamp-2 text-xs text-zinc-600">${escapeHtml(t.description || 'No description')}</p>
+            <p class="truncate font-mono text-[12px] font-semibold text-indigo-700">${escapeHtml(t.name)}</p>
+            <p class="mt-1 line-clamp-2 t-body-sm text-zinc-600">${escapeHtml(t.description || 'No description')}</p>
           `;
           toolsGrid.appendChild(btn);
         }
       }
 
-      const runner = document.getElementById('toolRunner');
+      const toolsGridWrap = document.getElementById('toolsTabGrid');
+      if (toolsGridWrap) toolsGridWrap.classList.toggle('md:grid-cols-2', Boolean(selectedTool));
+
       if (selectedTool && activeInspectorTab === 'tools') {
         runner.classList.remove('hidden');
         document.getElementById('runToolName').textContent = selectedTool.name;
@@ -464,7 +611,7 @@
           box.classList.remove('hidden');
           for (const sk of matched) {
             const li = document.createElement('li');
-            li.textContent = `${sk.name} [${sk.tier.toUpperCase()}] — ${sk.instructions.slice(0, 90)}`;
+            li.textContent = `${sk.name} [${sk.tier.toUpperCase()}] \u2014 ${sk.instructions.slice(0, 90)}`;
             list.appendChild(li);
           }
         } else {
@@ -477,12 +624,19 @@
       const resEl = document.getElementById('resourcesTabPanel');
       resEl.replaceChildren();
       if (!resources.length) {
-        resEl.innerHTML = '<p class="py-6 text-center text-xs text-zinc-500">No resources advertised by this server.</p>';
+        resEl.innerHTML = emptyStateHtml({
+          icon: EMPTY_ICONS.doc,
+          title: notConnected ? 'Connect to read its resources' : 'No resources advertised',
+          body: notConnected
+            ? 'Resources are read-only documents a server publishes. They appear here after a successful connection.'
+            : `${escapeHtml(s.name)} publishes no resources right now. Anything it does expose is on the Tools tab.`,
+          action: notConnected ? connectAction : ''
+        });
       } else {
         for (const r of resources) {
           const d = document.createElement('div');
           d.className = 'rounded-lg border border-zinc-200 bg-white p-3';
-          d.innerHTML = `<p class="text-xs font-semibold text-zinc-900">${escapeHtml(r.name)}</p><p class="mt-0.5 font-mono text-[11px] text-indigo-600">${escapeHtml(r.uri)}</p>`;
+          d.innerHTML = `<p class="t-subtitle text-zinc-900">${escapeHtml(r.name)}</p><p class="mt-0.5 break-all font-mono text-[12px] text-indigo-600">${escapeHtml(r.uri)}</p>`;
           resEl.appendChild(d);
         }
       }
@@ -490,12 +644,19 @@
       const prmEl = document.getElementById('promptsTabPanel');
       prmEl.replaceChildren();
       if (!prompts.length) {
-        prmEl.innerHTML = '<p class="py-6 text-center text-xs text-zinc-500">No prompts advertised by this server.</p>';
+        prmEl.innerHTML = emptyStateHtml({
+          icon: EMPTY_ICONS.chat,
+          title: notConnected ? 'Connect to read its prompts' : 'No prompts advertised',
+          body: notConnected
+            ? 'Prompts are reusable instructions a server ships. They appear here after a successful connection.'
+            : `${escapeHtml(s.name)} publishes no prompts right now.`,
+          action: notConnected ? connectAction : ''
+        });
       } else {
         for (const p of prompts) {
           const d = document.createElement('div');
           d.className = 'rounded-lg border border-zinc-200 bg-white p-3';
-          d.innerHTML = `<p class="font-mono text-xs font-semibold text-indigo-700">${escapeHtml(p.name)}</p>${p.description ? `<p class="mt-1 text-xs text-zinc-600">${escapeHtml(p.description)}</p>` : ''}`;
+          d.innerHTML = `<p class="font-mono text-[12px] font-semibold text-indigo-700">${escapeHtml(p.name)}</p>${p.description ? `<p class="mt-1 t-body-sm text-zinc-600">${escapeHtml(p.description)}</p>` : ''}`;
           prmEl.appendChild(d);
         }
       }
@@ -506,7 +667,7 @@
       const grid = document.getElementById('skillsGrid');
       grid.replaceChildren();
       if (!skills.length) {
-        grid.innerHTML = '<div class="col-span-full rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center text-xs text-zinc-500">No custom skills yet. Create a playbook to guide your agent across tools.</div>';
+        grid.innerHTML = '<div class="col-span-full rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center t-body-sm text-zinc-500">No custom skills yet. Create a playbook to guide your agent across tools.</div>';
         renderGridPagination('skillsPagination', { total: 0, visible: 0, expanded: false, showAllLabel: '', loadMoreLabel: '', onExpand: () => {}, onLoadMore: () => {}, onCollapse: () => {} });
         return;
       }
@@ -517,28 +678,28 @@
         const card = document.createElement('article');
         card.className = `flex min-w-0 flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3 shadow-sm sm:p-4${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
         const tagsHtml = (!sk.attachedMcps?.length)
-          ? '<span class="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">Independent</span>'
+          ? '<span class="rounded bg-emerald-50 px-1.5 py-0.5 text-[12px] font-medium text-emerald-700">Independent</span>'
           : sk.attachedMcps.slice(0, 2).map((att) => {
               const owner = att.serverName
                 || att.slug
                 || (att.serverId ? servers.find((srv) => srv.id === att.serverId)?.name : '')
                 || att.url
                 || 'Linked server';
-              return `<span class="max-w-full truncate rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700" title="${escapeHtml(att.serverId || owner)}">${escapeHtml(owner)}</span>`;
+              return `<span class="max-w-full truncate rounded bg-zinc-100 px-1.5 py-0.5 text-[12px] font-medium text-zinc-700" title="${escapeHtml(att.serverId || owner)}">${escapeHtml(owner)}</span>`;
             }).join(' ');
         card.innerHTML = `
           <div class="min-w-0">
             <div class="flex items-start justify-between gap-1.5">
-              <h3 class="truncate text-xs font-semibold text-zinc-900 sm:text-sm">${escapeHtml(sk.name)}</h3>
-              <span class="shrink-0 rounded-full border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-indigo-700">${escapeHtml(sk.tier || 'low')}</span>
+              <h3 class="line-clamp-2 t-subtitle text-zinc-900">${escapeHtml(sk.name)}</h3>
+              <span class="shrink-0 rounded-full border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[12px] font-semibold uppercase text-indigo-700">${escapeHtml(sk.tier || 'low')}</span>
             </div>
-            ${sk.description ? `<p class="mt-1 line-clamp-1 text-[11px] text-zinc-500 sm:text-xs">${escapeHtml(sk.description)}</p>` : ''}
-            <p class="mt-1.5 line-clamp-2 text-[11px] text-zinc-700 sm:mt-2 sm:line-clamp-3 sm:text-xs">${escapeHtml(sk.instructions)}</p>
+            ${sk.description ? `<p class="mt-1 line-clamp-1 t-body-sm text-zinc-500">${escapeHtml(sk.description)}</p>` : ''}
+            <p class="mt-1.5 line-clamp-2 t-body-sm text-zinc-700 sm:mt-2 sm:line-clamp-3">${escapeHtml(sk.instructions)}</p>
             <div class="mt-2.5 flex flex-wrap gap-1 sm:mt-3">${tagsHtml}</div>
           </div>
           <div class="mt-2.5 flex flex-wrap items-center justify-end gap-1 border-t border-zinc-100 pt-2 sm:mt-3 sm:gap-3 sm:pt-2.5">
-            <button type="button" data-edit-skill="${escapeHtml(sk.id)}" aria-label="Edit skill ${escapeHtml(sk.name)}" class="inline-flex min-h-11 items-center px-2 text-xs font-medium text-indigo-600 hover:underline">Edit</button>
-            <button type="button" data-delete-skill="${escapeHtml(sk.id)}" aria-label="Delete skill ${escapeHtml(sk.name)}" class="inline-flex min-h-11 items-center px-2 text-xs font-medium text-rose-600 hover:underline">Delete</button>
+            <button type="button" data-edit-skill="${escapeHtml(sk.id)}" aria-label="Edit skill ${escapeHtml(sk.name)}" class="btn-ghost">Edit</button>
+            <button type="button" data-delete-skill="${escapeHtml(sk.id)}" aria-label="Delete skill ${escapeHtml(sk.name)}" class="btn-danger-ghost">Delete</button>
           </div>
         `;
         grid.appendChild(card);
@@ -584,6 +745,7 @@
       document.getElementById('runToolArgs').value = JSON.stringify(sample, null, 2);
       document.getElementById('runToolOutput').textContent = 'Ready.';
       renderInspector();
+      syncToolOutputToggle();
     }
 
     async function toggleConnection(id) {
@@ -610,6 +772,38 @@
       } else {
         await connectServer(id);
       }
+    }
+
+    function requestDeleteServer(delId) {
+      const srv = servers.find((x) => x.id === delId);
+      if (!srv) return;
+      const scope = currentUser && dbConfigured ? 'this browser and your account' : 'this browser';
+      confirmAction({
+        title: 'Remove MCP server?',
+        body: `"${srv.name}" and its saved tool list will be removed from ${scope}. This cannot be undone.`,
+        confirmLabel: 'Remove server',
+        onConfirm: async () => {
+          await deleteServerById(delId);
+          showBanner(`Removed "${srv.name}".`, 'info');
+          focusAfterRemoval('[data-select-server]');
+        }
+      });
+    }
+
+    function requestDeleteSkill(id) {
+      const sk = skills.find((x) => x.id === id);
+      if (!sk) return;
+      const scope = currentUser && dbConfigured ? 'this browser and your account' : 'this browser';
+      confirmAction({
+        title: 'Delete agent skill?',
+        body: `"${sk.name}" will be deleted from ${scope}. This cannot be undone.`,
+        confirmLabel: 'Delete skill',
+        onConfirm: async () => {
+          await deleteSkillById(id);
+          showBanner(`Deleted "${sk.name}".`, 'info');
+          focusAfterRemoval('[data-edit-skill]');
+        }
+      });
     }
 
     async function deleteServerById(delId) {
@@ -667,6 +861,24 @@
       render();
     }
 
+    // The response box is capped so the inspector stays usable; the toggle is
+    // only offered when there is more text than fits, and says so (aria-expanded).
+    function syncToolOutputToggle() {
+      const outEl = document.getElementById('runToolOutput');
+      const btn = document.getElementById('runToolOutputToggle');
+      if (!outEl || !btn) return;
+      if (outEl.classList.contains('output-expanded')) {
+        btn.classList.remove('hidden');
+        btn.setAttribute('aria-expanded', 'true');
+        btn.textContent = 'Collapse';
+        return;
+      }
+      const overflowing = outEl.scrollHeight > outEl.clientHeight + 4;
+      btn.classList.toggle('hidden', !overflowing);
+      btn.setAttribute('aria-expanded', 'false');
+      btn.textContent = 'Expand';
+    }
+
     async function executeSelectedTool() {
       const s = servers.find((x) => x.id === selectedServerId);
       if (!s || !selectedTool) return;
@@ -675,6 +887,7 @@
         outEl.textContent = text;
         outEl.classList.remove('text-zinc-700', 'text-emerald-700', 'text-rose-700');
         outEl.classList.add(tone === 'error' ? 'text-rose-700' : tone === 'ok' ? 'text-emerald-700' : 'text-zinc-700');
+        syncToolOutputToggle();
       };
       setOutput('Running...', 'idle');
       try {
@@ -764,7 +977,7 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        btn.className = `inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-medium transition ${active ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zinc-200 bg-white text-zinc-600 hover:text-zinc-900'}`;
+        btn.className = 'chip';
         btn.textContent = cat;
         btn.onclick = () => setCatalogCategory(cat);
         catsEl.appendChild(btn);
@@ -787,9 +1000,9 @@
         const hasFilter = Boolean(catalogSearchQuery) || selectedCatalogCategory !== 'All';
         const filterLabel = catalogSearchQuery || selectedCatalogCategory;
         grid.innerHTML = `<div class="col-span-full rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center">
-          <p class="text-sm font-medium text-zinc-700">${hasFilter ? 'No connectors match this filter' : 'No connectors available yet'}</p>
-          <p class="mt-1 text-xs text-zinc-500">${hasFilter ? `Nothing matches \u201c${escapeHtml(filterLabel)}\u201d. Try another search or category.` : 'The catalog is empty right now. You can still add a server by URL.'}</p>
-          ${hasFilter ? '<button type="button" data-action="clear-catalog-filter" class="mt-3 inline-flex min-h-11 items-center rounded-lg border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50">Clear filters</button>' : ''}
+          <p class="t-subtitle text-zinc-700">${hasFilter ? 'No connectors match this filter' : 'No connectors available yet'}</p>
+          <p class="mt-1 t-body-sm text-zinc-500">${hasFilter ? `Nothing matches \u201c${escapeHtml(filterLabel)}\u201d. Try another search or category.` : 'The catalog is empty right now. You can still add a server by URL.'}</p>
+          ${hasFilter ? '<button type="button" data-action="clear-catalog-filter" class="btn-secondary mt-3">Clear filters</button>' : ''}
         </div>`;
         renderGridPagination('catalogPagination', { total: 0, visible: 0, expanded: false, showAllLabel: '', loadMoreLabel: '', onExpand: () => {}, onLoadMore: () => {}, onCollapse: () => {} });
         return;
@@ -803,14 +1016,14 @@
         card.innerHTML = `
           <div class="min-w-0">
             <div class="flex items-start justify-between gap-1.5">
-              <h3 class="truncate text-xs font-semibold text-zinc-900 sm:text-sm">${escapeHtml(item.name)}</h3>
-              <span class="hidden shrink-0 rounded bg-zinc-100 px-2 py-0.5 text-[10px] text-zinc-600 sm:inline-block">${escapeHtml(item.category)}</span>
+              <h3 class="line-clamp-2 t-subtitle text-zinc-900">${escapeHtml(item.name)}</h3>
+              <span class="hidden shrink-0 rounded bg-zinc-100 px-2 py-0.5 text-[12px] text-zinc-600 sm:inline-block">${escapeHtml(item.category)}</span>
             </div>
-            <p class="mt-1.5 line-clamp-3 text-[11px] leading-relaxed text-zinc-600 sm:line-clamp-2 sm:text-xs">${escapeHtml(item.description)}</p>
+            <p class="mt-1.5 line-clamp-3 t-body-sm text-zinc-600 sm:line-clamp-2">${escapeHtml(item.description)}</p>
           </div>
-          <div class="flex items-center justify-between gap-2 border-t border-zinc-100 pt-2">
-            <code class="min-w-0 flex-1 select-all truncate text-[11px] text-zinc-500" title="${escapeHtml(item.defaultUrl)}">${escapeHtml(item.defaultUrl)}</code>
-            <button type="button" data-use-template="${escapeHtml(item.slug)}" class="ml-auto inline-flex min-h-11 shrink-0 items-center rounded-lg bg-zinc-100 px-2.5 text-xs font-medium text-zinc-800 transition hover:bg-indigo-600 hover:text-white">Configure</button>
+          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2">
+            <code class="min-w-0 flex-1 basis-full select-all break-all text-[12px] text-zinc-500 sm:basis-auto" title="${escapeHtml(item.defaultUrl)}">${escapeHtml(item.defaultUrl)}</code>
+            <button type="button" data-use-template="${escapeHtml(item.slug)}" class="btn-secondary ml-auto shrink-0">Configure</button>
           </div>
         `;
         grid.appendChild(card);
@@ -850,7 +1063,7 @@
       document.getElementById('fClientId').value = server ? (server.clientId || '') : '';
       document.getElementById('fClientSecret').value = server ? (server.clientSecret || '') : '';
       toggleBearerInput();
-      document.getElementById('serverModal').showModal();
+      openDialog(document.getElementById('serverModal'));
     }
 
     function openModalWithTemplate(slug) {
@@ -867,7 +1080,7 @@
       document.getElementById('fClientId').value = '';
       document.getElementById('fClientSecret').value = '';
       toggleBearerInput();
-      document.getElementById('serverModal').showModal();
+      openDialog(document.getElementById('serverModal'));
     }
 
     function closeModal() {
@@ -951,7 +1164,7 @@
             <input type="checkbox" data-skill-srv="${escapeHtml(srv.id)}" ${checked ? 'checked' : ''} class="rounded border-zinc-300 text-indigo-600" />
             <span>${escapeHtml(srv.name)}</span>
           </label>
-          <input type="text" data-skill-tools="${escapeHtml(srv.id)}" aria-label="Optional tool names for ${escapeHtml(srv.name)}" value="${escapeHtml(toolsMap[srv.id] || '')}" placeholder="Optional tool names (comma-separated, blank = whole MCP)" class="${checked ? '' : 'hidden '}w-full rounded border border-zinc-200 px-2 py-1 text-[11px] text-zinc-800" />
+          <input type="text" data-skill-tools="${escapeHtml(srv.id)}" aria-label="Optional tool names for ${escapeHtml(srv.name)}" value="${escapeHtml(toolsMap[srv.id] || '')}" placeholder="Optional tool names (comma-separated, blank = whole MCP)" class="${checked ? '' : 'hidden '}w-full rounded border border-zinc-200 px-2 py-1 text-[12px] text-zinc-800" />
         `;
         list.appendChild(wrap);
       }
@@ -974,7 +1187,7 @@
         if (a.serverId && a.toolNames?.length) tMap[a.serverId] = a.toolNames.join(', ');
       }
       setSkillAttachmentMode(mode, ids, tMap);
-      document.getElementById('skillModal').showModal();
+      openDialog(document.getElementById('skillModal'));
     }
 
     function closeSkillModal() {
@@ -1068,14 +1281,28 @@
       document.getElementById('exportJsonBox').textContent = buildExportJson();
     }
 
-    async function copyGatewayUrl(btn) {
+    // The label lives in a child so an icon-only control keeps its glyph, and
+    // it sits in a live region so the result is announced, not just coloured.
+    async function copyWithFeedback(btn, text) {
+      const label = btn.querySelector('[data-copy-label]') || btn;
+      const idle = label.textContent;
       try {
-        await navigator.clipboard.writeText(document.getElementById('gatewayUrl').textContent.trim());
-        btn.textContent = 'Copied!';
+        await navigator.clipboard.writeText(text);
+        label.textContent = 'Copied';
+        btn.setAttribute('data-copied', '1');
       } catch {
-        btn.textContent = 'Copy failed';
+        label.textContent = 'Copy failed \u2014 select and copy';
+        btn.removeAttribute('data-copied');
       }
-      setTimeout(() => { btn.textContent = 'Copy URL'; }, 1500);
+      setTimeout(() => { label.textContent = idle; btn.removeAttribute('data-copied'); }, 1800);
+    }
+
+    function gatewayEndpoint() {
+      return (document.getElementById('gatewayUrl')?.textContent || `${window.location.origin}/yantra/mcp`).trim();
+    }
+
+    async function copyGatewayUrl(btn) {
+      await copyWithFeedback(btn, gatewayEndpoint());
     }
 
     async function copyExportJson(btn) {
@@ -1206,10 +1433,66 @@
             </div>
           `;
           // Signed-in users on a phone reach Sign out through the overflow menu.
+          const moreSignIn = document.getElementById('moreSignIn');
+          if (moreSignIn) moreSignIn.classList.add('hidden');
           const moreSignOut = document.getElementById('moreSignOut');
           if (moreSignOut) { moreSignOut.classList.remove('hidden'); moreSignOut.classList.add('inline-flex'); }
         }
       } catch {}
+    }
+
+    // --- Dialog plumbing -----------------------------------------------------
+    // <dialog>.showModal() returns focus to whatever was focused before it opened
+    // only while that node is still in the document. These lists are re-rendered
+    // on every change, so the opener is remembered explicitly and focus falls
+    // back to the hub's main landmark when the trigger has been replaced.
+    const dialogOpeners = new WeakMap();
+    let lastInteracted = null;
+
+    function openDialog(dialog, opener) {
+      if (!dialog) return;
+      const trigger = opener || lastInteracted || document.activeElement;
+      if (trigger && trigger !== document.body && !dialog.contains(trigger) && typeof trigger.focus === 'function') {
+        dialogOpeners.set(dialog, trigger);
+      }
+      if (!dialog.open) dialog.showModal();
+    }
+
+    function restoreDialogFocus(dialog) {
+      const opener = dialogOpeners.get(dialog);
+      dialogOpeners.delete(dialog);
+      // The browser already restores focus to the opener on close; if the caller
+      // has meanwhile focused the next item (after a delete, say), leave it be.
+      const active = document.activeElement;
+      if (active && active !== document.body && !dialog.contains(active)) return;
+      const fallback = document.getElementById('hub-main-content');
+      const target = opener && opener.isConnected ? opener : fallback;
+      if (target && typeof target.focus === 'function' && target !== document.body) target.focus();
+    }
+
+    function focusAfterRemoval(selector) {
+      const next = document.querySelector(selector);
+      const target = next || document.getElementById('hub-main-content');
+      if (target && typeof target.focus === 'function') target.focus();
+    }
+
+    // Destructive actions ask first. Cancel holds initial focus, so a stray
+    // Enter or Escape can never delete anything; the backdrop is one of three
+    // dismiss paths (Cancel, ✕, Escape), never the only one.
+    let pendingConfirm = null;
+
+    function confirmAction({ title, body, confirmLabel = 'Remove', onConfirm }) {
+      const dlg = document.getElementById('confirmDialog');
+      if (!dlg) {
+        if (window.confirm(`${title}\n\n${body}`)) onConfirm();
+        return;
+      }
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmBody').textContent = body;
+      document.getElementById('confirmAcceptBtn').textContent = confirmLabel;
+      pendingConfirm = onConfirm;
+      openDialog(dlg);
+      document.getElementById('confirmCancelBtn').focus();
     }
 
     function wireDialogLightDismiss(dialog) {
@@ -1227,6 +1510,26 @@
     wireDialogLightDismiss(document.getElementById('skillModal'));
     wireDialogLightDismiss(document.getElementById('skillPreviewModal'));
     wireDialogLightDismiss(document.getElementById('tokensModal'));
+    wireDialogLightDismiss(document.getElementById('confirmDialog'));
+    wireDialogLightDismiss(document.getElementById('clientSetupModal'));
+
+    for (const dlg of document.querySelectorAll('dialog')) {
+      dlg.addEventListener('close', () => restoreDialogFocus(dlg));
+    }
+    document.getElementById('confirmDialog').addEventListener('close', () => {
+      pendingConfirm = null;
+    });
+
+    // The header overflow menu is a <details>; Escape closes it like a menu.
+    const hubMoreMenu = document.getElementById('hubMoreMenu');
+    if (hubMoreMenu) {
+      hubMoreMenu.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || !hubMoreMenu.open) return;
+        e.preventDefault();
+        hubMoreMenu.removeAttribute('open');
+        hubMoreMenu.querySelector('summary')?.focus();
+      });
+    }
 
     const SKILLS_SH_TOPICS = ['react', 'nextjs', 'typescript', 'tailwind', 'supabase', 'mcp'];
     let skillsShResults = [];
@@ -1246,7 +1549,7 @@
         btn.type = 'button';
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
         btn.setAttribute('data-skillssh-topic', topic);
-        btn.className = `inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-medium transition ${active ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zinc-200 bg-white text-zinc-600 hover:text-zinc-900'}`;
+        btn.className = 'chip';
         btn.textContent = topic;
         wrap.appendChild(btn);
       }
@@ -1279,9 +1582,9 @@
       grid.removeAttribute('aria-busy');
       if (skillsShFailed) {
         grid.innerHTML = `<div class="col-span-full rounded-xl border border-rose-200 bg-rose-50 p-6 text-center">
-          <p class="text-sm font-medium text-rose-800">Could not reach skills.sh</p>
-          <p class="mt-1 text-xs text-rose-700">The directory did not respond, so this is not an empty result. Your search is still in the box.</p>
-          <button type="button" data-action="retry-skillssh" class="mt-3 inline-flex min-h-11 items-center rounded-lg bg-rose-700 px-3 text-xs font-medium text-white hover:bg-rose-800">Retry</button>
+          <p class="t-subtitle text-rose-800">Could not reach skills.sh</p>
+          <p class="mt-1 t-body-sm text-rose-700">The directory did not respond, so this is not an empty result. Your search is still in the box.</p>
+          <button type="button" data-action="retry-skillssh" class="btn-primary mt-3">Retry</button>
         </div>`;
         pagEl.replaceChildren();
         return;
@@ -1289,7 +1592,7 @@
       const limit = skillsShExpanded ? Math.min(skillsShVisibleCount, skillsShResults.length) : Math.min(GRID_PAGE_SIZE, skillsShResults.length);
       const slice = skillsShResults.slice(0, limit);
       if (!slice.length) {
-        grid.innerHTML = '<div class="col-span-full rounded-xl border border-zinc-200 bg-zinc-50 p-6 text-center text-xs text-zinc-600">No matching skills found on skills.sh.</div>';
+        grid.innerHTML = '<div class="col-span-full rounded-xl border border-dashed border-zinc-300 bg-zinc-50 p-6 text-center t-body-sm text-zinc-600">No matching skills found on skills.sh. Try a shorter query.</div>';
         renderGridPagination('skillsShPagination', { total: 0, visible: 0, expanded: false, showAllLabel: '', loadMoreLabel: '', onExpand: () => {}, onLoadMore: () => {}, onCollapse: () => {} });
         return;
       }
@@ -1300,18 +1603,18 @@
         card.innerHTML = `
           <div class="min-w-0">
             <div class="flex items-start justify-between gap-1.5">
-              <h3 class="truncate text-xs font-semibold text-zinc-900 sm:text-sm">${escapeHtml(item.name)}</h3>
-              <span class="hidden shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 sm:inline-block">${Number(item.installs || 0).toLocaleString()} installs</span>
+              <h3 class="line-clamp-2 t-subtitle text-zinc-900">${escapeHtml(item.name)}</h3>
+              <span class="hidden shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-[12px] font-medium text-emerald-700 sm:inline-block">${Number(item.installs || 0).toLocaleString()} installs</span>
             </div>
-            <p class="mt-1 truncate font-mono text-[10px] text-zinc-500 sm:text-[11px]">${escapeHtml(item.source)}</p>
-            <code class="mt-2 hidden truncate rounded bg-zinc-50 px-2 py-1 font-mono text-[10px] text-zinc-600 sm:block">${escapeHtml(item.cliCommand)}</code>
+            <p class="mt-1 break-all font-mono text-[12px] text-zinc-500">${escapeHtml(item.source)}</p>
+            <code class="mt-2 hidden truncate rounded bg-zinc-50 px-2 py-1 font-mono text-[12px] text-zinc-600 sm:block">${escapeHtml(item.cliCommand)}</code>
           </div>
           <div class="mt-3 flex flex-wrap items-center justify-between gap-1.5 border-t border-zinc-100 pt-2.5 sm:mt-4 sm:pt-3">
             <div class="flex items-center gap-1">
-              <button type="button" data-skillssh-preview="${escapeHtml(item.id)}" class="inline-flex min-h-11 items-center rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50">Preview</button>
-              <button type="button" data-skillssh-cli="${escapeHtml(item.id)}" class="hidden min-h-11 items-center rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 sm:inline-flex">CLI</button>
+              <button type="button" data-skillssh-preview="${escapeHtml(item.id)}" class="btn-secondary">Preview</button>
+              <button type="button" data-skillssh-cli="${escapeHtml(item.id)}" class="btn-secondary hidden sm:inline-flex">CLI</button>
             </div>
-            <button type="button" data-skillssh-add="${escapeHtml(item.id)}" class="inline-flex min-h-11 items-center rounded-md bg-indigo-600 px-2 text-[11px] font-medium text-white hover:bg-indigo-500 sm:px-2.5">Add</button>
+            <button type="button" data-skillssh-add="${escapeHtml(item.id)}" class="btn-primary">Add</button>
           </div>
         `;
         grid.appendChild(card);
@@ -1461,17 +1764,9 @@
       renderInspector();
     });
     document.getElementById('fAuthType').addEventListener('change', toggleBearerInput);
-    document.getElementById('includeSecretsToggle').addEventListener('change', () => {
-      document.getElementById('exportJsonBox').textContent = buildExportJson();
-    });
-    document.getElementById('quickGoalForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const q = document.getElementById('quickGoalInput').value.trim();
-      if (!q) return;
-      document.getElementById('catalogSearchInput').value = q;
-      selectedCatalogCategory = 'All';
-      setCatalogSearch(q);
-      document.getElementById('catalog-section').scrollIntoView({ behavior: 'smooth' });
+    document.getElementById('serverFilterInput').addEventListener('input', (e) => {
+      serverFilterQuery = String(e.target.value || '');
+      render();
     });
     document.getElementById('skModeIndependent').addEventListener('click', () => setSkillAttachmentMode('independent'));
     document.getElementById('skModeAttached').addEventListener('click', () => setSkillAttachmentMode('attached'));
@@ -1528,7 +1823,7 @@
     }
     function openFeedbackModal() {
       resetFeedbackForm();
-      document.getElementById('feedbackModal')?.showModal();
+      openDialog(document.getElementById('feedbackModal'));
       document.getElementById('fbMessage')?.focus();
     }
     function closeFeedbackModal() {
@@ -1589,17 +1884,17 @@
         nameSpan.className = 'font-semibold text-zinc-900';
         nameSpan.textContent = tok.name || 'Agent Token';
         const prefixCode = document.createElement('code');
-        prefixCode.className = 'rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] text-zinc-600';
+        prefixCode.className = 'rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[12px] text-zinc-600';
         prefixCode.textContent = `${tok.tokenPrefix || 'yantra_pat_'}...`;
         const statusBadge = document.createElement('span');
         statusBadge.className = tok.revokedAt
-          ? 'rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-medium text-rose-700'
-          : 'rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700';
+          ? 'rounded-full bg-rose-50 px-2 py-0.5 text-[12px] font-medium text-rose-700'
+          : 'rounded-full bg-emerald-50 px-2 py-0.5 text-[12px] font-medium text-emerald-700';
         statusBadge.textContent = tok.revokedAt ? 'Revoked' : 'Active';
         top.append(nameSpan, prefixCode, statusBadge);
 
         const meta = document.createElement('p');
-        meta.className = 'text-[11px] text-zinc-500';
+        meta.className = 'text-[12px] text-zinc-500';
         const createdStr = tok.createdAt ? new Date(tok.createdAt).toLocaleString() : 'Unknown';
         const lastUsedStr = tok.lastUsedAt ? new Date(tok.lastUsedAt).toLocaleString() : 'Never used';
         meta.textContent = `Created ${createdStr} · Last used: ${lastUsedStr}${tok.revokedAt ? ` · Revoked ${new Date(tok.revokedAt).toLocaleString()}` : ''}`;
@@ -1672,7 +1967,7 @@
       if (tplEl) {
         tplEl.textContent = `agy mcp add --header "Authorization: Bearer YOUR_TOKEN" yantra ${getTokenMcpEndpoint()}`;
       }
-      document.getElementById('tokensModal')?.showModal();
+      openDialog(document.getElementById('tokensModal'));
       loadAccessTokens();
     }
     function closeTokensModal() {
@@ -1778,6 +2073,64 @@
       }
     });
 
+    // --- Client setup ---------------------------------------------------------
+    // One dialog, five clients, one copyable snippet each. The snippet is built
+    // from the same endpoint the page renders, so it cannot drift from it.
+    const CLIENT_SETUPS = [
+      {
+        id: 'claude-code',
+        snippet: (url) => `claude mcp add --transport http yantra ${url}`
+      },
+      {
+        id: 'cursor',
+        snippet: (url) => JSON.stringify({ mcpServers: { yantra: { url } } }, null, 2)
+      },
+      {
+        id: 'vscode',
+        snippet: (url) => JSON.stringify({ servers: { yantra: { type: 'http', url } } }, null, 2)
+      },
+      {
+        id: 'zed',
+        snippet: (url) => JSON.stringify({
+          context_servers: {
+            yantra: { source: 'custom', command: 'npx', args: ['-y', 'mcp-remote', url] }
+          }
+        }, null, 2)
+      },
+      {
+        id: 'codex',
+        snippet: (url) => `[mcp_servers.yantra]\nurl = "${url}"`
+      }
+    ];
+    let activeClientTab = 'claude-code';
+
+    function renderClientSetup() {
+      const url = gatewayEndpoint();
+      setText('clientSetupEndpoint', url);
+      for (const client of CLIENT_SETUPS) {
+        const pre = document.getElementById(`clientSnippet-${client.id}`);
+        if (pre) pre.textContent = client.snippet(url);
+      }
+      for (const tab of document.querySelectorAll('[data-client-tab]')) {
+        const on = tab.getAttribute('data-client-tab') === activeClientTab;
+        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+        tab.setAttribute('tabindex', on ? '0' : '-1');
+        tab.className = `client-tab${on ? ' is-active' : ''}`;
+        const panel = document.getElementById(`clientPanel-${tab.getAttribute('data-client-tab')}`);
+        if (panel) panel.classList.toggle('hidden', !on);
+      }
+    }
+
+    function openClientSetup() {
+      renderClientSetup();
+      openDialog(document.getElementById('clientSetupModal'));
+      document.getElementById('clientTab-claude-code')?.focus();
+    }
+
+    function closeClientSetup() {
+      document.getElementById('clientSetupModal')?.close();
+    }
+
     // APG tab pattern: one tab stop per tablist, arrow keys move between tabs.
     function wireTablist(list, activate) {
       if (!list) return;
@@ -1798,6 +2151,9 @@
     }
 
     document.addEventListener('click', (e) => {
+      const interacted = e.target.closest('button, a, [role="tab"], summary');
+      if (interacted && !interacted.closest('dialog')) lastInteracted = interacted;
+
       const selectSrv = e.target.closest('[data-select-server]');
       if (selectSrv) { selectServer(selectSrv.getAttribute('data-select-server')); return; }
 
@@ -1809,7 +2165,7 @@
       }
 
       const delSrv = e.target.closest('[data-delete-server]');
-      if (delSrv) { deleteServerById(delSrv.getAttribute('data-delete-server')); return; }
+      if (delSrv) { requestDeleteServer(delSrv.getAttribute('data-delete-server')); return; }
 
       const toggleBtn = e.target.closest('[data-toggle-server]');
       if (toggleBtn) { toggleConnection(toggleBtn.getAttribute('data-toggle-server')); return; }
@@ -1822,7 +2178,21 @@
       }
 
       const delSkillBtn = e.target.closest('[data-delete-skill]');
-      if (delSkillBtn) { deleteSkillById(delSkillBtn.getAttribute('data-delete-skill')); return; }
+      if (delSkillBtn) { requestDeleteSkill(delSkillBtn.getAttribute('data-delete-skill')); return; }
+
+      const filterBtn = e.target.closest('[data-server-filter]');
+      if (filterBtn) {
+        serverStatusFilter = filterBtn.getAttribute('data-server-filter');
+        render();
+        return;
+      }
+
+      const clientTabBtn = e.target.closest('[data-client-tab]');
+      if (clientTabBtn) {
+        activeClientTab = clientTabBtn.getAttribute('data-client-tab');
+        renderClientSetup();
+        return;
+      }
 
       const tabBtn = e.target.closest('[data-insp-tab]');
       if (tabBtn) {
@@ -1895,7 +2265,7 @@
               descEl.classList.add('hidden');
             }
             document.getElementById('skillPreviewBody').textContent = loaded.markdown;
-            document.getElementById('skillPreviewModal').showModal();
+            openDialog(document.getElementById('skillPreviewModal'), prevBtn);
           }).catch((err) => {
             const errEl = document.getElementById('skillsShError');
             errEl.textContent = err.message || String(err);
@@ -1955,6 +2325,40 @@
       if (!actionBtn) return;
       document.querySelectorAll('details[open]').forEach((d) => d.removeAttribute('open'));
       const action = actionBtn.getAttribute('data-action');
+      if (action === 'clear-server-filter') {
+        serverFilterQuery = '';
+        serverStatusFilter = 'all';
+        const filterInput = document.getElementById('serverFilterInput');
+        if (filterInput) filterInput.value = '';
+        render();
+        return;
+      }
+      if (action === 'clear-tool-filter') {
+        toolSearchQuery = '';
+        const toolInput = document.getElementById('toolSearchInput');
+        if (toolInput) toolInput.value = '';
+        renderInspector();
+        return;
+      }
+      if (action === 'insp-connect') {
+        if (selectedServerId) connectServer(selectedServerId);
+        return;
+      }
+      if (action === 'open-client-setup') { openClientSetup(); return; }
+      if (action === 'close-client-setup') { closeClientSetup(); return; }
+      if (action === 'copy-client-endpoint') { copyWithFeedback(actionBtn, gatewayEndpoint()); return; }
+      if (action === 'copy-client-snippet') {
+        const clientId = actionBtn.getAttribute('data-client');
+        const snippet = document.getElementById(`clientSnippet-${clientId}`)?.textContent || '';
+        copyWithFeedback(actionBtn, snippet);
+        return;
+      }
+      if (action === 'toggle-include-secrets') {
+        const on = actionBtn.getAttribute('aria-checked') === 'true';
+        actionBtn.setAttribute('aria-checked', on ? 'false' : 'true');
+        document.getElementById('exportJsonBox').textContent = buildExportJson();
+        return;
+      }
       if (action === 'retry-catalog') {
         loadCatalog();
         return;
@@ -2032,9 +2436,26 @@
       else if (action === 'copy-export-json') copyExportJson(actionBtn);
       else if (action === 'import-mcp-json') importMcpJson();
       else if (action === 'execute-tool') executeSelectedTool();
+      else if (action === 'toggle-tool-output') {
+        const outEl = document.getElementById('runToolOutput');
+        const toggle = document.getElementById('runToolOutputToggle');
+        const expanded = outEl.classList.toggle('output-expanded');
+        toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        toggle.textContent = expanded ? 'Collapse' : 'Expand';
+      }
+      else if (action === 'accept-confirm') {
+        const run = pendingConfirm;
+        pendingConfirm = null;
+        document.getElementById('confirmDialog').close();
+        if (run) run();
+      }
+      else if (action === 'cancel-confirm') {
+        pendingConfirm = null;
+        document.getElementById('confirmDialog').close();
+      }
       else if (action === 'save-server') saveServer();
       else if (action === 'logout-google') logoutGoogle();
-      else if (action === 'dismiss-banner') document.getElementById('statusBanner').classList.add('hidden');
+      else if (action === 'dismiss-banner') hideBanner();
       else if (action === 'connect-all') {
         Promise.all(servers.filter((s) => s.status !== 'connected').map((s) => connectServer(s.id)));
       } else if (action === 'disconnect-all') {
@@ -2066,7 +2487,7 @@
       else if (gs) showBanner(`Google Sheets (${gs}) connected to Vidhak Yantra.`);
       else if (gsl) showBanner(`Google Slides (${gsl}) connected to Vidhak Yantra.`);
       else if (gm) showBanner(`Gmail (${gm}) connected to Vidhak Yantra.`);
-      else if (oauthErr) showBanner(`Google authorization failed: ${oauthErr}`);
+      else if (oauthErr) showBanner(`Google authorization failed: ${oauthErr}. Try signing in again from the header.`, 'error');
       loadLocalSkills();
       const promoGw = `${window.location.origin}/yantra/mcp`;
       const promoGwEl = document.getElementById('promoGatewayUrl');
@@ -2128,5 +2549,6 @@
       searchSkillsShDir('react');
       wireTablist(document.querySelector('[aria-label="Product preview tabs"]'), (t) => t.click());
       wireTablist(document.querySelector('[aria-label="Server capabilities"]'), (t) => t.click());
+      wireTablist(document.querySelector('[aria-label="AI client tabs"]'), (t) => t.click());
     })();
   
