@@ -729,7 +729,7 @@
       for (let i = 0; i < slice.length; i++) {
         const sk = slice[i];
         const card = document.createElement('article');
-        card.className = `flex min-w-0 flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3 shadow-sm sm:p-4${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
+        card.className = `flex min-w-0 flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3 shadow-xs sm:p-4 ${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
         const tagsHtml = (!sk.attachedMcps?.length)
           ? '<span class="rounded bg-emerald-50 px-1.5 py-0.5 text-[12px] font-medium text-emerald-700">Independent</span>'
           : sk.attachedMcps.slice(0, 2).map((att) => {
@@ -1135,7 +1135,7 @@
       for (let i = 0; i < slice.length; i++) {
         const item = slice[i];
         const card = document.createElement('article');
-        card.className = `flex min-w-0 flex-col justify-between gap-2.5 rounded-xl border border-zinc-200 bg-white p-3 shadow-sm transition hover:border-zinc-300 sm:gap-3 sm:p-4${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
+        card.className = `flex min-w-0 flex-col justify-between gap-2.5 rounded-xl border border-zinc-200 bg-white p-3 shadow-xs transition hover:border-zinc-300 sm:gap-3 sm:p-4 ${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
         card.innerHTML = `
           <div class="min-w-0">
             <div class="flex items-start justify-between gap-1.5">
@@ -1722,7 +1722,7 @@
       for (let i = 0; i < slice.length; i++) {
         const item = slice[i];
         const card = document.createElement('article');
-        card.className = `flex min-w-0 flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3 shadow-sm sm:p-4${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
+        card.className = `flex min-w-0 flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3 shadow-xs sm:p-4 ${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
         card.innerHTML = `
           <div class="min-w-0">
             <div class="flex items-start justify-between gap-1.5">
@@ -2457,7 +2457,7 @@
           b.setAttribute('aria-selected', active ? 'true' : 'false');
           b.setAttribute('tabindex', active ? '0' : '-1');
           b.className = active
-            ? 'inline-flex min-h-11 items-center rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white shadow-sm transition'
+            ? 'inline-flex min-h-11 items-center rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white shadow-xs transition'
             : 'inline-flex min-h-11 items-center rounded-lg px-3 text-xs font-medium text-zinc-600 transition hover:bg-zinc-200/70 hover:text-zinc-900';
         });
         document.querySelectorAll('[data-promo-panel]').forEach((p) => {

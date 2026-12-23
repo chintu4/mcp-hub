@@ -1,7 +1,160 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* ============================================================================
+   Tailwind CSS v4 entry point
+   ----------------------------------------------------------------------------
+   v4 is CSS-first: tailwind.yantra.config.js is gone and its one piece of
+   configuration (the zinc 950/900/850/800 override) now lives in the @theme
+   block below.
 
+   Sources are declared explicitly. v4's automatic content detection walks the
+   project and honours .gitignore, which is exactly how a generated or
+   oddly-nested file gets missed and its utilities silently disappear. The two
+   files that own this page's classes are named here instead, and source(none)
+   switches the automatic scan off so the utility set is a function of these
+   two files alone — the Next app's .tsx sources cannot leak extra utilities
+   into this stylesheet.
+
+   Everything below @layer base is the hand-written CSS that was already here,
+   unchanged apart from the v4 utility renames, wrapped in @layer utilities so
+   it keeps the cascade position v3 gave it: in v3 these rules were emitted
+   after the utilities layer, so they won ties against same-specificity
+   utilities and still lost to higher-specificity variants (hover:, focus:).
+   Declaring them in @layer utilities reproduces that exactly; leaving them
+   unlayered would make them beat even the variants.
+   ========================================================================== */
+@import "tailwindcss" source(none);
+@source "../public/index.html";
+@source "../yantra-src/yantra.js";
+
+/* v4 has no config file, so the theme extension the old
+   tailwind.yantra.config.js carried lives here.
+   Two things are pinned:
+     * the zinc 950/900/850/800 steps that config overrode (zinc-850 exists
+       only because of it);
+     * every colour this page actually uses, at its v3 sRGB value. v4's
+       palette is authored in oklch and does not round-trip to v3's hex —
+       indigo-600 lands on rgb(79 57 246) instead of #4f46e5, a visible shift
+       on every filled button, and the same drift shows on emerald/rose/amber
+       dots and borders. Pinning the hex restores byte-identical colour.
+   Only the 55 colours the built stylesheet references are listed; v4 drops
+   theme variables nothing uses, so the list cannot drift ahead of the page. */
+@theme {
+  --color-amber-100: #fef3c7;
+  --color-amber-200: #fde68a;
+  --color-amber-300: #fcd34d;
+  --color-amber-400: #fbbf24;
+  --color-amber-50: #fffbeb;
+  --color-amber-600: #d97706;
+  --color-amber-700: #b45309;
+  --color-amber-800: #92400e;
+  --color-amber-900: #78350f;
+  --color-blue-200: #bfdbfe;
+  --color-blue-50: #eff6ff;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10b981;
+  --color-emerald-50: #ecfdf5;
+  --color-emerald-600: #059669;
+  --color-emerald-700: #047857;
+  --color-emerald-800: #065f46;
+  --color-emerald-900: #064e3b;
+  --color-emerald-950: #022c22;
+  --color-indigo-100: #e0e7ff;
+  --color-indigo-200: #c7d2fe;
+  --color-indigo-300: #a5b4fc;
+  --color-indigo-500: #6366f1;
+  --color-indigo-50: #eef2ff;
+  --color-indigo-600: #4f46e5;
+  --color-indigo-700: #4338ca;
+  --color-indigo-800: #3730a3;
+  --color-indigo-900: #312e81;
+  --color-orange-200: #fed7aa;
+  --color-orange-50: #fff7ed;
+  --color-rose-100: #ffe4e6;
+  --color-rose-200: #fecdd3;
+  --color-rose-400: #fb7185;
+  --color-rose-50: #fff1f2;
+  --color-rose-600: #e11d48;
+  --color-rose-700: #be123c;
+  --color-rose-800: #9f1239;
+  --color-sky-200: #bae6fd;
+  --color-sky-50: #f0f9ff;
+  --color-violet-600: #7c3aed;
+  --color-zinc-100: #f4f4f5;
+  --color-zinc-200: #e4e4e7;
+  --color-zinc-300: #d4d4d8;
+  --color-zinc-400: #a1a1aa;
+  --color-zinc-500: #71717a;
+  --color-zinc-50: #fafafa;
+  --color-zinc-600: #52525b;
+  --color-zinc-700: #3f3f46;
+  --color-zinc-800: #27272a;
+  --color-zinc-850: #1f1f23;
+  --color-zinc-900: #18181b;
+  --color-zinc-950: #09090b;
+
+  /* v4 writes the type scale's line-height as a ratio
+     (--text-base--line-height: calc(1.5 / 1)), so the line box is rescaled when
+     a font-size utility is overridden on the same element; v3 wrote an absolute
+     length. The form controls on this page do exactly that — `text-base` with
+     `sm:text-[13px]` — and their line-height would drop from 24px to 19.5px.
+     Restored to v3's absolute values. */
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg--line-height: 1.75rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+  --text-5xl--line-height: 1;
+}
+
+/* ----------------------------------------------------------------------------
+   v4 preflight deltas
+   Five behaviours v3's preflight provided and v4's does not. Each is restored
+   in @layer base, where the v3 originals lived, so utilities still outrank
+   them exactly as before. (v4's `*, ::before, ::after, ::backdrop` reset
+   already covers the margin/padding resets v3 listed element by element, and
+   its `:where(...)`-style rules cover the rest, so nothing else is needed.)
+   -------------------------------------------------------------------------- */
+@layer base {
+  /* v3 defaulted every border to gray-200 (#e5e7eb); v4 defaults to
+     currentColor, which repaints every bare `border` in the text colour. */
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    border-color: #e5e7eb;
+  }
+
+  /* v3's placeholder was gray-400 (#9ca3af); v4 mixes currentColor at 50%,
+     which is a different colour on every surface. */
+  ::placeholder {
+    color: #9ca3af;
+  }
+
+  /* v4 dropped v3's `[type="search"] { -webkit-appearance: textfield;
+     outline-offset: -2px }`; the server filter field is a search input. */
+  [type="search"] {
+    -webkit-appearance: textfield;
+    outline-offset: -2px;
+  }
+
+  /* v4 dropped v3's `button, [role="button"] { cursor: pointer }` and its
+     `:disabled { cursor: default }`, so every button on the page would fall
+     back to the UA arrow cursor. Restored verbatim. */
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  :disabled {
+    cursor: default;
+  }
+}
+
+@layer utilities {
 /* ============================================================================
    Design tokens
    ----------------------------------------------------------------------------
@@ -343,10 +496,13 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background-co
 }
 
 /* --- Focus visibility -------------------------------------------------------
-   The `focus:outline-none` utility (0,2,0) outranks the :where() ring above,
+   The `focus:outline-hidden` utility (0,2,0) outranks the :where() ring above,
    which silently removed the focus ring from every field. Restore it for
-   keyboard focus only, so mouse users still get the border-only treatment. */
-:is(input, textarea, select, a, button, summary).focus\:outline-none:focus-visible {
+   keyboard focus only, so mouse users still get the border-only treatment.
+   (v4 renamed `outline-none` to `outline-hidden`: in v4 `outline-none` means
+   outline-style:none, `outline-hidden` is the invisible-but-reserved ring that
+   v3's `outline-none` produced.) */
+:is(input, textarea, select, a, button, summary).focus\:outline-hidden:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
@@ -892,4 +1048,79 @@ dialog:not([open]) { display: none; }
 [role="switch"][aria-checked="true"] .switch-knob { transform: translateX(14px); }
 @media (prefers-reduced-motion: reduce) {
   .switch-track, .switch-knob { transition: none; }
+}
+
+/* --- space-y-* (v4 re-implementation) --------------------------------------
+   v4 changed space-y-* from "margin-top on every following sibling" to
+   "margin-bottom on every sibling that is not the last child"
+   (:where(.space-y-N > :not(:last-child)), specificity 0). The two are
+   equivalent only while every child is in flow: when the child that carries
+   the margin is display:none — this page hides the status banner and several
+   panels with `.hidden` — the gap it was holding disappears and the page came
+   out 56px shorter. These rules restore v3's exact declarations, one per step
+   the markup uses.
+
+   Two rules per step:
+     * v3's own rule (0,3,0) — margin-top on every following non-hidden
+       sibling, margin-bottom zero — which also beats v4's margin-block-end;
+     * a :where() neutraliser (specificity 0, later in source) that removes the
+       margin-bottom v4 now puts on the *first* child, while still losing to any
+       real margin utility on that child, exactly as v3 did.
+   ------------------------------------------------------------------------- */
+.space-y-1 > :not([hidden]) ~ :not([hidden]) {
+  --tw-space-y-reverse: 0;
+  margin-block-start: calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));
+  margin-block-end: calc(0.25rem * var(--tw-space-y-reverse));
+}
+:where(.space-y-1 > :first-child) {
+  margin-block-end: 0;
+}
+.space-y-1\.5 > :not([hidden]) ~ :not([hidden]) {
+  --tw-space-y-reverse: 0;
+  margin-block-start: calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));
+  margin-block-end: calc(0.375rem * var(--tw-space-y-reverse));
+}
+:where(.space-y-1\.5 > :first-child) {
+  margin-block-end: 0;
+}
+.space-y-2 > :not([hidden]) ~ :not([hidden]) {
+  --tw-space-y-reverse: 0;
+  margin-block-start: calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));
+  margin-block-end: calc(0.5rem * var(--tw-space-y-reverse));
+}
+:where(.space-y-2 > :first-child) {
+  margin-block-end: 0;
+}
+.space-y-2\.5 > :not([hidden]) ~ :not([hidden]) {
+  --tw-space-y-reverse: 0;
+  margin-block-start: calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));
+  margin-block-end: calc(0.625rem * var(--tw-space-y-reverse));
+}
+:where(.space-y-2\.5 > :first-child) {
+  margin-block-end: 0;
+}
+.space-y-3 > :not([hidden]) ~ :not([hidden]) {
+  --tw-space-y-reverse: 0;
+  margin-block-start: calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));
+  margin-block-end: calc(0.75rem * var(--tw-space-y-reverse));
+}
+:where(.space-y-3 > :first-child) {
+  margin-block-end: 0;
+}
+.space-y-4 > :not([hidden]) ~ :not([hidden]) {
+  --tw-space-y-reverse: 0;
+  margin-block-start: calc(1rem * calc(1 - var(--tw-space-y-reverse)));
+  margin-block-end: calc(1rem * var(--tw-space-y-reverse));
+}
+:where(.space-y-4 > :first-child) {
+  margin-block-end: 0;
+}
+.space-y-6 > :not([hidden]) ~ :not([hidden]) {
+  --tw-space-y-reverse: 0;
+  margin-block-start: calc(1.5rem * calc(1 - var(--tw-space-y-reverse)));
+  margin-block-end: calc(1.5rem * var(--tw-space-y-reverse));
+}
+:where(.space-y-6 > :first-child) {
+  margin-block-end: 0;
+}
 }
