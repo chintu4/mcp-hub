@@ -362,6 +362,141 @@
       chat: '<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H8l-4 3v-5.5A8 8 0 0 1 13 4a8 8 0 0 1 8 8z"/></svg>'
     };
 
+    // --- Per-service icons ---------------------------------------------------
+    // Every card shows the icon of the service it stands for. The icon is
+    // resolved in the DOM, never by a network probe: the <img> starts at the
+    // first candidate and advances to the next one on `error`, and the last
+    // step is the generic glyph. A dead URL therefore degrades to the glyph
+    // instead of leaving a broken-image icon on the card.
+    //
+    // Candidate order:
+    //   1. an icon the entry declares itself (a catalog `iconUrl`, or a slug in
+    //      BUNDLED_ICONS below, i.e. artwork shipped with this page);
+    //   2. the hostname's icon through DuckDuckGo's icon proxy. Deliberately
+    //      not <host>/favicon.ico: most services do not serve one at the root,
+    //      and asking each of 76 third-party origins directly scatters the
+    //      requests and the failures across all of them;
+    //   3. the generic glyph, the same mark the empty states use.
+    //
+    // A domain that failed is remembered for ICON_MISS_TTL_MS, so the next page
+    // load skips straight to the glyph with no request at all. That is what
+    // turns "check" into "check once" instead of paying for the same 404 on
+    // every visit.
+    const ICON_MISS_STORAGE_KEY = 'yantra_icon_misses_v1';
+    const ICON_MISS_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+    const ICON_PROXY_ORIGIN = 'https://icons.duckduckgo.com/ip3/';
+    // Slug -> icon URL for artwork bundled with this page. The catalog is
+    // third-party services and this repo ships no brand marks for them, so the
+    // map is empty today and every card starts at the hostname proxy. One entry
+    // here prepends a bundled candidate for that slug; nothing else changes.
+    const BUNDLED_ICONS = Object.create(null);
+    const ICON_GLYPH_SVG = '<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v6m0 6v6M3 12h6m6 0h6"/><circle cx="12" cy="12" r="2.5"/></svg>';
+    // Icons in the first screenful load immediately; everything below it waits
+    // until it scrolls near the viewport.
+    const ICON_EAGER_COUNT = 3;
+    let iconMisses = null;
+
+    function readIconMisses() {
+      const fresh = {};
+      try {
+        const raw = localStorage.getItem(ICON_MISS_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (!parsed || typeof parsed !== 'object') return fresh;
+        const now = Date.now();
+        for (const host of Object.keys(parsed)) {
+          const ts = parsed[host];
+          if (typeof ts !== 'number') continue;
+          const age = now - ts;
+          if (age >= 0 && age < ICON_MISS_TTL_MS) fresh[host] = ts;
+        }
+      } catch {
+        return fresh;
+      }
+      return fresh;
+    }
+
+    function iconMissCache() {
+      if (!iconMisses) iconMisses = readIconMisses();
+      return iconMisses;
+    }
+
+    function recordIconMiss(host) {
+      if (!host) return;
+      const cache = iconMissCache();
+      cache[host] = Date.now();
+      try {
+        localStorage.setItem(ICON_MISS_STORAGE_KEY, JSON.stringify(cache));
+      } catch {}
+    }
+
+    // The proxy is keyed on the hostname, so an unusable URL must resolve to no
+    // candidate at all rather than to a request for "null" or for a relative
+    // path on our own origin.
+    function iconHostOf(url) {
+      try {
+        const host = new URL(String(url ?? '')).hostname.toLowerCase();
+        return host.includes('.') ? host : '';
+      } catch {
+        return '';
+      }
+    }
+
+    function iconCandidates({ slug, url, iconUrl }) {
+      const list = [];
+      const declared = typeof iconUrl === 'string' && /^(?:https:\/\/|\/)/.test(iconUrl) ? iconUrl : BUNDLED_ICONS[slug];
+      if (declared) list.push(declared);
+      const host = iconHostOf(url);
+      // A host already known to have no icon skips the request entirely.
+      if (host && !iconMissCache()[host]) list.push(`${ICON_PROXY_ORIGIN}${host}.ico`);
+      return { list, host };
+    }
+
+    function iconTileHtml() {
+      return '<span class="server-logo server-logo--icon" aria-hidden="true" data-icon-tile></span>';
+    }
+
+    // The tile is in the markup at a fixed size, so it reserves its box before
+    // any byte of the icon exists; the <img> then fills 16 of those 32px and
+    // the glyph is the same 16px, so the swap moves nothing.
+    function hydrateIcon(card, entry, eager) {
+      const tile = card.querySelector('[data-icon-tile]');
+      if (!tile) return;
+      const { list, host } = iconCandidates(entry);
+      const useGlyph = () => {
+        if (host && list.length) recordIconMiss(host);
+        tile.innerHTML = ICON_GLYPH_SVG;
+      };
+      if (!list.length) {
+        useGlyph();
+        return;
+      }
+      const img = document.createElement('img');
+      img.className = 'server-logo__img';
+      // Decorative: the service name is the text right beside it, so the icon
+      // must not add a second accessible name.
+      img.alt = '';
+      img.width = 16;
+      img.height = 16;
+      img.decoding = 'async';
+      img.loading = eager ? 'eager' : 'lazy';
+      img.referrerPolicy = 'no-referrer';
+      img.draggable = false;
+      let next = 0;
+      const advance = () => {
+        if (next >= list.length) {
+          img.removeEventListener('error', advance);
+          img.remove();
+          useGlyph();
+          return;
+        }
+        img.src = list[next];
+        next += 1;
+      };
+      img.addEventListener('error', advance);
+      tile.appendChild(img);
+      advance();
+    }
+
     function emptyStateHtml({ icon, title, body, action = '' }) {
       return `<div class="empty-state">
         <span class="empty-state__icon" aria-hidden="true">${icon}</span>
@@ -443,6 +578,7 @@
         return;
       }
 
+      let cardIndex = 0;
       for (const s of visible) {
         const isSelected = s.id === selectedServerId;
         const sid = escapeHtml(s.id);
@@ -459,9 +595,7 @@
           <div class="card-stage">
             <div class="card-face card-face-front" data-face="front">
               <button type="button" data-select-server="${sid}" aria-pressed="${isSelected ? 'true' : 'false'}" class="flex min-h-11 w-full items-start gap-2 pr-12 text-left">
-                <span class="server-logo" aria-hidden="true">
-                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v6m0 6v6M3 12h6m6 0h6"/><circle cx="12" cy="12" r="2.5"/></svg>
-                </span>
+                <span class="server-logo server-logo--icon" aria-hidden="true" data-icon-tile></span>
                 <span class="min-w-0 flex-1">
                   <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span class="line-clamp-2 t-subtitle text-zinc-900">${escapeHtml(s.name)}</span>
@@ -518,6 +652,8 @@
           </div>
         `;
         syncCardFlip(card, s.id === flippedServerId);
+        hydrateIcon(card, { slug: s.slug, url: s.url, iconUrl: s.iconUrl }, cardIndex < ICON_EAGER_COUNT);
+        cardIndex += 1;
         listEl.appendChild(card);
       }
 
@@ -1176,17 +1312,23 @@
         card.className = `flex min-w-0 flex-col justify-between gap-2.5 rounded-xl border border-zinc-200 bg-white p-3 shadow-xs transition hover:border-zinc-300 sm:gap-3 sm:p-4 ${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
         card.innerHTML = `
           <div class="min-w-0">
-            <div class="flex items-start justify-between gap-1.5">
-              <h3 class="line-clamp-2 t-subtitle text-zinc-900">${escapeHtml(item.name)}</h3>
-              <span class="hidden shrink-0 rounded bg-zinc-100 px-2 py-0.5 text-[12px] text-zinc-600 sm:inline-block">${escapeHtml(item.category)}</span>
+            <div class="flex items-start gap-1.5">
+              <span class="server-logo server-logo--icon catalog-logo" aria-hidden="true" data-icon-tile></span>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-start justify-between gap-1.5">
+                  <h3 class="line-clamp-2 t-subtitle text-zinc-900">${escapeHtml(item.name)}</h3>
+                  <span class="hidden shrink-0 rounded bg-zinc-100 px-2 py-0.5 text-[12px] text-zinc-600 sm:inline-block">${escapeHtml(item.category)}</span>
+                </div>
+                <p class="mt-1.5 line-clamp-3 t-body-sm text-zinc-600 sm:line-clamp-2">${escapeHtml(item.description)}</p>
+              </div>
             </div>
-            <p class="mt-1.5 line-clamp-3 t-body-sm text-zinc-600 sm:line-clamp-2">${escapeHtml(item.description)}</p>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2">
             <code class="min-w-0 flex-1 basis-full select-all break-all text-[12px] text-zinc-500 sm:basis-auto" title="${escapeHtml(item.defaultUrl)}">${escapeHtml(item.defaultUrl)}</code>
             <button type="button" data-use-template="${escapeHtml(item.slug)}" class="btn-secondary ml-auto shrink-0">Configure</button>
           </div>
         `;
+        hydrateIcon(card, { slug: item.slug, url: item.defaultUrl, iconUrl: item.iconUrl }, i < ICON_EAGER_COUNT);
         grid.appendChild(card);
       }
       renderGridPagination('catalogPagination', {
