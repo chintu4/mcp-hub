@@ -87,6 +87,10 @@
     let servers = [];
     let skills = [];
     let selectedServerId = null;
+    // Which server card is showing its back face. One at a time, and never a
+    // second source of truth for the selection: flipping a card says nothing
+    // about which server the inspector is showing.
+    let flippedServerId = null;
     let selectedTool = null;
     let activeInspectorTab = 'tools';
     let toolSearchQuery = '';
@@ -420,6 +424,9 @@
       }
 
       const visible = getVisibleServers();
+      // A filter, a removal or a reload can take the open card off the list; the
+      // flip state must not outlive the card it belongs to.
+      if (flippedServerId && !visible.some((s) => s.id === flippedServerId)) flippedServerId = null;
       if (!visible.length) {
         const filterLabel = serverFilterQuery.trim()
           ? `\u201c${escapeHtml(serverFilterQuery.trim())}\u201d`
@@ -437,33 +444,79 @@
 
       for (const s of visible) {
         const isSelected = s.id === selectedServerId;
+        const sid = escapeHtml(s.id);
+        const backId = `srv-back-${String(s.id).replace(/[^A-Za-z0-9_-]/g, '-')}`;
+        const connectLabel = s.status === 'connected' ? 'Disconnect' : 'Connect';
         const card = document.createElement('article');
         card.className = 'server-card p-3';
         card.setAttribute('data-selected', isSelected ? 'true' : 'false');
+        card.setAttribute('data-server-card', s.id);
         card.innerHTML = `
-          <button type="button" data-select-server="${escapeHtml(s.id)}" aria-pressed="${isSelected ? 'true' : 'false'}" class="flex min-h-11 w-full items-start gap-2.5 text-left">
-            <span class="server-logo" aria-hidden="true">
-              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v6m0 6v6M3 12h6m6 0h6"/><circle cx="12" cy="12" r="2.5"/></svg>
-            </span>
-            <span class="min-w-0 flex-1">
-              <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span class="line-clamp-2 t-subtitle text-zinc-900">${escapeHtml(s.name)}</span>
-                <span class="badge">${escapeHtml(authLabel(s))}</span>
-              </span>
-              <span class="mt-0.5 block break-all font-mono text-[12px] leading-snug text-zinc-500">${escapeHtml(s.url)}</span>
-            </span>
-            <span class="badge ${statusBadgeClass(s.status)}">${escapeHtml(s.status)}</span>
+          <button type="button" data-flip-server="${sid}" class="card-flip-btn" aria-expanded="false" aria-controls="${backId}" aria-label="More details for ${escapeHtml(s.name)}">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>
           </button>
-          ${s.lastError ? `<p class="mt-2 break-words rounded bg-rose-50 px-2 py-1 text-[12px] text-rose-700" title="${escapeHtml(s.lastError)}">${escapeHtml(s.lastError)}</p>` : ''}
-          <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2">
-            <span class="t-label tabular-nums text-zinc-500">${toolCountLabel((s.tools || []).length)}</span>
-            <div class="flex flex-wrap items-center justify-end gap-1">
-              <button type="button" data-edit-server="${escapeHtml(s.id)}" class="btn-ghost">Edit</button>
-              <button type="button" data-delete-server="${escapeHtml(s.id)}" class="btn-danger-ghost">Remove</button>
-              <button type="button" data-toggle-server="${escapeHtml(s.id)}" class="btn-secondary">${s.status === 'connected' ? 'Disconnect' : 'Connect'}</button>
+          <div class="card-stage">
+            <div class="card-face card-face-front" data-face="front">
+              <button type="button" data-select-server="${sid}" aria-pressed="${isSelected ? 'true' : 'false'}" class="flex min-h-11 w-full items-start gap-2.5 pr-12 text-left">
+                <span class="server-logo" aria-hidden="true">
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v6m0 6v6M3 12h6m6 0h6"/><circle cx="12" cy="12" r="2.5"/></svg>
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span class="line-clamp-2 t-subtitle text-zinc-900">${escapeHtml(s.name)}</span>
+                    <span class="badge">${escapeHtml(authLabel(s))}</span>
+                  </span>
+                  <span class="mt-0.5 block break-all font-mono text-[12px] leading-snug text-zinc-500">${escapeHtml(s.url)}</span>
+                </span>
+                <span class="badge ${statusBadgeClass(s.status)}">${escapeHtml(s.status)}</span>
+              </button>
+              ${s.lastError ? `<p class="mt-2 break-words rounded bg-rose-50 px-2 py-1 text-[12px] text-rose-700" title="${escapeHtml(s.lastError)}">${escapeHtml(s.lastError)}</p>` : ''}
+              <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2">
+                <span class="t-label tabular-nums text-zinc-500">${toolCountLabel((s.tools || []).length)}</span>
+                <div class="flex flex-wrap items-center justify-end gap-1">
+                  <button type="button" data-edit-server="${sid}" class="btn-ghost">Edit</button>
+                  <button type="button" data-delete-server="${sid}" class="btn-danger-ghost">Remove</button>
+                  <button type="button" data-toggle-server="${sid}" class="btn-secondary">${connectLabel}</button>
+                </div>
+              </div>
+            </div>
+            <div class="card-face card-face-back" data-face="back" id="${backId}">
+              <div class="card-back-head pr-12">
+                <span class="t-subtitle min-w-0 break-words text-zinc-900">${escapeHtml(s.name)}</span>
+                <span class="badge ${statusBadgeClass(s.status)}">${escapeHtml(s.status)}</span>
+              </div>
+              <dl class="card-detail">
+                <div class="card-detail-row card-detail-row--wide">
+                  <dt class="t-label">Endpoint</dt>
+                  <dd class="card-detail-url">${escapeHtml(s.url)}</dd>
+                </div>
+                <div class="card-detail-row">
+                  <dt class="t-label">Transport</dt>
+                  <dd>${escapeHtml(s.transport || 'not set')}</dd>
+                </div>
+                <div class="card-detail-row">
+                  <dt class="t-label">Auth</dt>
+                  <dd>${escapeHtml(authLabel(s))}</dd>
+                </div>
+                <div class="card-detail-row card-detail-row--wide">
+                  <dt class="t-label">Capabilities</dt>
+                  <dd class="tabular-nums">${(s.tools || []).length} tools \u00b7 ${(s.resources || []).length} resources \u00b7 ${(s.prompts || []).length} prompts</dd>
+                </div>
+                ${s.lastError ? `<div class="card-detail-row card-detail-row--wide">
+                  <dt class="t-label">Last error</dt>
+                  <dd class="card-detail-error">${escapeHtml(s.lastError)}</dd>
+                </div>` : ''}
+              </dl>
+              <div class="card-back-actions">
+                <button type="button" data-flip-back="${sid}" class="btn-secondary">Back</button>
+                <button type="button" data-edit-server="${sid}" class="btn-ghost">Edit</button>
+                <button type="button" data-delete-server="${sid}" class="btn-danger-ghost">Remove</button>
+                <button type="button" data-toggle-server="${sid}" class="btn-secondary">${connectLabel}</button>
+              </div>
             </div>
           </div>
         `;
+        syncCardFlip(card, s.id === flippedServerId);
         listEl.appendChild(card);
       }
 
@@ -731,6 +784,76 @@
       selectedServerId = id;
       selectedTool = null;
       render();
+    }
+
+    // --- Card flip ------------------------------------------------------------
+    // The flip is a per-card disclosure: it shows the full record for that one
+    // server without moving the page. Because render() rebuilds the list, the
+    // open card lives in flippedServerId and every rebuild re-applies it.
+    function serverCardEl(id) {
+      for (const el of document.querySelectorAll('[data-server-card]')) {
+        if (el.getAttribute('data-server-card') === id) return el;
+      }
+      return null;
+    }
+
+    // The face that is turned away is aria-hidden AND inert, so a screen reader
+    // and the Tab ring both skip it: a card has one face at a time, in every
+    // sense. The ⋯ toggle sits outside the faces, so it never goes inert itself.
+    function syncCardFlip(card, flipped) {
+      if (!card) return;
+      card.setAttribute('data-flipped', flipped ? 'true' : 'false');
+      const toggle = card.querySelector('[data-flip-server]');
+      if (toggle) toggle.setAttribute('aria-expanded', flipped ? 'true' : 'false');
+      const faces = [
+        [card.querySelector('[data-face="front"]'), flipped],
+        [card.querySelector('[data-face="back"]'), !flipped]
+      ];
+      for (const [face, hidden] of faces) {
+        if (!face) continue;
+        if (hidden) {
+          face.setAttribute('aria-hidden', 'true');
+          face.setAttribute('inert', '');
+        } else {
+          face.removeAttribute('aria-hidden');
+          face.removeAttribute('inert');
+        }
+      }
+    }
+
+    function openCardFlip(id, { focus = true } = {}) {
+      if (flippedServerId && flippedServerId !== id) syncCardFlip(serverCardEl(flippedServerId), false);
+      const card = serverCardEl(id);
+      if (!card) {
+        flippedServerId = null;
+        return;
+      }
+      flippedServerId = id;
+      syncCardFlip(card, true);
+      // Focus lands on the back face's first control, which is Back: the way out
+      // is the first thing you reach, not the last.
+      if (focus) card.querySelector('[data-flip-back]')?.focus();
+    }
+
+    function closeCardFlip(id, { focus = true } = {}) {
+      const card = serverCardEl(id);
+      syncCardFlip(card, false);
+      if (flippedServerId === id) flippedServerId = null;
+      if (focus) card?.querySelector('[data-flip-server]')?.focus();
+    }
+
+    // Connect re-renders the list (once for "connecting", once when it settles),
+    // which drops focus to <body>. A back-face action puts focus back on Back
+    // when it finishes - unless the user has moved focus somewhere else.
+    function refocusBackWhenSettled(id, work) {
+      if (!work || typeof work.finally !== 'function') return;
+      work.finally(() => {
+        if (flippedServerId !== id) return;
+        const active = document.activeElement;
+        const card = serverCardEl(id);
+        if (active && active !== document.body && !card?.contains(active)) return;
+        card?.querySelector('[data-flip-back]')?.focus();
+      });
     }
 
     function selectTool(tool) {
@@ -2150,9 +2273,37 @@
       });
     }
 
+    // Escape leaves a flipped card the way it leaves a dialog, and puts focus
+    // back on the ⋯ that opened it. A dialog on top keeps its own Escape; this
+    // only fires when the card owns focus (or focus is loose on the page).
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !flippedServerId) return;
+      if (document.querySelector('dialog[open]')) return;
+      const card = serverCardEl(flippedServerId);
+      if (!card) {
+        flippedServerId = null;
+        return;
+      }
+      const active = document.activeElement;
+      if (active && active !== document.body && !card.contains(active)) return;
+      e.preventDefault();
+      closeCardFlip(flippedServerId);
+    });
+
     document.addEventListener('click', (e) => {
       const interacted = e.target.closest('button, a, [role="tab"], summary');
       if (interacted && !interacted.closest('dialog')) lastInteracted = interacted;
+
+      const flipBtn = e.target.closest('[data-flip-server]');
+      if (flipBtn) {
+        const flipId = flipBtn.getAttribute('data-flip-server');
+        if (flippedServerId === flipId) closeCardFlip(flipId);
+        else openCardFlip(flipId);
+        return;
+      }
+
+      const flipBackBtn = e.target.closest('[data-flip-back]');
+      if (flipBackBtn) { closeCardFlip(flipBackBtn.getAttribute('data-flip-back')); return; }
 
       const selectSrv = e.target.closest('[data-select-server]');
       if (selectSrv) { selectServer(selectSrv.getAttribute('data-select-server')); return; }
@@ -2168,7 +2319,13 @@
       if (delSrv) { requestDeleteServer(delSrv.getAttribute('data-delete-server')); return; }
 
       const toggleBtn = e.target.closest('[data-toggle-server]');
-      if (toggleBtn) { toggleConnection(toggleBtn.getAttribute('data-toggle-server')); return; }
+      if (toggleBtn) {
+        const toggleId = toggleBtn.getAttribute('data-toggle-server');
+        const onBackFace = Boolean(toggleBtn.closest('[data-face="back"]'));
+        const settled = toggleConnection(toggleId);
+        if (onBackFace) refocusBackWhenSettled(toggleId, settled);
+        return;
+      }
 
       const editSkillBtn = e.target.closest('[data-edit-skill]');
       if (editSkillBtn) {
