@@ -59,7 +59,7 @@ export default function ImportExportModal({
                 <Checkbox
                   id="include-secrets-export"
                   checked={includeSecretsInExport}
-                  onChange={(e) => setIncludeSecretsInExport(e.target.checked)}
+                  onCheckedChange={(checked) => setIncludeSecretsInExport(checked === true)}
                 />
                 Include secrets
               </label>

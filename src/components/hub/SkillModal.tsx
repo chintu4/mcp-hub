@@ -7,7 +7,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { SkillTier } from "@/types/hub-ui";
@@ -113,15 +119,16 @@ export default function SkillModal({
 
         <div>
           <Label htmlFor="skill-tier-select">Thinking Depth (Skill Tier)</Label>
-          <Select
-            id="skill-tier-select"
-            value={skillTier}
-            onChange={(e) => setSkillTier(e.target.value as SkillTier)}
-          >
-            <option value="weak">Weak — Quick &amp; light simple check</option>
-            <option value="low">Low — Standard everyday tasks</option>
-            <option value="high">High — Thorough multi-step work</option>
-            <option value="max">Max — Deep careful reasoning / critical actions</option>
+          <Select value={skillTier} onValueChange={(next) => setSkillTier(next as SkillTier)}>
+            <SelectTrigger id="skill-tier-select">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="weak">Weak — Quick &amp; light simple check</SelectItem>
+              <SelectItem value="low">Low — Standard everyday tasks</SelectItem>
+              <SelectItem value="high">High — Thorough multi-step work</SelectItem>
+              <SelectItem value="max">Max — Deep careful reasoning / critical actions</SelectItem>
+            </SelectContent>
           </Select>
         </div>
 
@@ -183,8 +190,8 @@ export default function SkillModal({
                         <Checkbox
                           id={`skill-server-${srv.id}`}
                           checked={checked}
-                          onChange={(e) => {
-                            if (e.target.checked) {
+                          onCheckedChange={(next) => {
+                            if (next === true) {
                               setSkillAttachedServerIds((prev) => [...prev, srv.id]);
                             } else {
                               setSkillAttachedServerIds((prev) =>
