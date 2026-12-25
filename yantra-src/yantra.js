@@ -1047,7 +1047,8 @@
         loadMoreLabel: `Load more (${skills.length - slice.length} remaining)`,
         onExpand: () => {
           skillsExpanded = true;
-          skillsVisibleCount = Math.min(GRID_PAGE_SIZE * 2, skills.length);
+          // "Show all (N)" promises all N: reveal every skill, not a page of them.
+          skillsVisibleCount = skills.length;
           renderSkills();
         },
         onLoadMore: () => {
@@ -1486,7 +1487,9 @@
         loadMoreLabel: `Load more connectors (${filtered.length - slice.length} remaining)`,
         onExpand: () => {
           catalogExpanded = true;
-          catalogVisibleCount = Math.min(GRID_PAGE_SIZE * 2, filtered.length);
+          // "Show all (N)" promises all N: reveal the whole filtered list, so
+          // every connector (Handoff MCP included) is on screen at once.
+          catalogVisibleCount = filtered.length;
           renderCatalog();
         },
         onLoadMore: () => {
@@ -2103,10 +2106,12 @@
         loadMoreLabel: 'Load more skills',
         onExpand: () => {
           skillsShExpanded = true;
-          const nextLimit = Math.min(GRID_PAGE_SIZE * 2, SKILLS_SH_MAX_LIMIT);
-          skillsShVisibleCount = nextLimit;
-          if (skillsShResults.length < nextLimit && skillsShHasMoreRemote) {
-            searchSkillsShDir(skillsShQuery, nextLimit, true);
+          // "Show all skills" means every skill the directory will give us: the
+          // results already loaded, plus the rest of the capped page in one
+          // request. SKILLS_SH_MAX_LIMIT is the cap, so nothing is left behind.
+          skillsShVisibleCount = SKILLS_SH_MAX_LIMIT;
+          if (skillsShResults.length < SKILLS_SH_MAX_LIMIT && skillsShHasMoreRemote) {
+            searchSkillsShDir(skillsShQuery, SKILLS_SH_MAX_LIMIT, true);
           } else {
             renderSkillsShGrid();
           }
