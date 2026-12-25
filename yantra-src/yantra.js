@@ -183,6 +183,39 @@
         : 'yantra_mcp_servers_v1';
     }
 
+    // --- Theme preference ----------------------------------------------------
+    // The page follows prefers-color-scheme until someone picks Light or Dark
+    // in the ⋯ menu. That choice lives in localStorage and on <html> as
+    // data-theme="light|dark"; "system" removes the attribute so the media
+    // query is back in charge. The same key is read by the inline script in
+    // public/index.html before first paint, so keep the two in step.
+    const THEME_STORAGE_KEY = 'yantra_theme';
+
+    function getStoredTheme() {
+      try {
+        const stored = localStorage.getItem(THEME_STORAGE_KEY);
+        if (stored === 'light' || stored === 'dark') return stored;
+      } catch {}
+      return 'system';
+    }
+
+    function applyTheme(value) {
+      const root = document.documentElement;
+      if (value === 'light' || value === 'dark') root.dataset.theme = value;
+      else root.removeAttribute('data-theme');
+      try {
+        if (value === 'light' || value === 'dark') localStorage.setItem(THEME_STORAGE_KEY, value);
+        else localStorage.removeItem(THEME_STORAGE_KEY);
+      } catch {}
+      syncThemeMenu(value);
+    }
+
+    function syncThemeMenu(value) {
+      for (const item of document.querySelectorAll('[data-theme-value]')) {
+        item.setAttribute('aria-checked', item.getAttribute('data-theme-value') === value ? 'true' : 'false');
+      }
+    }
+
     function breakableUrl(url) {
       // Break a URL only at path and query boundaries, so a narrow card reads
       // https://bluesky.bot/api/mcp instead of https://bluesky.b / ot/api/mcp.
@@ -1860,6 +1893,24 @@
         hubMoreMenu.removeAttribute('open');
         hubMoreMenu.querySelector('summary')?.focus();
       });
+      // The theme rows are a radio group, so arrow keys move between them and
+      // carry the selection with them (menuitemradio contract).
+      const themeGroup = hubMoreMenu.querySelector('.theme-group');
+      if (themeGroup) {
+        themeGroup.addEventListener('keydown', (e) => {
+          const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1
+            : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+          if (!step) return;
+          const items = [...themeGroup.querySelectorAll('[data-theme-value]')];
+          const at = items.indexOf(document.activeElement);
+          if (at < 0) return;
+          e.preventDefault();
+          const next = items[(at + step + items.length) % items.length];
+          next.focus();
+          applyTheme(next.getAttribute('data-theme-value'));
+        });
+      }
+      syncThemeMenu(getStoredTheme());
     }
 
     const SKILLS_SH_TOPICS = ['react', 'nextjs', 'typescript', 'tailwind', 'supabase', 'mcp'];
@@ -2706,6 +2757,12 @@
       if (!actionBtn) return;
       document.querySelectorAll('details[open]').forEach((d) => d.removeAttribute('open'));
       const action = actionBtn.getAttribute('data-action');
+      if (action === 'set-theme') {
+        // Details menus were just closed above, so picking a theme also closes
+        // the ⋯ panel, like every other entry in it.
+        applyTheme(actionBtn.getAttribute('data-theme-value'));
+        return;
+      }
       if (action === 'clear-server-filter') {
         serverFilterQuery = '';
         serverStatusFilter = 'all';
