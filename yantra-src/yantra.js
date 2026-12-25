@@ -1303,7 +1303,10 @@
               <div class="min-w-0 flex-1">
                 <div class="flex items-start justify-between gap-1.5">
                   <h3 class="line-clamp-2 t-subtitle text-zinc-900">${escapeHtml(item.name)}</h3>
-                  <span class="hidden shrink-0 rounded bg-zinc-100 px-2 py-0.5 text-[12px] text-zinc-600 sm:inline-block">${escapeHtml(item.category)}</span>
+                  <span class="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                    <span class="hidden rounded bg-zinc-100 px-2 py-0.5 text-[12px] text-zinc-600 sm:inline-block">${escapeHtml(item.category)}</span>
+                    <span class="badge" title="Authentication required">${escapeHtml(authLabel(item))}</span>
+                  </span>
                 </div>
                 <p class="mt-1.5 line-clamp-3 t-body-sm text-zinc-600 sm:line-clamp-2">${escapeHtml(item.description)}</p>
               </div>
@@ -1311,7 +1314,7 @@
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2">
             <code class="min-w-0 flex-1 basis-full select-all break-all text-[12px] text-zinc-500 sm:basis-auto" title="${escapeHtml(item.defaultUrl)}">${escapeHtml(item.defaultUrl)}</code>
-            <button type="button" data-use-template="${escapeHtml(item.slug)}" class="btn-secondary ml-auto shrink-0">Configure</button>
+            <button type="button" data-use-template="${escapeHtml(item.slug)}" class="btn-secondary ml-auto shrink-0" aria-label="Add ${escapeHtml(item.name)}">Add</button>
           </div>
         `;
         hydrateIcon(card, { slug: item.slug, url: item.defaultUrl, iconUrl: item.iconUrl }, i < ICON_EAGER_COUNT);
