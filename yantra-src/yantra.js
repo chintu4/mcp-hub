@@ -249,21 +249,8 @@
       } catch {
         servers = [];
       }
-      if (!servers.length) {
-        servers = [{
-          id: 'srv-bluesky',
-          name: 'Bluesky MCP',
-          url: 'https://bluesky.bot/api/mcp',
-          transport: 'streamable-http',
-          authType: 'none',
-          bearerToken: '',
-          status: 'disconnected',
-          tools: [],
-          resources: [],
-          prompts: []
-        }];
-        saveState();
-      }
+      // No seeded server: a new user starts with an empty list and the empty
+      // state's "Add MCP Server" CTA, not with someone else's demo entry.
       if (!selectedServerId && servers.length > 0) selectedServerId = servers[0].id;
     }
 
