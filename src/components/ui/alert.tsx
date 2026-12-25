@@ -1,5 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import * as React from "react";
+import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 const alertVariants = cva(
@@ -20,39 +20,37 @@ const alertVariants = cva(
   },
 );
 
-interface AlertProps
-  extends React.HTMLAttributes<HTMLDivElement>,
-    VariantProps<typeof alertVariants> {}
+interface AlertProps extends React.ComponentProps<"div">, VariantProps<typeof alertVariants> {}
 
-const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
-  ({ className, variant, ...props }, ref) => (
+function Alert({ className, variant, role = "alert", ...props }: AlertProps) {
+  return (
     <div
-      ref={ref}
-      role={props.role ?? "alert"}
+      data-slot="alert"
+      role={role}
       className={cn(alertVariants({ variant }), className)}
       {...props}
     />
-  ),
-);
-Alert.displayName = "Alert";
+  );
+}
 
-const AlertTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTMLHeadingElement>>(
-  ({ className, ...props }, ref) => (
+function AlertTitle({ className, ...props }: React.ComponentProps<"h5">) {
+  return (
     <h5
-      ref={ref}
-      className={cn("mb-1 font-medium leading-none tracking-tight", className)}
+      data-slot="alert-title"
+      className={cn("mb-1 leading-none font-medium tracking-tight", className)}
       {...props}
     />
-  ),
-);
-AlertTitle.displayName = "AlertTitle";
+  );
+}
 
-const AlertDescription = React.forwardRef<
-  HTMLParagraphElement,
-  React.HTMLAttributes<HTMLParagraphElement>
->(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("text-xs leading-relaxed", className)} {...props} />
-));
-AlertDescription.displayName = "AlertDescription";
+function AlertDescription({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="alert-description"
+      className={cn("text-xs [&_p]:leading-relaxed", className)}
+      {...props}
+    />
+  );
+}
 
-export { Alert, AlertDescription, AlertTitle };
+export { Alert, AlertDescription, AlertTitle, alertVariants };
