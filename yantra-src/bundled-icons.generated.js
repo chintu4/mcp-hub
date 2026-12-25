@@ -1,6 +1,6 @@
     // GENERATED FILE - do not edit by hand.
     // Written by scripts/build-yantra.mjs from the simple-icons devDependency:
-    // path data for 42 brand marks covering 56 of the 76
+    // path data for 42 brand marks covering 56 of the 77
     // CATALOG slugs. Only these path strings ship; the package itself does not.
     // simple-icons is single-colour artwork on a 24x24 viewBox, drawn here in
     // currentColor so it inherits the tile's ink in both themes.
