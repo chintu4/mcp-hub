@@ -814,6 +814,14 @@ details[open] > summary { background-color: var(--surface-sunken); }
   height: 16px;
   object-fit: contain;
 }
+/* A bundled brand mark is an <svg> in the document in place of the <img>. Same
+   16px box, same tile, drawn in the tile's ink, so the two are interchangeable
+   and neither one moves anything when it appears. */
+.server-logo__svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
 .catalog-logo {
   width: 24px;
   height: 24px;

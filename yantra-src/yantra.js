@@ -369,13 +369,18 @@
     // instead of leaving a broken-image icon on the card.
     //
     // Candidate order:
-    //   1. an icon the entry declares itself (a catalog `iconUrl`, or a slug in
-    //      BUNDLED_ICONS below, i.e. artwork shipped with this page);
-    //   2. the hostname's icon through DuckDuckGo's icon proxy. Deliberately
-    //      not <host>/favicon.ico: most services do not serve one at the root,
-    //      and asking each of 76 third-party origins directly scatters the
+    //   1. a brand mark bundled with this page: BUNDLED_ICONS below maps a
+    //      catalog slug to its simple-icons path data, and that card draws an
+    //      <svg> straight into the tile — no <img>, no request, nothing that
+    //      can fail. This is the whole catalog's known services;
+    //   2. otherwise an icon the entry declares itself (a catalog `iconUrl`),
+    //      which is still resolved through the <img> chain below;
+    //   3. otherwise the hostname's icon through Google's favicon service — the
+    //      path for arbitrary user-added URLs. Deliberately not
+    //      <host>/favicon.ico: most services do not serve one at the root, and
+    //      asking each of 76 third-party origins directly scatters the
     //      requests and the failures across all of them;
-    //   3. the generic glyph, the same mark the empty states use.
+    //   4. the generic glyph, the same mark the empty states use.
     //
     // A domain that failed is remembered for ICON_MISS_TTL_MS, so the next page
     // load skips straight to the glyph with no request at all. That is what
@@ -383,11 +388,18 @@
     // every visit.
     const ICON_MISS_STORAGE_KEY = 'yantra_icon_misses_v1';
     const ICON_MISS_TTL_MS = 14 * 24 * 60 * 60 * 1000;
-    const ICON_PROXY_ORIGIN = 'https://icons.duckduckgo.com/ip3/';
-    // Slug -> icon URL for artwork bundled with this page. The catalog is
-    // third-party services and this repo ships no brand marks for them, so the
-    // map is empty today and every card starts at the hostname proxy. One entry
-    // here prepends a bundled candidate for that slug; nothing else changes.
+    // Google's favicon service. sz=64 so the 16px tile is a downscale of a real
+    // asset rather than an upscale of a 16px one. The hostname is always
+    // percent-encoded and always validated by iconHostOf() first, so an
+    // unusable URL never turns into a request.
+    const ICON_PROXY_URL = 'https://www.google.com/s2/favicons?domain=';
+    const ICON_PROXY_SIZE = '&sz=64';
+    // Slug -> simple-icons path data for the catalog services that have a
+    // brand mark. scripts/build-yantra.mjs generates this map at build time
+    // from the simple-icons devDependency and substitutes it for the empty map
+    // below, so only the path strings ship — never the package. A slug that is
+    // not in the map falls through to the proxy and then to the glyph; it never
+    // produces a broken image.
     const BUNDLED_ICONS = Object.create(null);
     const ICON_GLYPH_SVG = '<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v6m0 6v6M3 12h6m6 0h6"/><circle cx="12" cy="12" r="2.5"/></svg>';
     // Icons in the first screenful load immediately; everything below it waits
@@ -440,14 +452,26 @@
       }
     }
 
-    function iconCandidates({ slug, url, iconUrl }) {
+    function iconCandidates({ url, iconUrl }) {
       const list = [];
-      const declared = typeof iconUrl === 'string' && /^(?:https:\/\/|\/)/.test(iconUrl) ? iconUrl : BUNDLED_ICONS[slug];
+      const declared = typeof iconUrl === 'string' && /^(?:https:\/\/|\/)/.test(iconUrl) ? iconUrl : '';
       if (declared) list.push(declared);
       const host = iconHostOf(url);
       // A host already known to have no icon skips the request entirely.
-      if (host && !iconMissCache()[host]) list.push(`${ICON_PROXY_ORIGIN}${host}.ico`);
+      if (host && !iconMissCache()[host]) {
+        list.push(`${ICON_PROXY_URL}${encodeURIComponent(host)}${ICON_PROXY_SIZE}`);
+      }
       return { list, host };
+    }
+
+    // A bundled brand mark is an <svg> in the document, not an <img>: it is
+    // parsed with the document, so it cannot error, cannot show a broken image
+    // and costs no request. It fills the same fixed 16px box inside the same
+    // fixed tile the <img> did, so the swap moves nothing. currentColor is the
+    // tile's own ink (#3f3f46 on the always-light #f4f4f5 tile), which is why
+    // the mark stays legible in dark mode without a per-brand colour table.
+    function iconSvgHtml(path) {
+      return `<svg class="server-logo__svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="${path}"/></svg>`;
     }
 
     function iconTileHtml() {
@@ -460,6 +484,12 @@
     function hydrateIcon(card, entry, eager) {
       const tile = card.querySelector('[data-icon-tile]');
       if (!tile) return;
+      // Bundled first: no request, no error path to walk, no miss to record.
+      const bundled = BUNDLED_ICONS[entry.slug];
+      if (bundled) {
+        tile.innerHTML = iconSvgHtml(bundled);
+        return;
+      }
       const { list, host } = iconCandidates(entry);
       const useGlyph = () => {
         if (host && list.length) recordIconMiss(host);
