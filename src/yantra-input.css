@@ -25,6 +25,27 @@
 @source "../public/index.html";
 @source "../yantra-src/yantra.js";
 
+/* Theme switch --------------------------------------------------------------
+   The page follows the OS preference until someone picks Light or Dark in the
+   ⋯ menu, which sets data-theme="light|dark" on <html> (and removes it again
+   for System). That choice is written before first paint by the inline script
+   in public/index.html, so the attribute is already there when the style is
+   parsed and nothing flashes.
+
+   `@variant dark { … }` below is how every dark rule is authored: one custom
+   variant that means "the OS prefers dark and nobody forced light, OR someone
+   forced dark". Tailwind emits each dark rule once per branch, so the token
+   block stays written a single time. An explicit choice always wins over the
+   OS, in both directions. */
+@custom-variant dark {
+  &:where([data-theme="dark"]) { @slot; }
+  &:where([data-theme="dark"] *) { @slot; }
+  @media (prefers-color-scheme: dark) {
+    &:where(html:not([data-theme="light"])) { @slot; }
+    &:where(html:not([data-theme="light"]) *) { @slot; }
+  }
+}
+
 /* v4 has no config file, so the theme extension the old
    tailwind.yantra.config.js carried lives here.
    Two things are pinned:
@@ -248,8 +269,10 @@
   --code-border: transparent;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+@variant dark {
+  /* `&` is required here: inside a variant block a bare `:root` would be
+     emitted as a descendant of the variant selector and match nothing. */
+  &:root {
     color-scheme: dark;
     accent-color: #a5b4fc;
 
@@ -443,7 +466,7 @@ html .hover\:bg-amber-100:hover { background-color: var(--warning-soft-hover); }
    need a hairline so they read as a block rather than a hole. */
 .bg-zinc-950 { background-color: var(--code-surface); }
 .bg-zinc-900 { background-color: var(--code-surface-raised); }
-@media (prefers-color-scheme: dark) {
+@variant dark {
   .bg-zinc-950,
   .bg-zinc-900 { outline: 1px solid var(--code-border); outline-offset: -1px; }
 }
@@ -513,6 +536,45 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background-co
 summary { list-style: none; }
 summary::-webkit-details-marker { display: none; }
 details[open] > summary { background-color: var(--surface-sunken); }
+
+/* The panel grew by three theme rows. On a short viewport that can push its
+   last entry below the fold, so it scrolls inside itself rather than running
+   off the screen; on a normal screen the cap never binds. */
+.more-panel {
+  max-height: calc(100vh - 4.5rem);
+  max-height: calc(100dvh - 4.5rem);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* --- Theme switch in the overflow menu --------------------------------------
+   Three menuitemradio rows (System / Light / Dark). Same 44px row height as
+   the other entries in that panel, and the chosen one is marked both by
+   aria-checked (screen readers) and by a tick plus the accent tint (sight). */
+.theme-group { border-top: 1px solid var(--border-subtle); margin-top: 0.375rem; padding-top: 0.375rem; }
+.theme-group__label { display: block; padding: 0.25rem 0.75rem; color: var(--text-subtle); }
+.more-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--text-700);
+  text-align: left;
+  cursor: pointer;
+}
+.more-item:hover { background-color: var(--surface-muted); color: var(--text); }
+.more-item[aria-checked="true"] { background-color: var(--accent-soft); color: var(--accent-on-soft); font-weight: 600; }
+.more-item .theme-check { display: none; flex-shrink: 0; width: 1rem; height: 1rem; }
+.more-item[aria-checked="true"] .theme-check { display: block; }
 
 /* --- Status banner ---------------------------------------------------------
    Three severities off the tokens; the old single emerald strip could only
@@ -594,7 +656,7 @@ details[open] > summary { background-color: var(--surface-sunken); }
    The hero wordmark is a transparent PNG whose lettering is dark navy: on the
    dark surface it disappears. A light plate behind it (dark theme only) keeps
    the brand mark legible without re-cutting the asset. */
-@media (prefers-color-scheme: dark) {
+@variant dark {
   .logo-plate {
     background-color: #f4f4f5;
     padding: 0.5rem 1rem;
