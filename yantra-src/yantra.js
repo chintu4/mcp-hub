@@ -1327,7 +1327,7 @@
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2">
             <code class="min-w-0 flex-1 basis-full select-all break-all text-[12px] text-zinc-500 sm:basis-auto" title="${escapeHtml(item.defaultUrl)}">${escapeHtml(item.defaultUrl)}</code>
-            <button type="button" data-use-template="${escapeHtml(item.slug)}" class="btn-secondary ml-auto shrink-0">Configure</button>
+            <button type="button" data-use-template="${escapeHtml(item.slug)}" class="btn-secondary ml-auto shrink-0" aria-label="Add ${escapeHtml(item.name)}">Add</button>
           </div>
         `;
         hydrateIcon(card, { slug: item.slug, url: item.defaultUrl, iconUrl: item.iconUrl }, i < ICON_EAGER_COUNT);
