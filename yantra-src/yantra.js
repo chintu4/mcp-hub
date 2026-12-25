@@ -103,6 +103,9 @@
     let serverStatusFilter = 'all';
     const GRID_PAGE_SIZE = 6;
     const SKILLS_SH_MAX_LIMIT = 36;
+    // Catalog entry the Add MCP Server dialog was opened from, so the saved
+    // server records that entry's slug.
+    let pendingTemplateSlug = null;
     let catalogSearchQuery = '';
     let selectedCatalogCategory = 'All';
     let catalogExpanded = false;
@@ -549,9 +552,56 @@
       }
     }
 
+    // --- Stat tiles -----------------------------------------------------------
+    // The four tiles in the endpoint strip are real buttons; each one goes to
+    // the thing it counts. The two filter actions leave focus on the tile (the
+    // list re-renders below it), and the other two move focus to what they
+    // opened, so a keyboard user lands where the tile went.
+    function runStatTileAction(name) {
+      if (name === 'total') {
+        // Total MCPs: clear the list back to every server, filter and query.
+        serverStatusFilter = 'all';
+        serverFilterQuery = '';
+        const filterInput = document.getElementById('serverFilterInput');
+        if (filterInput) filterInput.value = '';
+        render();
+        return;
+      }
+      if (name === 'connected') {
+        serverStatusFilter = 'connected';
+        render();
+        return;
+      }
+      if (name === 'tools') {
+        // Tools: open the inspector on its Tools tab, keeping the server that
+        // is already selected, or taking the first connected one.
+        activeInspectorTab = 'tools';
+        selectedTool = null;
+        if (!selectedServerId || !servers.some((s) => s.id === selectedServerId)) {
+          const first = servers.find((s) => s.status === 'connected') || servers[0];
+          selectedServerId = first ? first.id : null;
+        }
+        render();
+        const toolsTab = document.getElementById('inspTab-tools');
+        if (selectedServerId && toolsTab) {
+          toolsTab.focus();
+        } else {
+          // Nothing to inspect yet: land on the way to add the first server.
+          document.querySelector('#serversList [data-action="open-modal"]')?.focus();
+        }
+        return;
+      }
+      if (name === 'skills') {
+        activateDiscoveryTab('skills', { focus: true });
+      }
+    }
+
     function render() {
       renderStats();
       renderServerFilters();
+      // An add or a remove changes which catalog entries are already saved;
+      // the catalog is rebuilt here so its Add/Added buttons never go stale.
+      syncCatalogAddedState();
       document.getElementById('serverCount').textContent = String(servers.length);
       document.getElementById('storageModeLabel').textContent = currentUser && dbConfigured ? 'Synced to your account' : 'Saved in this browser';
       const listEl = document.getElementById('serversList');
@@ -1239,6 +1289,38 @@
       }
     }
 
+    // --- Catalog: which entries are already in the server list ----------------
+    // A saved server carries a slug when it came from the catalog; rows saved
+    // before slugs were recorded are matched on the endpoint instead, with a
+    // trailing slash ignored so a pasted URL still matches. renderCatalog()
+    // reads `servers` fresh, so a rebuild after an add or a remove flips the
+    // button without a page reload.
+    function normalizeEndpoint(u) {
+      return String(u || '').trim().replace(/\/+$/, '').toLowerCase();
+    }
+
+    function isCatalogItemAdded(item) {
+      const slug = item && item.slug;
+      const url = normalizeEndpoint(item && item.defaultUrl);
+      return servers.some((s) => {
+        if (slug && s.slug && s.slug === slug) return true;
+        return Boolean(url) && normalizeEndpoint(s.url) === url;
+      });
+    }
+
+    // render() runs on every server change, but only the membership of the
+    // list can turn a catalog button from Add into Added (or back), so the
+    // catalog is rebuilt only when that membership actually moves.
+    let catalogAddedSig = null;
+    function catalogAddedSignature() {
+      return servers.map((s) => `${s.slug || ''}\u0000${normalizeEndpoint(s.url)}`).sort().join('\u0001');
+    }
+
+    function syncCatalogAddedState() {
+      if (catalogAddedSignature() === catalogAddedSig) return;
+      renderCatalog();
+    }
+
     function setCatalogSearch(val) {
       catalogSearchQuery = String(val || '').trim().toLowerCase();
       catalogExpanded = false;
@@ -1271,6 +1353,7 @@
     }
 
     function renderCatalog() {
+      catalogAddedSig = catalogAddedSignature();
       const catsEl = document.getElementById('catalogCategories');
       const gridEl = document.getElementById('catalogGrid');
       const countEl = document.getElementById('catalogCount');
@@ -1333,6 +1416,7 @@
       const slice = filtered.slice(0, limit);
       for (let i = 0; i < slice.length; i++) {
         const item = slice[i];
+        const added = isCatalogItemAdded(item);
         const card = document.createElement('article');
         card.className = `flex min-w-0 flex-col justify-between gap-2.5 rounded-xl border border-zinc-200 bg-white p-3 shadow-xs transition hover:border-zinc-300 sm:gap-3 sm:p-4 ${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
         card.innerHTML = `
@@ -1353,7 +1437,9 @@
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2">
             <code class="min-w-0 flex-1 basis-full select-all break-words text-[12px] text-zinc-500 sm:basis-auto" title="${escapeHtml(item.defaultUrl)}">${escapeHtml(item.defaultUrl)}</code>
-            <button type="button" data-use-template="${escapeHtml(item.slug)}" class="btn-secondary ml-auto shrink-0" aria-label="Add ${escapeHtml(item.name)}">Add</button>
+            ${added
+              ? `<button type="button" class="btn-secondary ml-auto shrink-0" disabled aria-disabled="true" aria-label="${escapeHtml(item.name)} is already added">Added</button>`
+              : `<button type="button" data-use-template="${escapeHtml(item.slug)}" class="btn-secondary ml-auto shrink-0" aria-label="Add ${escapeHtml(item.name)}">Add</button>`}
           </div>
         `;
         hydrateIcon(card, { slug: item.slug, url: item.defaultUrl, iconUrl: item.iconUrl }, i < ICON_EAGER_COUNT);
@@ -1383,6 +1469,7 @@
     }
 
     function openModal(server) {
+      pendingTemplateSlug = null;
       editingServerId = server ? server.id : null;
       document.getElementById('serverModalTitle').textContent = server ? 'Edit MCP Server' : 'Add MCP Server';
       document.getElementById('serverModalError').classList.add('hidden');
@@ -1401,6 +1488,9 @@
       const tpl = CATALOG.find((x) => x.slug === slug);
       if (!tpl) return openModal();
       editingServerId = null;
+      // Remembered so the server that comes out of this dialog keeps the
+      // catalog slug it was added from, which is what the catalog matches on.
+      pendingTemplateSlug = slug;
       document.getElementById('serverModalTitle').textContent = 'Add MCP Server';
       document.getElementById('serverModalError').classList.add('hidden');
       document.getElementById('fName').value = tpl.name;
@@ -1450,6 +1540,8 @@
         resources: [],
         prompts: []
       };
+      if (!editingServerId && pendingTemplateSlug) nextSrv.slug = pendingTemplateSlug;
+      pendingTemplateSlug = null;
       if (editingServerId) {
         servers = servers.map((s) => (s.id === editingServerId ? { ...s, ...nextSrv } : s));
       } else {
@@ -2568,6 +2660,12 @@
         return;
       }
 
+      const statTileBtn = e.target.closest('[data-stat-action]');
+      if (statTileBtn) {
+        runStatTileAction(statTileBtn.getAttribute('data-stat-action'));
+        return;
+      }
+
       const clientTabBtn = e.target.closest('[data-client-tab]');
       if (clientTabBtn) {
         activeClientTab = clientTabBtn.getAttribute('data-client-tab');
@@ -2592,6 +2690,7 @@
             id: `srv-${Date.now()}`,
             name: tpl.name,
             url: tpl.defaultUrl,
+            slug: tpl.slug,
             transport: tpl.transport,
             authType: 'none',
             bearerToken: '',
