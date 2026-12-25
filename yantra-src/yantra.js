@@ -2439,6 +2439,16 @@
         if (e.key === 'Home') next = 0;
         if (e.key === 'End') next = tabs.length - 1;
         tabs[next].focus();
+        // A tablist that scrolls sideways (the discovery strip below ~340px) has to
+        // reveal the tab it just focused: Chrome leaves a partly clipped tab where
+        // it is, so the focused label stayed cut off. A tablist with nothing to
+        // scroll is left alone.
+        if (list.scrollWidth > list.clientWidth) {
+          const box = list.getBoundingClientRect();
+          const tabBox = tabs[next].getBoundingClientRect();
+          if (tabBox.left < box.left) list.scrollLeft -= box.left - tabBox.left;
+          else if (tabBox.right > box.right) list.scrollLeft += tabBox.right - box.right;
+        }
         activate(tabs[next]);
       });
     }
