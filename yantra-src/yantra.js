@@ -591,6 +591,15 @@
     // the thing it counts. The two filter actions leave focus on the tile (the
     // list re-renders below it), and the other two move focus to what they
     // opened, so a keyboard user lands where the tile went.
+    // Clicking a stat tile must always show an outcome. Total/Connected change
+    // the list; Tools/Skills only switch a tab, and in the default state that
+    // tab is already the active one, so bring its section into view instead.
+    function revealStatTarget(el) {
+      if (!el) return;
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    }
+
     function runStatTileAction(name) {
       if (name === 'total') {
         // Total MCPs: clear the list back to every server, filter and query.
@@ -599,11 +608,13 @@
         const filterInput = document.getElementById('serverFilterInput');
         if (filterInput) filterInput.value = '';
         render();
+        revealStatTarget(document.getElementById('serversList'));
         return;
       }
       if (name === 'connected') {
         serverStatusFilter = 'connected';
         render();
+        revealStatTarget(document.getElementById('serversList'));
         return;
       }
       if (name === 'tools') {
@@ -616,6 +627,7 @@
           selectedServerId = first ? first.id : null;
         }
         render();
+        revealStatTarget(document.getElementById('inspectorPanel') || document.getElementById('inspectorEmpty'));
         const toolsTab = document.getElementById('inspTab-tools');
         if (selectedServerId && toolsTab) {
           toolsTab.focus();
@@ -627,6 +639,7 @@
       }
       if (name === 'skills') {
         activateDiscoveryTab('skills', { focus: true });
+        revealStatTarget(document.getElementById('discovery-section'));
       }
     }
 
