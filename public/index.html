@@ -702,14 +702,16 @@ hub_load_skill_sh({
           <select id="fAuthType" class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-base sm:text-[13px] text-zinc-900">
             <option value="none">None</option>
             <option value="bearer">Bearer Token</option>
+            <option value="oauth">OAuth</option>
           </select>
         </div>
       </div>
       <div id="fBearerWrap" class="hidden space-y-3">
-        <div>
+        <div id="fBearerField">
           <label for="fBearer" class="mb-1 block t-label text-zinc-700">Bearer Token / API Key</label>
           <input id="fBearer" type="password" placeholder="sk-... or Bearer token" class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 font-mono text-base sm:text-[13px] text-zinc-900 focus:border-indigo-500 focus:outline-hidden" />
         </div>
+        <p id="fOAuthNote" class="hidden rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 t-body-sm text-indigo-900">No token is sent for OAuth. Save &amp; Connect opens the provider's sign-in page; the fields below are optional and only needed when the provider has no dynamic client registration.</p>
         <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <div>
             <label for="fClientId" class="mb-1 block t-label text-zinc-700">OAuth Client ID (optional)</label>

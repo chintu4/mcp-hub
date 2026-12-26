@@ -394,6 +394,19 @@ const MCP_CATALOG = [
     authHint: "Protect tunnel with Bearer token or custom header",
   },
   {
+    slug: "koyeb-mcp",
+    name: "Koyeb MCP",
+    category: "Cloud",
+    publisherType: "community",
+    description:
+      "[Community] Manage Koyeb apps, services, deployments, and logs via the UsefulAPI-hosted Koyeb MCP (third-party host, not affiliated with Koyeb).",
+    defaultUrl: "https://koyeb.usefulapi.io/mcp",
+    transport: "streamable-http",
+    authType: "oauth",
+    authHint:
+      "Sign in with your Koyeb API key through OAuth at koyeb.usefulapi.io (this endpoint rejects an Authorization header with 401, so do not paste a key into the Bearer field). Prefer an API key? The official @koyeb/mcp-server is self-hosted over stdio with KOYEB_TOKEN: switch this entry to Bearer Token and point the URL at your own HTTPS bridge.",
+  },
+  {
     slug: "github-remote-mcp",
     name: "GitHub MCP",
     category: "Developer",

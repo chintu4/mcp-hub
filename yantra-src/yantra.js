@@ -33,6 +33,7 @@
       { slug: 'netlify-mcp', name: 'Netlify MCP', category: 'Cloud', description: '[Official] Create, deploy, and manage Netlify sites, builds, and environment variables.', defaultUrl: 'https://netlify-mcp.netlify.app/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'render-mcp', name: 'Render MCP', category: 'Cloud', description: '[Official] Deploy and inspect Render web services, databases, and logs.', defaultUrl: 'https://mcp.render.com/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'heroku-mcp', name: 'Heroku MCP', category: 'Cloud', description: '[Official] Manage Heroku apps, dynos, add-ons, and release logs.', defaultUrl: 'https://mcp.heroku.com/mcp', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'koyeb-mcp', name: 'Koyeb MCP', category: 'Cloud', description: '[Community] Manage Koyeb apps, services, deployments, and logs via the UsefulAPI-hosted Koyeb MCP (third-party host, not affiliated with Koyeb).', defaultUrl: 'https://koyeb.usefulapi.io/mcp', transport: 'streamable-http', authType: 'oauth', authHint: 'Sign in with your Koyeb API key through OAuth at koyeb.usefulapi.io (this endpoint rejects an Authorization header with 401, so do not paste a key into the Bearer field). Prefer an API key? The official @koyeb/mcp-server is self-hosted over stdio with KOYEB_TOKEN: switch this entry to Bearer Token and point the URL at your own HTTPS bridge.' },
       { slug: 'microsoft-entra-mcp', name: 'Microsoft Enterprise MCP', category: 'Cloud', description: '[Official] Query Microsoft Entra security posture, access governance, and audit telemetry via Graph API.', defaultUrl: 'https://mcp.svc.cloud.microsoft/enterprise', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'aws-mcp-bridge', name: 'AWS MCP (Bridge)', category: 'Cloud', description: '[Official / Bridge] Expose awslabs.aws-api-mcp-server or Bedrock KB Retrieval over HTTPS via supergateway.', defaultUrl: 'https://your-aws-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
       { slug: 'azure-mcp-bridge', name: 'Azure MCP (Bridge)', category: 'Cloud', description: '[Official / Bridge] Expose Microsoft @azure/mcp (Storage, Cosmos DB, AKS, Azure CLI) over HTTPS via supergateway.', defaultUrl: 'https://your-azure-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
@@ -1243,9 +1244,57 @@
       const s = servers.find((x) => x.id === id);
       if (!s) return;
       selectedServerId = id;
+      const wasConnected = s.status === 'connected';
       s.status = 'connecting';
       s.lastError = '';
       render();
+
+      // An OAuth server with no token yet cannot be connected by a plain
+      // connect call: hand it to the worker's generic MCP OAuth flow
+      // (RFC 9728/8414 discovery, dynamic client registration, PKCE), which
+      // redirects back to /yantra?mcp_oauth_connected=<name>. A server that
+      // already holds credentials server-side (hasCredentials) or is already
+      // connected re-connects through the normal path below.
+      const hasToken = Boolean(String(s.bearerToken || '').trim());
+      const authorizedElsewhere = Boolean(s.hasCredentials) || wasConnected;
+      if (s.authType === 'oauth' && !hasToken && !authorizedElsewhere) {
+        try {
+          const res = await fetch(`${API_PREFIX}/oauth/mcp/start`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+              url: s.url,
+              name: s.name,
+              slug: s.slug,
+              serverId: s.id,
+              transport: s.transport,
+              ...(s.clientId ? { clientId: s.clientId } : {}),
+              ...(s.clientSecret ? { clientSecret: s.clientSecret } : {})
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.authorizeUrl) {
+            // Leaving the page: do not leave a stuck "connecting" in local
+            // state if the user comes back with the browser Back button.
+            s.status = 'disconnected';
+            saveState();
+            window.location.href = data.authorizeUrl;
+            return;
+          }
+          if (data.loginUrl) {
+            window.location.href = data.loginUrl;
+            return;
+          }
+          throw new Error(data.error || 'OAuth start failed');
+        } catch (err) {
+          s.status = 'error';
+          s.lastError = err.message || String(err);
+        }
+        saveState();
+        render();
+        return;
+      }
 
       try {
         const res = await fetch(API_BASE, {
@@ -1559,7 +1608,11 @@
 
     function toggleBearerInput() {
       const v = document.getElementById('fAuthType').value;
-      document.getElementById('fBearerWrap').classList.toggle('hidden', v !== 'bearer');
+      // The client-id/secret pair serves both modes, so the wrapper shows for
+      // bearer and oauth alike; only the token field is bearer-only.
+      document.getElementById('fBearerWrap').classList.toggle('hidden', v === 'none');
+      document.getElementById('fBearerField').classList.toggle('hidden', v !== 'bearer');
+      document.getElementById('fOAuthNote').classList.toggle('hidden', v !== 'oauth');
     }
 
     async function saveServer() {
@@ -3035,6 +3088,8 @@
       const gsl = params.get('gslides_connected');
       const gm = params.get('gmail_connected');
       const oauthErr = params.get('auth_error');
+      const mcpOAuthConnected = params.get('mcp_oauth_connected');
+      const mcpOAuthErr = params.get('mcp_oauth_error');
       if (gh) showBanner(`GitHub (@${gh}) connected to Vidhak Yantra.`);
       else if (gf) showBanner(`Google Forms (${gf}) connected to Vidhak Yantra.`);
       else if (gd) showBanner(`Google Docs (${gd}) connected to Vidhak Yantra.`);
@@ -3042,6 +3097,8 @@
       else if (gs) showBanner(`Google Sheets (${gs}) connected to Vidhak Yantra.`);
       else if (gsl) showBanner(`Google Slides (${gsl}) connected to Vidhak Yantra.`);
       else if (gm) showBanner(`Gmail (${gm}) connected to Vidhak Yantra.`);
+      else if (mcpOAuthConnected) showBanner(`${mcpOAuthConnected} connected with OAuth.`);
+      else if (mcpOAuthErr) showBanner(`OAuth connection failed: ${mcpOAuthErr}`, 'error');
       else if (oauthErr) showBanner(`Google authorization failed: ${oauthErr}. Try signing in again from the header.`, 'error');
       loadLocalSkills();
       const promoGw = `${window.location.origin}/yantra/mcp`;
@@ -3052,7 +3109,7 @@
         promoSnippetEl.textContent = JSON.stringify({ mcpServers: { yantra: { url: promoGw } } }, null, 2);
       }
       await initGoogleAuth();
-      const hasOAuthReturn = Boolean(gh || gf || gd || gas || gs || gsl || gm || params.get('blogger_connected') || oauthErr);
+      const hasOAuthReturn = Boolean(gh || gf || gd || gas || gs || gsl || gm || params.get('blogger_connected') || oauthErr || mcpOAuthConnected || mcpOAuthErr);
       let enteredHub = false;
       try { enteredHub = sessionStorage.getItem('yantra_entered_hub') === '1'; } catch {}
       const hasHubHash = window.location.hash === '#mcp-hub';
@@ -3069,6 +3126,10 @@
       });
       const loadedFromCloud = await syncCloudData();
       if (!loadedFromCloud) loadState();
+      if (mcpOAuthConnected) {
+        const oauthSrv = servers.find((x) => x.name === mcpOAuthConnected);
+        if (oauthSrv) selectedServerId = oauthSrv.id;
+      }
       const oauthTargetSlug = gh
         ? 'github-mcp'
         : params.get('blogger_connected')
