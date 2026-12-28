@@ -1190,6 +1190,21 @@ dialog:not([open]) { display: none; }
   flex: 0 0 auto;
   background-color: var(--surface);
 }
+/* The agy CLI command in the MCP Access Tokens dialog. It is ~680px of
+   12px mono at its widest, more than the dialog body holds at any viewport, so
+   as a nowrap flex child it clipped mid-token ("agy mcp add --header \"A" at
+   360) with no sign that it scrolled. It wraps like .client-snippet below and
+   keeps overflow-x for a run with no break opportunity; min-width:0 lets the
+   flex item actually take the width its row leaves it, so the Copy button next
+   to it stays reachable. */
+.token-cmd {
+  min-width: 0;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) transparent;
+}
 .client-snippet {
   margin: 0;
   max-height: 15rem;
