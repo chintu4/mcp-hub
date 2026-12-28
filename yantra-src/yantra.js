@@ -111,6 +111,13 @@
     let selectedCatalogCategory = 'All';
     let catalogExpanded = false;
     let catalogVisibleCount = GRID_PAGE_SIZE;
+    // The last filtered catalog size, read back by the live region that
+    // announces a category change (renderCatalog runs before the announcement).
+    let lastCatalogCount = 0;
+    // Inspector tool list: how many rows the panel shows before "Show all", and
+    // the server whose list the user already asked to see in full.
+    const TOOL_PREVIEW_COUNT = 6;
+    let toolsExpandedFor = null;
     let skillsExpanded = false;
     let skillsVisibleCount = GRID_PAGE_SIZE;
 
@@ -651,6 +658,13 @@
       syncCatalogAddedState();
       document.getElementById('serverCount').textContent = String(servers.length);
       document.getElementById('storageModeLabel').textContent = currentUser && dbConfigured ? 'Synced to your account' : 'Saved in this browser';
+      // Connect all / Disconnect all act on the list: with an empty list they
+      // have nothing to do, so the first screen does not show two dead controls.
+      const bulkActions = document.getElementById('serversBulkActions');
+      if (bulkActions) {
+        bulkActions.classList.toggle('hidden', servers.length === 0);
+        bulkActions.classList.toggle('flex', servers.length > 0);
+      }
       const listEl = document.getElementById('serversList');
       listEl.replaceChildren();
 
@@ -711,7 +725,7 @@
         card.setAttribute('data-selected', isSelected ? 'true' : 'false');
         card.setAttribute('data-server-card', s.id);
         card.innerHTML = `
-          <button type="button" data-flip-server="${sid}" class="card-flip-btn" aria-expanded="false" aria-controls="${backId}" aria-label="More details for ${escapeHtml(s.name)}">
+          <button type="button" data-flip-server="${sid}" class="card-flip-btn" aria-expanded="false" aria-controls="${backId}" aria-label="More details and actions for ${escapeHtml(s.name)}">
             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>
           </button>
           <div class="card-stage">
@@ -730,11 +744,10 @@
               ${s.lastError ? `<p class="mt-1.5 break-words rounded bg-rose-50 px-2 py-1 text-[12px] text-rose-700" title="${escapeHtml(s.lastError)}">${escapeHtml(s.lastError)}</p>` : ''}
               <div class="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-1.5">
                 <span class="t-label tabular-nums text-zinc-500">${toolCountLabel((s.tools || []).length)}</span>
-                <div class="flex flex-wrap items-center justify-end gap-1">
-                  <button type="button" data-edit-server="${sid}" class="btn-ghost">Edit</button>
-                  <button type="button" data-delete-server="${sid}" class="btn-danger-ghost">Remove</button>
-                  <button type="button" data-toggle-server="${sid}" class="btn-secondary">${connectLabel}</button>
-                </div>
+                <!-- Front face: the one action that belongs to the card. Edit and
+                     Remove are not repeated here - they live on the back face
+                     behind the ⋯ flip, which is where the record already is. -->
+                <button type="button" data-toggle-server="${sid}" class="btn-secondary ml-auto">${connectLabel}</button>
               </div>
             </div>
             <div class="card-face card-face-back" data-face="back" id="${backId}">
@@ -894,7 +907,14 @@
               action: '<button type="button" data-action="insp-connect" class="btn-secondary mt-1">Re-check</button>'
             });
       } else {
-        for (const t of filteredTools) {
+        // Progressive disclosure for the tool list: a server that advertises
+        // thirty tools used to render thirty buttons at once. Six rows and a
+        // "Show all N tools" control is the same list, one click away. A search
+        // is never capped - the user asked for those matches.
+        const canCollapse = !toolSearchQuery && filteredTools.length > TOOL_PREVIEW_COUNT;
+        const expanded = toolsExpandedFor === s.id;
+        const shownTools = canCollapse && !expanded ? filteredTools.slice(0, TOOL_PREVIEW_COUNT) : filteredTools;
+        for (const t of shownTools) {
           const active = selectedTool && selectedTool.name === t.name;
           const btn = document.createElement('button');
           btn.type = 'button';
@@ -905,6 +925,20 @@
             <p class="mt-1 line-clamp-2 t-body-sm text-zinc-600">${escapeHtml(t.description || 'No description')}</p>
           `;
           toolsGrid.appendChild(btn);
+        }
+        if (canCollapse) {
+          const toggle = document.createElement('button');
+          toggle.type = 'button';
+          toggle.className = 'btn-secondary w-full';
+          toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+          toggle.textContent = expanded
+            ? `Show fewer tools (first ${TOOL_PREVIEW_COUNT})`
+            : `Show all ${filteredTools.length} tools`;
+          toggle.onclick = () => {
+            toolsExpandedFor = expanded ? null : s.id;
+            renderInspector();
+          };
+          toolsGrid.appendChild(toggle);
         }
       }
 
@@ -1429,6 +1463,52 @@
       catalogExpanded = false;
       catalogVisibleCount = GRID_PAGE_SIZE;
       renderCatalog();
+      announceCatalogFilter();
+    }
+
+    // The category filter is a <select>: choosing an option swaps the grid but
+    // says nothing to a screen reader, so the result is written into a polite
+    // live region. The text is the same fact the visible count shows.
+    function announceCatalogFilter() {
+      const el = document.getElementById('catalogFilterStatus');
+      if (!el) return;
+      const scope = selectedCatalogCategory === 'All' ? 'all categories' : selectedCatalogCategory;
+      const query = catalogSearchQuery ? ` matching \u201c${catalogSearchQuery}\u201d` : '';
+      el.textContent = `${lastCatalogCount} connector${lastCatalogCount === 1 ? '' : 's'} in ${scope}${query}.`;
+    }
+
+    function catalogCountFor(cat) {
+      return cat === 'All' ? CATALOG.length : CATALOG.filter((c) => c.category === cat).length;
+    }
+
+    // Twelve category chips wrapped to four rows at 360px. One <select> carries
+    // the same options in a single row at every width, with the count in each
+    // option so the list reads without being opened. The select is built once
+    // and re-labelled only when the catalog itself changes, so a re-render never
+    // drops the focus ring off the control the user is holding.
+    function renderCategoryFilter(catsEl, categories) {
+      let sel = catsEl.querySelector('#catalogCategorySelect');
+      if (!sel) {
+        sel = document.createElement('select');
+        sel.id = 'catalogCategorySelect';
+        sel.name = 'catalogCategory';
+        sel.className = 'filter-select';
+        sel.addEventListener('change', () => setCatalogCategory(sel.value));
+        catsEl.appendChild(sel);
+      }
+      if (!categories.includes(selectedCatalogCategory)) selectedCatalogCategory = 'All';
+      const sig = categories.map((cat) => `${cat}:${catalogCountFor(cat)}`).join('\u0000');
+      if (sel.dataset.sig !== sig) {
+        sel.replaceChildren();
+        for (const cat of categories) {
+          const opt = document.createElement('option');
+          opt.value = cat;
+          opt.textContent = `${cat === 'All' ? 'All categories' : cat} (${catalogCountFor(cat)})`;
+          sel.appendChild(opt);
+        }
+        sel.dataset.sig = sig;
+      }
+      sel.value = selectedCatalogCategory;
     }
 
     async function loadCatalog() {
@@ -1463,7 +1543,9 @@
           : '';
       }
       if (catalogLoading) {
-        catsEl.replaceChildren();
+        // Only the select goes: the fieldset's <label> is static markup and must
+        // survive a reload, otherwise the control loses its name.
+        catsEl.querySelector('#catalogCategorySelect')?.remove();
         countEl.textContent = '\u2026';
         gridEl.setAttribute('aria-busy', 'true');
         gridEl.innerHTML = skeletonCards(6);
@@ -1472,17 +1554,7 @@
       }
       gridEl.removeAttribute('aria-busy');
       const categories = ['All', ...Array.from(new Set(CATALOG.map((c) => c.category)))];
-      catsEl.replaceChildren();
-      for (const cat of categories) {
-        const active = selectedCatalogCategory === cat;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        btn.className = 'chip';
-        btn.textContent = cat;
-        btn.onclick = () => setCatalogCategory(cat);
-        catsEl.appendChild(btn);
-      }
+      renderCategoryFilter(catsEl, categories);
 
       const filtered = CATALOG.filter((item) => {
         const matchCat = selectedCatalogCategory === 'All' || item.category === selectedCatalogCategory;
@@ -1495,6 +1567,7 @@
       });
 
       countEl.textContent = String(filtered.length);
+      lastCatalogCount = filtered.length;
       const grid = gridEl;
       grid.replaceChildren();
       if (!filtered.length) {
@@ -1535,7 +1608,7 @@
             <code class="min-w-0 flex-1 basis-full select-all break-words text-[12px] text-zinc-500 sm:basis-auto" title="${escapeHtml(item.defaultUrl)}">${escapeHtml(item.defaultUrl)}</code>
             ${added
               ? `<button type="button" class="btn-secondary ml-auto shrink-0" disabled aria-disabled="true" aria-label="${escapeHtml(item.name)} is already added">Added</button>`
-              : `<button type="button" data-use-template="${escapeHtml(item.slug)}" class="btn-secondary ml-auto shrink-0" aria-label="Add ${escapeHtml(item.name)}">Add</button>`}
+              : `<button type="button" data-use-template="${escapeHtml(item.slug)}" class="btn-primary ml-auto shrink-0" aria-label="Add ${escapeHtml(item.name)}">Add</button>`}
           </div>
         `;
         hydrateIcon(card, { slug: item.slug, url: item.defaultUrl, iconUrl: item.iconUrl }, i < ICON_EAGER_COUNT);
