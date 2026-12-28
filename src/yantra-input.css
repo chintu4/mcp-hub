@@ -792,6 +792,16 @@ details[open] > summary { background-color: var(--surface-sunken); }
 .btn-secondary[aria-disabled="true"]:hover { background-color: var(--surface-muted); }
 .btn-ghost { background-color: transparent; color: var(--text-muted); }
 .btn-ghost:hover { background-color: var(--surface-sunken); color: var(--text); }
+/* Disconnect all with no servers to act on: same muted-token treatment as a
+   disabled secondary button, so it reads as unavailable in both themes. */
+.btn-ghost:disabled,
+.btn-ghost[aria-disabled="true"] {
+  background-color: transparent;
+  color: var(--text-muted);
+  opacity: 0.55;
+}
+.btn-ghost:disabled:hover,
+.btn-ghost[aria-disabled="true"]:hover { background-color: transparent; color: var(--text-muted); }
 .btn-run { background-color: var(--success-solid); color: var(--text-inverse); }
 .btn-run:hover { filter: brightness(1.1); }
 .btn-danger-ghost { background-color: transparent; color: var(--danger); }
