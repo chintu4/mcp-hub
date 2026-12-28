@@ -187,6 +187,105 @@
         : 'yantra_mcp_servers_v1';
     }
 
+    // --- Request failures ----------------------------------------------------
+    // One place turns a failed request into a sentence the user can act on.
+    // A parser exception ("Unexpected token '<' ... is not valid JSON") says
+    // nothing about which field to fix, so every response body is read as text
+    // and classified first. The class picks the sentence and the next step;
+    // the raw parser, network or stack text never reaches the page.
+    //   auth     - the endpoint answered 401/403: the credential is wrong
+    //   url      - the endpoint answered with a web page: the URL is not MCP
+    //   wrongUrl - the endpoint answered 404/405: the URL is not an endpoint
+    //   network  - no answer in time, offline, DNS or CORS failure
+    //   server   - the endpoint answered 5xx: the service itself is failing
+    const FAILURE_CAUSES = {
+      auth: 'The server rejected the credential.',
+      url: 'That URL returned a web page, not an MCP endpoint.',
+      wrongUrl: 'That URL is not an MCP endpoint.',
+      network: 'The server did not answer in time.',
+      server: 'The server returned an error instead of a response.',
+      unknown: 'The server could not be reached.'
+    };
+    const FAILURE_NEXT_STEPS = {
+      auth: 'Paste a valid token and retry.',
+      url: 'Check the URL and edit it, then retry.',
+      wrongUrl: 'Check the URL and edit it, then retry.',
+      network: 'Check your connection and retry.',
+      server: 'Retry in a moment.',
+      unknown: 'Retry, or edit the URL if it keeps failing.'
+    };
+
+    // `withNextStep: false` is for the places that render their own Retry
+    // button right beside the sentence.
+    function failureSentence(failureClass, { withNextStep = true } = {}) {
+      const key = FAILURE_CAUSES[failureClass] ? failureClass : 'unknown';
+      return withNextStep ? `${FAILURE_CAUSES[key]} ${FAILURE_NEXT_STEPS[key]}` : FAILURE_CAUSES[key];
+    }
+
+    // Reads the body once, as text, so a JSON parse error can never escape to
+    // a caller. `html` marks a body that is a web page rather than the JSON
+    // the caller expected.
+    async function readResponseBody(res) {
+      const text = await res.text().catch(() => '');
+      const trimmed = String(text || '').trim();
+      if (!trimmed) return { data: null, html: false };
+      if (trimmed.startsWith('<')) return { data: null, html: true };
+      try {
+        return { data: JSON.parse(trimmed), html: false };
+      } catch {
+        return { data: null, html: false };
+      }
+    }
+
+    function classifyResponseFailure(res, html) {
+      const status = res ? res.status : 0;
+      if (status === 401 || status === 403) return 'auth';
+      if (html) return 'url';
+      if (status === 404 || status === 405) return 'wrongUrl';
+      if (status >= 500) return 'server';
+      return 'unknown';
+    }
+
+    // Thrown by the call sites below; `failureClass` is what the UI keys off.
+    function failureError(failureClass) {
+      const err = new Error(failureSentence(failureClass));
+      err.failureClass = failureClass;
+      return err;
+    }
+
+    // Any thrown value that reaches the user becomes a sentence, never the
+    // parser, network or stack text the browser produced.
+    function humanFailure(err, { withNextStep = true } = {}) {
+      const options = { withNextStep };
+      if (err?.failureClass) return failureSentence(err.failureClass, options);
+      // fetch() rejected: offline, DNS, CORS, or the deadline below.
+      if (err && (err.isTimeout || err.name === 'AbortError' || err.name === 'TypeError')) {
+        return failureSentence('network', options);
+      }
+      return failureSentence('unknown', options);
+    }
+
+    // fetch() with a deadline, so a server that never answers becomes the
+    // "did not answer in time" class instead of a Connect button that spins
+    // forever.
+    const REQUEST_TIMEOUT_MS = 20000;
+    async function fetchWithDeadline(url, options, timeoutMs = REQUEST_TIMEOUT_MS) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          const timeout = new Error('Request timed out');
+          timeout.isTimeout = true;
+          throw timeout;
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     // --- Theme preference ----------------------------------------------------
     // The page follows prefers-color-scheme until someone picks Light or Dark
     // in the ⋯ menu. That choice lives in localStorage and on <html> as
@@ -831,12 +930,19 @@
       if (statusLine) statusLine.textContent = `${s.status} \u00b7 ${toolCountLabel(s.tools?.length || 0)}`;
 
       const errEl = document.getElementById('inspError');
+      const errTextEl = document.getElementById('inspErrorText');
       if (s.lastError) {
-        errEl.textContent = s.lastError;
+        errTextEl.textContent = s.lastError;
         errEl.classList.remove('hidden');
       } else {
         errEl.classList.add('hidden');
       }
+      // Retry and Edit sit in the error box itself, so the failed server can
+      // be fixed from where the message is read.
+      const errRetryBtn = document.getElementById('inspErrorRetryBtn');
+      if (errRetryBtn) errRetryBtn.onclick = () => connectServer(s.id);
+      const errEditBtn = document.getElementById('inspErrorEditBtn');
+      if (errEditBtn) errEditBtn.onclick = () => openModal(s);
 
       const tools = s.tools || [];
       const resources = s.resources || [];
@@ -1259,7 +1365,7 @@
       const authorizedElsewhere = Boolean(s.hasCredentials) || wasConnected;
       if (s.authType === 'oauth' && !hasToken && !authorizedElsewhere) {
         try {
-          const res = await fetch(`${API_PREFIX}/oauth/mcp/start`, {
+          const res = await fetchWithDeadline(`${API_PREFIX}/oauth/mcp/start`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'same-origin',
@@ -1273,8 +1379,8 @@
               ...(s.clientSecret ? { clientSecret: s.clientSecret } : {})
             })
           });
-          const data = await res.json().catch(() => ({}));
-          if (res.ok && data.authorizeUrl) {
+          const { data, html } = await readResponseBody(res);
+          if (res.ok && data?.authorizeUrl) {
             // Leaving the page: do not leave a stuck "connecting" in local
             // state if the user comes back with the browser Back button.
             s.status = 'disconnected';
@@ -1282,14 +1388,14 @@
             window.location.href = data.authorizeUrl;
             return;
           }
-          if (data.loginUrl) {
+          if (data?.loginUrl) {
             window.location.href = data.loginUrl;
             return;
           }
-          throw new Error(data.error || 'OAuth start failed');
+          throw failureError(classifyResponseFailure(res, html));
         } catch (err) {
           s.status = 'error';
-          s.lastError = err.message || String(err);
+          s.lastError = humanFailure(err);
         }
         saveState();
         render();
@@ -1297,7 +1403,7 @@
       }
 
       try {
-        const res = await fetch(API_BASE, {
+        const res = await fetchWithDeadline(API_BASE, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'same-origin',
@@ -1312,8 +1418,8 @@
             bearerToken: s.bearerToken
           })
         });
-        const data = await res.json();
-        if (!res.ok || !data.ok) throw new Error(data.error || 'Connection failed');
+        const { data, html } = await readResponseBody(res);
+        if (!res.ok || !data?.ok) throw failureError(classifyResponseFailure(res, html));
         s.status = 'connected';
         if (data.resolvedUrl) s.url = data.resolvedUrl;
         s.sessionId = data.sessionId;
@@ -1322,8 +1428,10 @@
         s.resources = data.resources || [];
         s.prompts = data.prompts || [];
       } catch (err) {
+        // The server stays in the list with its sentence and its Connect /
+        // Edit controls, so a failed connect is never a dead end.
         s.status = 'error';
-        s.lastError = err.message || String(err);
+        s.lastError = humanFailure(err);
       }
       saveState();
       render();
@@ -1359,8 +1467,14 @@
       };
       setOutput('Running...', 'idle');
       try {
-        const args = JSON.parse(document.getElementById('runToolArgs').value || '{}');
-        const res = await fetch(API_BASE, {
+        let args;
+        try {
+          args = JSON.parse(document.getElementById('runToolArgs').value || '{}');
+        } catch {
+          setOutput('The tool arguments are not valid. Fix the argument box and run the tool again.', 'error');
+          return;
+        }
+        const res = await fetchWithDeadline(API_BASE, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'same-origin',
@@ -1377,11 +1491,11 @@
             toolArgs: args
           })
         });
-        const data = await res.json();
-        if (!res.ok || !data.ok) throw new Error(data.error || 'Tool call failed');
+        const { data, html } = await readResponseBody(res);
+        if (!res.ok || !data?.ok) throw failureError(classifyResponseFailure(res, html));
         setOutput(JSON.stringify(data.result, null, 2), 'ok');
       } catch (err) {
-        setOutput(`Error: ${err.message || String(err)}`, 'error');
+        setOutput(humanFailure(err), 'error');
       }
     }
 
@@ -1638,6 +1752,9 @@
         clientId: document.getElementById('fClientId').value.trim(),
         clientSecret: document.getElementById('fClientSecret').value.trim(),
         status: 'disconnected',
+        // Editing is a fresh start: the previous failure's sentence no longer
+        // describes the URL and token that were just saved.
+        lastError: '',
         tools: [],
         resources: [],
         prompts: []
@@ -2214,8 +2331,8 @@
       }
       try {
         const res = await fetch(`${API_PREFIX}/skills/directory?q=${encodeURIComponent(skillsShQuery)}&limit=${nextLimit}`, { cache: 'no-store' });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) throw new Error(data.error || 'Search failed');
+        const { data, html } = await readResponseBody(res);
+        if (!res.ok || !data?.ok) throw failureError(classifyResponseFailure(res, html));
         skillsShResults = Array.isArray(data.skills) ? data.skills : [];
         skillsShHasMoreRemote = skillsShResults.length >= nextLimit && nextLimit < SKILLS_SH_MAX_LIMIT;
         skillsShLoadingMore = false;
@@ -2223,14 +2340,13 @@
         skillsShFailed = false;
         errEl.classList.add('hidden');
         renderSkillsShGrid();
-      } catch (err) {
+      } catch {
         skillsShLoadingMore = false;
         skillsShLoading = false;
         if (append) {
           // Keep the results already on screen; surface the failure inline.
           skillsShFailed = false;
           errEl.innerHTML = `Could not load more skills. <button type="button" data-action="retry-skillssh" class="underline">Retry</button>`;
-          errEl.title = err.message || String(err);
           errEl.classList.remove('hidden');
         } else {
           skillsShFailed = true;
@@ -2249,9 +2365,56 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ source: entry.source, skillId: entry.skillId })
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok || !data.skill) throw new Error(data.error || 'Failed to load SKILL.md');
+      const { data, html } = await readResponseBody(res);
+      if (!res.ok || !data?.ok || !data.skill) throw failureError(classifyResponseFailure(res, html));
       return data.skill;
+    }
+
+    // The shared error line under the skills.sh grid: one sentence for the
+    // failure class, plus a Retry that repeats the exact request that failed,
+    // so a preview or an add that fails is not a dead end.
+    function showSkillsShError(err, retryAction, entry) {
+      const errEl = document.getElementById('skillsShError');
+      const message = humanFailure(err, { withNextStep: false });
+      errEl.innerHTML = `<span>${escapeHtml(message)}</span> <button type="button" data-action="${retryAction}" data-preview-id="${escapeHtml(entry.id)}" class="underline">Retry</button>`;
+      errEl.classList.remove('hidden');
+    }
+
+    function previewSkillsShEntry(entry, triggerBtn) {
+      const errEl = document.getElementById('skillsShError');
+      errEl.classList.add('hidden');
+      if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = 'Loading...'; }
+      loadSkillsShFull(entry).then((loaded) => {
+        previewedSkillsSh = loaded;
+        document.getElementById('skillPreviewTitle').textContent = loaded.name;
+        document.getElementById('skillPreviewSource').textContent = loaded.source;
+        document.getElementById('skillPreviewRawLink').href = loaded.rawUrl;
+        const descEl = document.getElementById('skillPreviewDesc');
+        if (loaded.description) {
+          descEl.textContent = loaded.description;
+          descEl.classList.remove('hidden');
+        } else {
+          descEl.classList.add('hidden');
+        }
+        document.getElementById('skillPreviewBody').textContent = loaded.markdown;
+        openDialog(document.getElementById('skillPreviewModal'), triggerBtn);
+      }).catch((err) => {
+        showSkillsShError(err, 'retry-skillssh-preview', entry);
+      }).finally(() => {
+        if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = 'Preview'; }
+      });
+    }
+
+    function addSkillsShEntry(entry, triggerBtn) {
+      const errEl = document.getElementById('skillsShError');
+      errEl.classList.add('hidden');
+      if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = 'Adding...'; }
+      loadSkillsShFull(entry)
+        .then((loaded) => saveLoadedSkillsShToYantra(loaded))
+        .catch((err) => showSkillsShError(err, 'retry-skillssh-add', entry))
+        .finally(() => {
+          if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = 'Add to Yantra'; }
+        });
     }
 
     async function saveLoadedSkillsShToYantra(loaded) {
@@ -2852,45 +3015,14 @@
       const prevBtn = e.target.closest('[data-skillssh-preview]');
       if (prevBtn) {
         const entry = skillsShResults.find((x) => x.id === prevBtn.getAttribute('data-skillssh-preview'));
-        if (entry) {
-          prevBtn.textContent = 'Loading...';
-          loadSkillsShFull(entry).then((loaded) => {
-            previewedSkillsSh = loaded;
-            document.getElementById('skillPreviewTitle').textContent = loaded.name;
-            document.getElementById('skillPreviewSource').textContent = loaded.source;
-            document.getElementById('skillPreviewRawLink').href = loaded.rawUrl;
-            const descEl = document.getElementById('skillPreviewDesc');
-            if (loaded.description) {
-              descEl.textContent = loaded.description;
-              descEl.classList.remove('hidden');
-            } else {
-              descEl.classList.add('hidden');
-            }
-            document.getElementById('skillPreviewBody').textContent = loaded.markdown;
-            openDialog(document.getElementById('skillPreviewModal'), prevBtn);
-          }).catch((err) => {
-            const errEl = document.getElementById('skillsShError');
-            errEl.textContent = err.message || String(err);
-            errEl.classList.remove('hidden');
-          }).finally(() => { prevBtn.textContent = 'Preview'; });
-        }
+        if (entry) previewSkillsShEntry(entry, prevBtn);
         return;
       }
 
       const addShBtn = e.target.closest('[data-skillssh-add]');
       if (addShBtn) {
         const entry = skillsShResults.find((x) => x.id === addShBtn.getAttribute('data-skillssh-add'));
-        if (entry) {
-          addShBtn.textContent = 'Adding...';
-          loadSkillsShFull(entry)
-            .then((loaded) => saveLoadedSkillsShToYantra(loaded))
-            .catch((err) => {
-              const errEl = document.getElementById('skillsShError');
-              errEl.textContent = err.message || String(err);
-              errEl.classList.remove('hidden');
-            })
-            .finally(() => { addShBtn.textContent = 'Add to Yantra'; });
-        }
+        if (entry) addSkillsShEntry(entry, addShBtn);
         return;
       }
 
@@ -2973,6 +3105,16 @@
       }
       if (action === 'retry-skillssh') {
         searchSkillsShDir(skillsShQuery, GRID_PAGE_SIZE);
+        return;
+      }
+      if (action === 'retry-skillssh-preview') {
+        const entry = skillsShResults.find((x) => x.id === actionBtn.getAttribute('data-preview-id'));
+        if (entry) previewSkillsShEntry(entry, document.querySelector(`[data-skillssh-preview="${entry.id}"]`));
+        return;
+      }
+      if (action === 'retry-skillssh-add') {
+        const entry = skillsShResults.find((x) => x.id === actionBtn.getAttribute('data-preview-id'));
+        if (entry) addSkillsShEntry(entry, document.querySelector(`[data-skillssh-add="${entry.id}"]`));
         return;
       }
       if (action === 'clear-catalog-filter') {
