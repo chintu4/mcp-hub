@@ -1559,14 +1559,37 @@
       { slug: 'github-remote-mcp', path: 'github', label: 'GitHub', hosts: ['api.githubcopilot.com'] }
     ];
 
+    // The host a server URL points at, lowercased, without scheme, port or
+    // path. A value that is not a parseable URL still yields its leading
+    // host-ish token, so a bare "sheets.googleapis.com/v4" matches too.
+    function urlHost(raw) {
+      const u = String(raw || '').trim().toLowerCase();
+      if (!u) return '';
+      try {
+        return new URL(u).hostname;
+      } catch {}
+      const bare = u.replace(/^[a-z][a-z0-9+.-]*:\/\//, '').split(/[/?#]/)[0];
+      return bare.split('@').pop().split(':')[0];
+    }
+
     function oauthServiceFor(s) {
       const slug = String(s?.slug || '').toLowerCase();
-      const url = String(s?.url || '').toLowerCase();
       for (const route of OAUTH_SERVICE_ROUTES) if (slug && slug === route.slug) return route;
+      // Host matching is what lets a server added by hand - no slug at all, or
+      // a slug the catalog never used - still reach its service's login route.
+      const host = urlHost(s?.url);
+      if (!host) return null;
       for (const route of OAUTH_SERVICE_ROUTES) {
-        if (url && route.hosts.some((h) => url.includes(h))) return route;
+        if (route.hosts.some((h) => host === h || host.endsWith(`.${h}`))) return route;
       }
       return null;
+    }
+
+    // A server whose service has a real login route on the worker, and that the
+    // caller has not asked to connect quietly (a return from consent).
+    function serviceLoginRouteFor(s, opts = {}) {
+      if (!s || s.authType === 'none' || opts.skipOAuthRedirect) return null;
+      return oauthServiceFor(s);
     }
 
     function oauthLoginUrl(servicePath) {
@@ -1601,11 +1624,19 @@
       // the browser there so Google's consent screen opens. A no-auth server
       // (A2) is never sent here, and a server that already holds credentials
       // reconnects through the normal path below.
-      const oauthRoute = oauthServiceFor(s);
-      if (oauthRoute && s.authType !== 'none' && !hasToken && !authorizedElsewhere && !opts.skipOAuthRedirect) {
+      const serviceLogin = serviceLoginRouteFor(s, opts);
+      // The per-service login route is the only flow that can mint a token for
+      // these services: Google's endpoints publish no MCP OAuth metadata, so
+      // the generic flow can only answer with a sentence about metadata the
+      // user cannot act on. Every failed attempt below therefore falls back to
+      // the login route rather than that sentence.
+      const fallBackToServiceLogin = () => {
         s.status = 'disconnected';
         saveState();
-        startOAuthLogin(oauthRoute);
+        startOAuthLogin(serviceLogin);
+      };
+      if (serviceLogin && !hasToken && !authorizedElsewhere) {
+        fallBackToServiceLogin();
         return;
       }
 
@@ -1638,8 +1669,19 @@
             window.location.href = data.loginUrl;
             return;
           }
+          // Discovery failed (the host advertises no RFC 9728/8414 document)
+          // or the start call was rejected: a service with its own login route
+          // gets that route, not the metadata sentence.
+          if (serviceLogin) {
+            fallBackToServiceLogin();
+            return;
+          }
           throw failureError(classifyResponseFailure(res, html));
         } catch (err) {
+          if (serviceLogin) {
+            fallBackToServiceLogin();
+            return;
+          }
           s.status = 'error';
           s.lastError = humanFailure(err);
         }
@@ -1674,6 +1716,13 @@
         s.resources = data.resources || [];
         s.prompts = data.prompts || [];
       } catch (err) {
+        // A pasted token, or a credential the worker already held, can be
+        // stale: for a service with its own login route, re-consent is the one
+        // action that fixes it, so go there instead of reporting a failure.
+        if (serviceLogin) {
+          fallBackToServiceLogin();
+          return;
+        }
         // The server stays in the list with its sentence and its Connect /
         // Edit controls, so a failed connect is never a dead end.
         s.status = 'error';
