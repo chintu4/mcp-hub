@@ -234,6 +234,83 @@
         .replace(/"/g, '&quot;');
     }
 
+    // --- Bulk server actions --------------------------------------------------
+    // Connect all / Disconnect all are never silent: every click ends in a
+    // banner naming what happened, and with no servers at all both buttons are
+    // disabled and say why instead of swallowing the click.
+    const BULK_EMPTY_REASON = 'Add a server first: there are no servers to connect or disconnect.';
+
+    function serverNoun(count) {
+      return `${count} server${count === 1 ? '' : 's'}`;
+    }
+
+    function updateBulkActions() {
+      const empty = servers.length === 0;
+      const hintEl = document.getElementById('bulkActionsHint');
+      if (hintEl) {
+        hintEl.textContent = empty ? BULK_EMPTY_REASON : '';
+        hintEl.classList.toggle('hidden', !empty);
+      }
+      for (const action of ['connect-all', 'disconnect-all']) {
+        const btn = document.querySelector(`[data-action="${action}"]`);
+        if (!btn) continue;
+        btn.disabled = empty;
+        if (empty) {
+          btn.title = BULK_EMPTY_REASON;
+          btn.setAttribute('aria-describedby', 'bulkActionsHint');
+        } else {
+          btn.removeAttribute('title');
+          btn.removeAttribute('aria-describedby');
+        }
+      }
+    }
+
+    async function connectAllServers() {
+      if (!servers.length) {
+        showBanner(BULK_EMPTY_REASON, 'info');
+        return;
+      }
+      const targets = servers.filter((s) => s.status !== 'connected');
+      if (!targets.length) {
+        showBanner(`All ${serverNoun(servers.length)} already connected.`, 'info');
+        return;
+      }
+      await Promise.all(targets.map((s) => connectServer(s.id).catch(() => {})));
+      const connected = targets.filter((s) => s.status === 'connected').length;
+      const failed = targets.filter((s) => s.status === 'error').length;
+      const awaiting = targets.length - connected - failed;
+      if (connected === targets.length) {
+        showBanner(`Connected ${serverNoun(connected)}.`);
+      } else if (failed) {
+        showBanner(
+          `Connected ${connected} of ${targets.length} servers. ${serverNoun(failed)} failed: open the server card for the reason.`,
+          'error'
+        );
+      } else if (connected) {
+        showBanner(`Connected ${serverNoun(connected)}. ${serverNoun(awaiting)} awaiting sign-in.`, 'info');
+      } else {
+        showBanner(`Sign in to finish connecting ${serverNoun(awaiting)}.`, 'info');
+      }
+    }
+
+    function disconnectAllServers() {
+      const connected = servers.filter((s) => s.status === 'connected');
+      if (!connected.length) {
+        showBanner(
+          servers.length ? 'No servers are connected, so nothing was disconnected.' : BULK_EMPTY_REASON,
+          'info'
+        );
+        return;
+      }
+      for (const s of connected) {
+        s.status = 'disconnected';
+        s.sessionId = undefined;
+      }
+      saveState();
+      render();
+      showBanner(`Disconnected ${serverNoun(connected.length)}.`);
+    }
+
     // --- Status banner -------------------------------------------------------
     // Three severities: success/info announce politely and clear themselves,
     // errors are announced assertively and stay until the user dismisses them.
@@ -254,11 +331,13 @@
       const textEl = document.getElementById('statusBannerText');
       if (!el || !textEl) return;
       const variant = tone === 'error' ? 'error' : tone === 'info' ? 'info' : 'success';
-      textEl.textContent = msg;
+      // Reveal the live region before writing the message: a region that is
+      // still display:none when its text changes is not announced.
       el.classList.remove('hidden', ...BANNER_TONE_CLASSES);
       el.classList.add(`banner--${variant}`);
       el.setAttribute('role', variant === 'error' ? 'alert' : 'status');
       el.setAttribute('aria-live', variant === 'error' ? 'assertive' : 'polite');
+      textEl.textContent = msg;
       if (bannerTimer) {
         clearTimeout(bannerTimer);
         bannerTimer = null;
@@ -693,6 +772,7 @@
       syncCatalogAddedState();
       document.getElementById('serverCount').textContent = String(servers.length);
       document.getElementById('storageModeLabel').textContent = currentUser && dbConfigured ? 'Synced to your account' : 'Saved in this browser';
+      updateBulkActions();
       const listEl = document.getElementById('serversList');
       listEl.replaceChildren();
 
@@ -747,7 +827,9 @@
         const isSelected = s.id === selectedServerId;
         const sid = escapeHtml(s.id);
         const backId = `srv-back-${String(s.id).replace(/[^A-Za-z0-9_-]/g, '-')}`;
-        const connectLabel = s.status === 'connected' ? 'Disconnect' : 'Connect';
+        const connecting = s.status === 'connecting';
+        const connectLabel = connecting ? 'Connecting\u2026' : s.status === 'connected' ? 'Disconnect' : 'Connect';
+        const connectAttrs = connecting ? ' disabled aria-busy="true"' : '';
         const card = document.createElement('article');
         card.className = 'server-card p-2.5';
         card.setAttribute('data-selected', isSelected ? 'true' : 'false');
@@ -775,7 +857,7 @@
                 <div class="flex flex-wrap items-center justify-end gap-1">
                   <button type="button" data-edit-server="${sid}" class="btn-ghost">Edit</button>
                   <button type="button" data-delete-server="${sid}" class="btn-danger-ghost">Remove</button>
-                  <button type="button" data-toggle-server="${sid}" class="btn-secondary">${connectLabel}</button>
+                  <button type="button" data-toggle-server="${sid}" class="btn-secondary"${connectAttrs}>${connectLabel}</button>
                 </div>
               </div>
             </div>
@@ -810,7 +892,7 @@
                 <button type="button" data-flip-back="${sid}" class="btn-secondary">Back</button>
                 <button type="button" data-edit-server="${sid}" class="btn-ghost">Edit</button>
                 <button type="button" data-delete-server="${sid}" class="btn-danger-ghost">Remove</button>
-                <button type="button" data-toggle-server="${sid}" class="btn-secondary">${connectLabel}</button>
+                <button type="button" data-toggle-server="${sid}" class="btn-secondary"${connectAttrs}>${connectLabel}</button>
               </div>
             </div>
           </div>
@@ -865,7 +947,9 @@
       metaEl.title = meta;
 
       const connBtn = document.getElementById('inspConnectBtn');
-      connBtn.textContent = s.status === 'connected' ? 'Reconnect' : 'Connect';
+      const connecting = s.status === 'connecting';
+      connBtn.textContent = connecting ? 'Connecting\u2026' : s.status === 'connected' ? 'Reconnect' : 'Connect';
+      connBtn.disabled = connecting;
       connBtn.onclick = () => connectServer(s.id);
       document.getElementById('inspDeleteBtn').onclick = () => requestDeleteServer(s.id);
 
@@ -3193,18 +3277,8 @@
       else if (action === 'save-server') saveServer();
       else if (action === 'logout-google') logoutGoogle();
       else if (action === 'dismiss-banner') hideBanner();
-      else if (action === 'connect-all') {
-        Promise.all(servers.filter((s) => s.status !== 'connected').map((s) => connectServer(s.id)));
-      } else if (action === 'disconnect-all') {
-        for (const s of servers) {
-          if (s.status === 'connected') {
-            s.status = 'disconnected';
-            s.sessionId = undefined;
-          }
-        }
-        saveState();
-        render();
-      }
+      else if (action === 'connect-all') connectAllServers();
+      else if (action === 'disconnect-all') disconnectAllServers();
     });
 
     (async () => {
