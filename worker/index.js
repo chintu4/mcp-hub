@@ -8,6 +8,18 @@ import {
 const PROTOCOL_VERSION = "2025-03-26";
 const DEFAULT_PAGES_ORIGIN = "https://vidhak-yantra.pages.dev";
 
+// Content-Security-Policy for the static Yantra page (public/index.html).
+// script-src carries the sha256 of the page's one inline script; the build
+// (scripts/build-yantra.mjs) rewrites the YANTRA_PAGE_CSP line so the hash
+// always matches the HTML that ships with it. public/_headers carries the
+// same policy for the Cloudflare Pages response.
+const YANTRA_PAGE_CSP =
+  "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-EfG+h+eg4TFJImR9rZyBTx4WbrrAZEqpZ7wAQUCgLHE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google.com https://*.gstatic.com; font-src 'self'; connect-src 'self'; manifest-src 'self'";
+// The pricing page the worker renders itself: inline <style> only, no script
+// (its JSON-LD block is data, not executable).
+const YANTRA_PRICING_CSP =
+  "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'";
+
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
@@ -808,7 +820,7 @@ const MCP_CATALOG = [
     defaultUrl: "https://slides.googleapis.com/v1",
     transport: "streamable-http",
     authType: "bearer",
-    authHint: "Connect via Google OAuth in Yantra (/yantra/api/oauth/gslides/login)",
+    authHint: "Connect via Google OAuth in Yantra (/api/oauth/gslides/login)",
   },
   {
     slug: "wikimedia-commons-mcp",
@@ -11229,10 +11241,12 @@ export default {
         headers: {
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "no-store",
-          "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+          "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
           "X-Content-Type-Options": "nosniff",
           "X-Frame-Options": "DENY",
           "Referrer-Policy": "strict-origin-when-cross-origin",
+          "Content-Security-Policy": YANTRA_PRICING_CSP,
+          "Cross-Origin-Opener-Policy": "same-origin",
         },
       });
     }
@@ -11251,10 +11265,16 @@ export default {
     });
     const outHeaders = new Headers(upstream.headers);
     outHeaders.delete("Content-Length");
-    outHeaders.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    outHeaders.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
     outHeaders.set("X-Content-Type-Options", "nosniff");
     outHeaders.set("X-Frame-Options", "DENY");
     outHeaders.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    outHeaders.set("Cross-Origin-Opener-Policy", "same-origin");
+    // Only documents carry a policy: a CSP on a script or image response has
+    // nothing to enforce, and the page CSP only matches the page's own HTML.
+    if ((outHeaders.get("Content-Type") || "").includes("text/html")) {
+      outHeaders.set("Content-Security-Policy", YANTRA_PAGE_CSP);
+    }
     return new Response(upstream.body, {
       status: upstream.status,
       headers: outHeaders,

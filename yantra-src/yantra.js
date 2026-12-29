@@ -123,6 +123,51 @@
     let skillsShFailed = false;
     const gridObservers = new Map();
 
+    // The route is also chosen by the pre-paint script in index.html (see the
+    // data-route rules in src/yantra-input.css). Both must agree: the script
+    // paints the right view on the first frame, this keeps the DOM in step
+    // afterwards.
+    function setHubRoute(inHub) {
+      document.documentElement.dataset.route = inHub ? 'hub' : '';
+      document.getElementById('promoLanding')?.classList.toggle('hidden', inHub);
+      document.getElementById('hubApp')?.classList.toggle('hidden', !inHub);
+      // The page h1 lives in whichever <main> is on screen (see placePageTitle).
+      if (typeof placePageTitle === 'function') placePageTitle();
+    }
+
+    // Work that is not needed for the first screen runs in an idle slot, so it
+    // does not hold the main thread while the page is still painting. The
+    // timeout keeps it from waiting forever behind continuous input.
+    function whenIdle(fn) {
+      if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => fn(), { timeout: 1500 });
+      else window.setTimeout(fn, 16);
+    }
+
+    // Cards are appended in small batches with a yield between them. A "Show
+    // all" list is 30+ cards, and building them in one task is what turns that
+    // click into a long task. The first batch is synchronous, so a six-card
+    // page (the default) is still complete when the render returns. A newer
+    // render of the same container cancels the batch in flight.
+    const CARD_CHUNK = 6;
+    const cardRenderTokens = new WeakMap();
+    function appendCardsChunked(container, items, buildCard) {
+      const token = (cardRenderTokens.get(container) || 0) + 1;
+      cardRenderTokens.set(container, token);
+      let i = 0;
+      const step = () => {
+        if (cardRenderTokens.get(container) !== token) return;
+        const frag = document.createDocumentFragment();
+        const end = Math.min(i + CARD_CHUNK, items.length);
+        for (; i < end; i++) {
+          const card = buildCard(items[i], i);
+          if (card) frag.appendChild(card);
+        }
+        container.appendChild(frag);
+        if (i < items.length) whenIdle(step);
+      };
+      step();
+    }
+
     function attachLazyPaginationObserver(sentinelEl, shouldObserve, onIntersect) {
       const prev = gridObservers.get(sentinelEl);
       if (prev) {
@@ -1253,8 +1298,7 @@
       }
       const limit = skillsExpanded ? Math.min(skillsVisibleCount, skills.length) : Math.min(GRID_PAGE_SIZE, skills.length);
       const slice = skills.slice(0, limit);
-      for (let i = 0; i < slice.length; i++) {
-        const sk = slice[i];
+      const buildSkillCard = (sk, i) => {
         const card = document.createElement('article');
         card.className = `flex min-w-0 flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3 shadow-xs sm:p-4 ${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
         const tagsHtml = (!sk.attachedMcps?.length)
@@ -1282,8 +1326,9 @@
             <button type="button" data-delete-skill="${escapeHtml(sk.id)}" aria-label="Remove skill ${escapeHtml(sk.name)}" class="btn-danger-ghost">Remove</button>
           </div>
         `;
-        grid.appendChild(card);
-      }
+        return card;
+      };
+      appendCardsChunked(grid, slice, buildSkillCard);
       renderGridPagination('skillsPagination', {
         total: skills.length,
         visible: slice.length,
@@ -1789,8 +1834,7 @@
       }
       const limit = catalogExpanded ? Math.min(catalogVisibleCount, filtered.length) : Math.min(GRID_PAGE_SIZE, filtered.length);
       const slice = filtered.slice(0, limit);
-      for (let i = 0; i < slice.length; i++) {
-        const item = slice[i];
+      const buildCatalogCard = (item, i) => {
         const added = isCatalogItemAdded(item);
         const card = document.createElement('article');
         card.className = `flex min-w-0 flex-col justify-between gap-2.5 rounded-xl border border-zinc-200 bg-white p-3 shadow-xs transition hover:border-zinc-300 sm:gap-3 sm:p-4 ${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
@@ -1817,9 +1861,12 @@
               : `<button type="button" data-use-template="${escapeHtml(item.slug)}" class="btn-secondary ml-auto shrink-0" aria-label="Add ${escapeHtml(item.name)}">Add</button>`}
           </div>
         `;
-        hydrateIcon(card, { slug: item.slug, url: item.defaultUrl, iconUrl: item.iconUrl }, i < ICON_EAGER_COUNT);
-        grid.appendChild(card);
-      }
+        // Catalog cards sit below the first screen, so none of their icons is
+        // worth a request before the card is scrolled near.
+        hydrateIcon(card, { slug: item.slug, url: item.defaultUrl, iconUrl: item.iconUrl }, false);
+        return card;
+      };
+      appendCardsChunked(grid, slice, buildCatalogCard);
       renderGridPagination('catalogPagination', {
         total: filtered.length,
         visible: slice.length,
@@ -2435,8 +2482,7 @@
         renderGridPagination('skillsShPagination', { total: 0, visible: 0, expanded: false, showAllLabel: '', loadMoreLabel: '', onExpand: () => {}, onLoadMore: () => {}, onCollapse: () => {} });
         return;
       }
-      for (let i = 0; i < slice.length; i++) {
-        const item = slice[i];
+      const buildSkillShCard = (item, i) => {
         const card = document.createElement('article');
         card.className = `flex min-w-0 flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3 shadow-xs sm:p-4 ${i >= GRID_PAGE_SIZE ? ' deferred-card' : ''}`;
         card.innerHTML = `
@@ -2456,8 +2502,9 @@
             <button type="button" data-skillssh-add="${escapeHtml(item.id)}" class="btn-primary">Add</button>
           </div>
         `;
-        grid.appendChild(card);
-      }
+        return card;
+      };
+      appendCardsChunked(grid, slice, buildSkillShCard);
       renderGridPagination('skillsShPagination', {
         total: skillsShResults.length,
         visible: slice.length,
@@ -3337,9 +3384,7 @@
       }
       if (action === 'enter-hub') {
         try { sessionStorage.setItem('yantra_entered_hub', '1'); } catch {}
-        document.getElementById('promoLanding')?.classList.add('hidden');
-        document.getElementById('hubApp')?.classList.remove('hidden');
-        placePageTitle();
+        setHubRoute(true);
         if (window.location.hash !== '#mcp-hub') {
           history.replaceState(null, '', `${window.location.pathname}${window.location.search}#mcp-hub`);
         }
@@ -3347,9 +3392,7 @@
       }
       if (action === 'show-landing') {
         try { sessionStorage.removeItem('yantra_entered_hub'); } catch {}
-        document.getElementById('hubApp')?.classList.add('hidden');
-        document.getElementById('promoLanding')?.classList.remove('hidden');
-        placePageTitle();
+        setHubRoute(false);
         if (window.location.hash === '#mcp-hub') {
           history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
         }
@@ -3486,17 +3529,11 @@
       let enteredHub = false;
       try { enteredHub = sessionStorage.getItem('yantra_entered_hub') === '1'; } catch {}
       const hasHubHash = window.location.hash === '#mcp-hub';
-      if (currentUser || hasOAuthReturn || enteredHub || hasHubHash) {
-        document.getElementById('promoLanding')?.classList.add('hidden');
-        document.getElementById('hubApp')?.classList.remove('hidden');
-      }
-      placePageTitle();
+      if (currentUser || hasOAuthReturn || enteredHub || hasHubHash) setHubRoute(true);
       window.addEventListener('hashchange', () => {
         if (window.location.hash === '#mcp-hub') {
           try { sessionStorage.setItem('yantra_entered_hub', '1'); } catch {}
-          document.getElementById('promoLanding')?.classList.add('hidden');
-          document.getElementById('hubApp')?.classList.remove('hidden');
-          placePageTitle();
+          setHubRoute(true);
         }
       });
       const loadedFromCloud = await syncCloudData();
@@ -3519,10 +3556,14 @@
           }
         }
       }
-      await loadCatalog();
       serversLoading = false;
       render();
-      searchSkillsShDir('react');
+      // The catalog and the skills.sh directory are both below the first
+      // screen and both have their own loading state, so neither may hold up
+      // the first render of the server list. The catalog fetch starts now; the
+      // directory search waits for an idle slot because it also builds cards.
+      loadCatalog();
+      whenIdle(() => searchSkillsShDir('react'));
       wireTablist(document.querySelector('[aria-label="Product preview tabs"]'), (t) => t.click());
       wireTablist(document.querySelector('[aria-label="Discovery sources"]'), (t) => t.click());
       activateDiscoveryTab(discoveryTab);
