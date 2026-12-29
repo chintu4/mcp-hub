@@ -490,6 +490,21 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background-co
   contain-intrinsic-size: auto 150px;
 }
 
+/* --- First-paint route and reserved space ----------------------------------
+   The pre-paint script in index.html sets data-route="hub" from the URL hash
+   or the session flag, so #hubApp paints in the first frame instead of being
+   revealed by the boot script after its network calls resolve. That late swap
+   from the promo landing was the page's largest layout shift. */
+#hubApp { min-height: 100vh; }
+/* The server list and the skills grid are filled after boot, so their empty
+   state would otherwise push the rest of the hub down. These two min-heights
+   are the measured height of that first render at the default type scale:
+   reserving it keeps the inspector and the discovery section still. */
+#serversList { min-height: 13.875rem; }
+#skillsGrid { min-height: 4.3125rem; }
+html[data-route="hub"] #promoLanding { display: none; }
+html[data-route="hub"] #hubApp { display: block; }
+
 /* --- Skip link -------------------------------------------------------------
    Visible only on keyboard focus, from the first Tab of the page. One link per
    view: the landing and the hub are separate reading contexts, so each has its

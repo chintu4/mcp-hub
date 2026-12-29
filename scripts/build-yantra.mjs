@@ -22,6 +22,7 @@
 // devDependency and only the path strings for slugs that are actually in
 // CATALOG are written out. Nothing from the package reaches public/.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -215,6 +216,54 @@ function generateBundledIcons() {
   return { covered: sortedMapping.length, total: slugs.length, unmatched: slugs.filter((s) => !mapping[s]) };
 }
 
+// The page CSP is enforced on the page's own inline <script> (theme,
+// first-paint route and the image fallback). Its sha256 is the one value that
+// has to agree between the HTML and the two places the policy is served from:
+// public/_headers for the Cloudflare Pages response and worker/index.js for
+// the worker's own responses. Deriving it here means the hash can never go
+// stale when that script is edited.
+const INLINE_SCRIPT = /<script(?![^>]*\btype=)(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g;
+const pageCsp = (hash) =>
+  [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'self'",
+    `script-src 'self' ${hash}`,
+    "style-src 'self' 'unsafe-inline'",
+    'img-src \'self\' data: https://www.google.com https://*.gstatic.com',
+    "font-src 'self'",
+    "connect-src 'self'",
+    "manifest-src 'self'",
+  ].join('; ');
+
+function writeCspHash(html) {
+  const scripts = [...html.matchAll(INLINE_SCRIPT)].map((m) => m[1]);
+  if (scripts.length !== 1) {
+    throw new Error(`expected exactly one inline <script> in public/index.html, found ${scripts.length}`);
+  }
+  const hash = `'sha256-${createHash('sha256').update(scripts[0], 'utf8').digest('base64')}'`;
+  const csp = pageCsp(hash);
+
+  const headersPath = './public/_headers';
+  const headers = readFileSync(headersPath, 'utf8');
+  const headersNext = headers.replace(/^\s{2}Content-Security-Policy: .*$/m, `  Content-Security-Policy: ${csp}`);
+  if (headersNext === headers && !headers.includes(csp)) {
+    throw new Error('no Content-Security-Policy line found in public/_headers');
+  }
+  writeFileSync(headersPath, headersNext);
+
+  const workerPath = './worker/index.js';
+  const worker = readFileSync(workerPath, 'utf8');
+  const workerNext = worker.replace(/const YANTRA_PAGE_CSP =\n\s{2}"[^"]*";/, `const YANTRA_PAGE_CSP =\n  "${csp}";`);
+  if (workerNext === worker && !worker.includes(csp)) {
+    throw new Error('no YANTRA_PAGE_CSP declaration found in worker/index.js');
+  }
+  writeFileSync(workerPath, workerNext);
+  console.log(`page CSP script hash: ${hash}`);
+}
+
 const tailwindCli = path.join(pkgDir('@tailwindcss/cli'), require('@tailwindcss/cli/package.json').bin.tailwindcss);
 run([tailwindCli, '-i', './src/yantra-input.css', '-o', './public/yantra.css', '--minify']);
 
@@ -249,4 +298,7 @@ if (!cssOnly) {
   const next = html.replace(STYLE, () => `<style>${css}</style>`);
   writeFileSync('./public/index.html', next);
   console.log(`inlined ${css.length} bytes of CSS into public/index.html`);
+
+  writeCspHash(next);
 }
+
