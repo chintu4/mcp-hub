@@ -3,6 +3,9 @@ node_modules/
 out/
 .env
 .env*.local
+# wrangler dev secrets — never commit these
+.dev.vars
+.dev.vars.*
 .vercel
 npm-debug.log*
 .DS_Store
@@ -15,3 +18,4 @@ a11y-report.json
 next-start.log
 next-start.pid
 mcp-hub-production-readiness.patch
+.wrangler/
