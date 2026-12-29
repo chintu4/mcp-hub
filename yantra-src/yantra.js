@@ -1286,6 +1286,332 @@
       }
     }
 
+    // --- Env tab ----------------------------------------------------------------
+    // A project owns several named env files (.env, .env.local, .env.prod).
+    // The list response carries metadata only - id, project, filename, size,
+    // updatedAt - so no secret is on screen, or in this closure, until the
+    // user presses Reveal or Edit for one file. That split is the point: a
+    // shoulder-surfer sees names, and an accidental screenshot holds no keys.
+    const ENV_MAX_BYTES = 64 * 1024;
+    let envFiles = [];
+    let envLoaded = false;
+    let envEditingId = null; // null while the form is creating a new file
+    const envRevealed = new Map(); // id -> plaintext, only while revealed
+
+    function setEnvError(msg) {
+      const box = document.getElementById('envError');
+      if (!box) return;
+      if (!msg) {
+        box.textContent = '';
+        box.classList.add('hidden');
+        return;
+      }
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function setEnvStatus(msg) {
+      const el = document.getElementById('envStatus');
+      if (el) el.textContent = msg || '';
+    }
+
+    function formatEnvBytes(n) {
+      const bytes = Number(n) || 0;
+      if (bytes < 1024) return `${bytes} B`;
+      return `${(bytes / 1024).toFixed(1)} KB`;
+    }
+
+    function formatEnvWhen(ts) {
+      const n = Number(ts) || 0;
+      if (!n) return 'never';
+      try {
+        return new Date(n).toLocaleString();
+      } catch {
+        return 'unknown';
+      }
+    }
+
+    function groupEnvByProject(files) {
+      const byProject = new Map();
+      for (const f of files) {
+        const key = f.project || 'Unnamed project';
+        if (!byProject.has(key)) byProject.set(key, []);
+        byProject.get(key).push(f);
+      }
+      return [...byProject.entries()];
+    }
+
+    function envFileRow(f) {
+      const li = document.createElement('li');
+      li.className = 'min-w-0 p-3';
+      const revealed = envRevealed.has(f.id);
+      li.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0">
+            <code class="break-all font-mono text-[13px] font-semibold text-indigo-700">${escapeHtml(f.filename)}</code>
+            <p class="t-body-sm text-zinc-500">${escapeHtml(formatEnvBytes(f.bytes))} · updated ${escapeHtml(formatEnvWhen(f.updatedAt))}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" class="btn-secondary" data-env-reveal="${escapeHtml(f.id)}" aria-expanded="${revealed ? 'true' : 'false'}">${revealed ? 'Hide' : 'Reveal'}</button>
+            <button type="button" class="btn-ghost" data-env-copy="${escapeHtml(f.id)}" aria-label="Copy ${escapeHtml(f.filename)} for ${escapeHtml(f.project)}">Copy</button>
+            <button type="button" class="btn-ghost" data-env-edit="${escapeHtml(f.id)}" aria-label="Edit ${escapeHtml(f.filename)} for ${escapeHtml(f.project)}">Edit</button>
+            <button type="button" class="btn-danger-ghost" data-env-delete="${escapeHtml(f.id)}" aria-label="Delete ${escapeHtml(f.filename)} for ${escapeHtml(f.project)}">Delete</button>
+          </div>
+        </div>
+        ${
+          revealed
+            ? `<pre class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-zinc-200 bg-zinc-50 p-2 font-mono text-[12px] text-zinc-800" tabindex="0" aria-label="${escapeHtml(f.filename)} contents">${escapeHtml(envRevealed.get(f.id))}</pre>`
+            : ''
+        }
+      `;
+      return li;
+    }
+
+    function renderEnvList() {
+      const listEl = document.getElementById('envList');
+      if (!listEl) return;
+      const signedOut = document.getElementById('envSignedOut');
+      const newBtn = document.getElementById('envNewBtn');
+      if (!currentUser) {
+        signedOut?.classList.remove('hidden');
+        newBtn?.classList.add('hidden');
+        listEl.replaceChildren();
+        return;
+      }
+      signedOut?.classList.add('hidden');
+      newBtn?.classList.remove('hidden');
+      listEl.replaceChildren();
+      if (!envFiles.length) {
+        listEl.innerHTML = emptyStateHtml({
+          icon: EMPTY_ICONS.doc,
+          title: 'No env files yet',
+          body: 'Add a .env, .env.local or .env.prod for a project. Each file is encrypted at rest in your account.'
+        });
+        return;
+      }
+      for (const [project, files] of groupEnvByProject(envFiles)) {
+        const section = document.createElement('section');
+        section.className = 'min-w-0 overflow-hidden rounded-xl border border-zinc-200 bg-white';
+        const heading = document.createElement('h3');
+        heading.className = 'break-all border-b border-zinc-100 px-3 py-2 t-subtitle text-zinc-900';
+        heading.textContent = project;
+        const ul = document.createElement('ul');
+        ul.className = 'divide-y divide-zinc-100';
+        for (const f of files) ul.appendChild(envFileRow(f));
+        section.append(heading, ul);
+        listEl.appendChild(section);
+      }
+    }
+
+    async function loadEnvFiles({ force = false } = {}) {
+      if (!currentUser) {
+        envFiles = [];
+        envLoaded = false;
+        renderEnvList();
+        return;
+      }
+      if (envLoaded && !force) {
+        renderEnvList();
+        return;
+      }
+      setEnvError('');
+      try {
+        const res = await fetch(`${API_PREFIX}/env`, {
+          credentials: 'same-origin',
+          cache: 'no-store'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || `Failed to load env files (HTTP ${res.status}).`);
+        }
+        envFiles = Array.isArray(data.files) ? data.files : [];
+        envLoaded = true;
+      } catch (err) {
+        setEnvError(err.message || 'Failed to load env files.');
+      }
+      renderEnvList();
+    }
+
+    // The one place the plaintext of a stored file enters the page. Every
+    // caller either shows it to the user (Reveal) or puts it in the editor.
+    async function fetchEnvFileContent(id) {
+      const res = await fetch(`${API_PREFIX}/env/${encodeURIComponent(id)}`, {
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `Could not read that env file (HTTP ${res.status}).`);
+      }
+      return typeof data.file?.content === 'string' ? data.file.content : '';
+    }
+
+    function openEnvForm({ id = null, project = '', filename = '', content = '' } = {}) {
+      const form = document.getElementById('envForm');
+      if (!form) return;
+      envEditingId = id;
+      const projectEl = document.getElementById('envProjectInput');
+      const filenameEl = document.getElementById('envFilenameInput');
+      const contentEl = document.getElementById('envContentInput');
+      const saveBtn = document.getElementById('envSaveBtn');
+      if (projectEl) projectEl.value = project;
+      if (filenameEl) filenameEl.value = filename;
+      if (contentEl) contentEl.value = content;
+      if (saveBtn) saveBtn.textContent = id ? 'Save changes' : 'Save';
+      form.classList.remove('hidden');
+      setEnvError('');
+      (projectEl && !id ? projectEl : contentEl)?.focus();
+    }
+
+    function closeEnvForm() {
+      const form = document.getElementById('envForm');
+      envEditingId = null;
+      form?.classList.add('hidden');
+      document.getElementById('envForm')?.reset();
+    }
+
+    async function saveEnvForm() {
+      const projectEl = document.getElementById('envProjectInput');
+      const filenameEl = document.getElementById('envFilenameInput');
+      const contentEl = document.getElementById('envContentInput');
+      const saveBtn = document.getElementById('envSaveBtn');
+      const project = String(projectEl?.value || '').trim();
+      const filename = String(filenameEl?.value || '').trim();
+      const content = String(contentEl?.value || '');
+      if (!project || !filename) {
+        setEnvError('Project and filename are both required.');
+        return;
+      }
+      if (new TextEncoder().encode(content).length > ENV_MAX_BYTES) {
+        setEnvError('Env file is too large (max 64 KB).');
+        return;
+      }
+      setEnvError('');
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving…';
+      }
+      try {
+        const editing = envEditingId;
+        const res = await fetch(
+          editing ? `${API_PREFIX}/env/${encodeURIComponent(editing)}` : `${API_PREFIX}/env`,
+          {
+            method: editing ? 'PATCH' : 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ project, filename, content })
+          }
+        );
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || `Could not save the env file (HTTP ${res.status}).`);
+        }
+        if (editing) envRevealed.delete(editing);
+        closeEnvForm();
+        await loadEnvFiles({ force: true });
+        setEnvStatus(`${filename} saved.`);
+      } catch (err) {
+        setEnvError(err.message || 'Could not save the env file.');
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = envEditingId ? 'Save changes' : 'Save';
+        }
+      }
+    }
+
+    async function deleteEnvFile(id) {
+      const file = envFiles.find((f) => f.id === id);
+      if (!file) return;
+      setEnvError('');
+      try {
+        const res = await fetch(`${API_PREFIX}/env/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          credentials: 'same-origin'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || `Could not delete the env file (HTTP ${res.status}).`);
+        }
+        envRevealed.delete(id);
+        if (envEditingId === id) closeEnvForm();
+        await loadEnvFiles({ force: true });
+        setEnvStatus(`${file.filename} deleted.`);
+      } catch (err) {
+        setEnvError(err.message || 'Could not delete the env file.');
+      }
+    }
+
+    function wireEnvPanel() {
+      const listEl = document.getElementById('envList');
+      document.getElementById('envNewBtn')?.addEventListener('click', () => openEnvForm());
+      document.getElementById('envCancelBtn')?.addEventListener('click', () => closeEnvForm());
+      document.getElementById('envForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        saveEnvForm();
+      });
+      listEl?.addEventListener('click', async (e) => {
+        const revealBtn = e.target.closest('[data-env-reveal]');
+        if (revealBtn) {
+          const id = revealBtn.getAttribute('data-env-reveal');
+          if (envRevealed.has(id)) {
+            envRevealed.delete(id);
+            renderEnvList();
+            setEnvStatus('Contents hidden.');
+            return;
+          }
+          revealBtn.disabled = true;
+          try {
+            const content = await fetchEnvFileContent(id);
+            envRevealed.set(id, content);
+            setEnvError('');
+            renderEnvList();
+          } catch (err) {
+            setEnvError(err.message || 'Could not read that env file.');
+            renderEnvList();
+          }
+          return;
+        }
+        const copyBtn = e.target.closest('[data-env-copy]');
+        if (copyBtn) {
+          const id = copyBtn.getAttribute('data-env-copy');
+          const file = envFiles.find((f) => f.id === id);
+          try {
+            const content = envRevealed.has(id) ? envRevealed.get(id) : await fetchEnvFileContent(id);
+            await copyWithFeedback(copyBtn, content);
+            setEnvStatus(`${file?.filename || 'Env file'} copied to the clipboard.`);
+          } catch (err) {
+            setEnvError(err.message || 'Could not copy that env file.');
+          }
+          return;
+        }
+        const editBtn = e.target.closest('[data-env-edit]');
+        if (editBtn) {
+          const id = editBtn.getAttribute('data-env-edit');
+          const file = envFiles.find((f) => f.id === id);
+          if (!file) return;
+          try {
+            const content = envRevealed.has(id) ? envRevealed.get(id) : await fetchEnvFileContent(id);
+            openEnvForm({ id, project: file.project, filename: file.filename, content });
+          } catch (err) {
+            setEnvError(err.message || 'Could not read that env file.');
+          }
+          return;
+        }
+        const delBtn = e.target.closest('[data-env-delete]');
+        if (delBtn) {
+          const id = delBtn.getAttribute('data-env-delete');
+          const file = envFiles.find((f) => f.id === id);
+          if (!file) return;
+          confirmAction({
+            title: 'Delete this env file?',
+            body: `${file.project} / ${file.filename} will be removed from your account. This cannot be undone.`,
+            confirmLabel: 'Delete',
+            onConfirm: () => deleteEnvFile(id)
+          });
+        }
+      });
+    }
+
     // --- Discovery drawer ------------------------------------------------------
     // Three discovery panels share one region, as the prototype's drawer does.
     // The panels are static DOM: switching tabs only flips `hidden`,
@@ -1293,7 +1619,7 @@
     // re-fetches, so each panel keeps its own async state - a skills.sh fetch
     // that failed stays failed (with its Retry) while the user looks at the
     // catalog, and a skeleton that was on screen is still on screen on return.
-    const DISCOVERY_TABS = ['skills', 'skillssh', 'catalog'];
+    const DISCOVERY_TABS = ['skills', 'skillssh', 'catalog', 'env'];
     let discoveryTab = 'skills';
 
     function discoveryTabEl(name) {
@@ -1320,6 +1646,10 @@
         }
         if (panel) panel.hidden = !on;
       }
+      // The env panel is the one that needs a fetch: its list lives in the
+      // account, not in the page. Loading it on first activation keeps the
+      // other tabs' rule (a panel owns its own async state) intact.
+      if (name === 'env') loadEnvFiles();
       if (focus) discoveryTabEl(name)?.focus();
     }
 
@@ -3690,6 +4020,8 @@
       whenIdle(() => searchSkillsShDir('react'));
       wireTablist(document.querySelector('[aria-label="Product preview tabs"]'), (t) => t.click());
       wireTablist(document.querySelector('[aria-label="Discovery sources"]'), (t) => t.click());
+      wireEnvPanel();
+      renderEnvList();
       activateDiscoveryTab(discoveryTab);
       wireTablist(document.querySelector('[aria-label="Server capabilities"]'), (t) => t.click());
       wireTablist(document.querySelector('[aria-label="AI client tabs"]'), (t) => t.click());
