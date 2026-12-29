@@ -613,6 +613,7 @@ hub_load_skill_sh({
           <div class="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 p-3">
             <p id="inspStatusLine" class="t-label text-zinc-500"></p>
             <div class="flex flex-wrap gap-2">
+              <button type="button" id="inspEditBtn" class="btn-ghost">Edit</button>
               <button type="button" id="inspConnectBtn" class="btn-secondary">Connect</button>
               <button type="button" id="inspDeleteBtn" class="btn-danger-ghost">Remove</button>
             </div>
@@ -636,7 +637,7 @@ hub_load_skill_sh({
       <div id="discoveryPanel-skills" role="tabpanel" aria-labelledby="discoveryTab-skills" data-discovery-panel="skills" class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="min-w-0 t-body-sm text-zinc-500">Reusable instructions attached to MCPs and tools, or standalone.</p>
-          <button type="button" data-action="open-skill-modal" class="btn-secondary">+ New Skill</button>
+          <button type="button" data-action="open-skill-modal" class="btn-secondary">+ Add Skill</button>
         </div>
         <div id="skillsGrid" class="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3"></div>
         <div id="skillsPagination" class="flex flex-wrap items-center justify-center gap-2 pt-1"></div>
@@ -673,7 +674,7 @@ hub_load_skill_sh({
             <span class="t-label text-zinc-500">Quick add:</span>
             <button type="button" data-quick-template="exa-mcp" class="chip">+ Web Search</button>
             <button type="button" data-quick-template="deepwiki-mcp" class="chip">+ GitHub Docs</button>
-            <button type="button" data-action="open-skill-modal" class="chip chip--accent">+ New Skill</button>
+            <button type="button" data-action="open-skill-modal" class="chip chip--accent">+ Add Skill</button>
           </div>
         </div>
         <p id="catalogFilterStatus" class="sr-only" role="status" aria-live="polite"></p>
@@ -742,7 +743,7 @@ hub_load_skill_sh({
 
   <dialog id="skillModal" closedby="any" aria-labelledby="skillModalTitle" class="dialog-shell m-auto w-[calc(100%-2rem)] max-w-lg border border-zinc-200 bg-white p-6 shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-xs">
     <div class="flex items-center justify-between border-b border-zinc-200 pb-3">
-      <h3 id="skillModalTitle" class="t-title text-zinc-900">Teach AI a New Skill</h3>
+      <h3 id="skillModalTitle" class="t-title text-zinc-900">Add Agent Skill</h3>
       <button type="button" data-action="close-skill-modal" aria-label="Close skill modal" class="icon-btn">✕</button>
     </div>
     <form id="skillForm" class="mt-4 space-y-4">
