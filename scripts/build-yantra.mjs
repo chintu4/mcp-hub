@@ -232,7 +232,7 @@ const pageCsp = (hash) =>
     "form-action 'self'",
     `script-src 'self' ${hash}`,
     "style-src 'self' 'unsafe-inline'",
-    'img-src \'self\' data: https://www.google.com https://*.gstatic.com',
+    'img-src \'self\' data: https://www.google.com https://*.gstatic.com https://*.googleusercontent.com',
     "font-src 'self'",
     "connect-src 'self'",
     "manifest-src 'self'",

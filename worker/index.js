@@ -14,7 +14,7 @@ const DEFAULT_PAGES_ORIGIN = "https://vidhak-yantra.pages.dev";
 // always matches the HTML that ships with it. public/_headers carries the
 // same policy for the Cloudflare Pages response.
 const YANTRA_PAGE_CSP =
-  "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-EfG+h+eg4TFJImR9rZyBTx4WbrrAZEqpZ7wAQUCgLHE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google.com https://*.gstatic.com; font-src 'self'; connect-src 'self'; manifest-src 'self'";
+  "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-EfG+h+eg4TFJImR9rZyBTx4WbrrAZEqpZ7wAQUCgLHE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google.com https://*.gstatic.com https://*.googleusercontent.com; font-src 'self'; connect-src 'self'; manifest-src 'self'";
 // The pricing page the worker renders itself: inline <style> only, no script
 // (its JSON-LD block is data, not executable).
 const YANTRA_PRICING_CSP =
