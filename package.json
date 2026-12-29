@@ -36,7 +36,8 @@
     "next": "^15.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "tailwind-merge": "^2.5.5"
+    "tailwind-merge": "^2.5.5",
+    "wrangler": "^4.177.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
