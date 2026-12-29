@@ -1059,6 +1059,8 @@ details[open] > summary { background-color: var(--surface-sunken); }
   user-select: text;
 }
 .card-detail-error { color: var(--danger); }
+/* The back face is a read-only record: this footer holds Back and nothing else.
+   Edit, Remove and Connect live in the inspector, so they are not repeated here. */
 .card-back-actions {
   display: flex;
   flex-wrap: wrap;
