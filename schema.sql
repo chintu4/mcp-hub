@@ -40,8 +40,20 @@ CREATE TABLE IF NOT EXISTS `yantra_hub`.`user_access_tokens` (
   `created_at` BIGINT NOT NULL,
   `last_used_at` BIGINT NULL,
   `revoked_at` BIGINT NULL,
+  `expires_at` BIGINT NULL,
   INDEX `idx_user_tokens_sub` (`user_sub`),
   INDEX `idx_user_tokens_hash` (`token_hash`)
+);
+
+CREATE TABLE IF NOT EXISTS `yantra_hub`.`user_access_token_scopes` (
+  `token_id` VARCHAR(128) NOT NULL,
+  `user_sub` VARCHAR(128) NOT NULL DEFAULT '',
+  `server_key` VARCHAR(255) NOT NULL,
+  `can_see` TINYINT(1) NOT NULL DEFAULT 0,
+  `can_call` TINYINT(1) NOT NULL DEFAULT 0,
+  `created_at` BIGINT NOT NULL,
+  PRIMARY KEY (`token_id`, `server_key`),
+  INDEX `idx_token_scopes_token` (`token_id`)
 );
 
 CREATE TABLE IF NOT EXISTS `yantra_hub`.`user_mcp_tools` (

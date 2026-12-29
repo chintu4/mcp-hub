@@ -2402,6 +2402,11 @@
         link?.classList.add('hidden');
       }
     }
+    function formatTokenScopes(scopes) {
+      if (!Array.isArray(scopes) || scopes.length === 0) return 'Access: all servers';
+      const parts = scopes.map((s) => `${s.serverKey}${s.call ? ' (see, call)' : ' (see)'}`);
+      return `Access: ${parts.join(', ')}`;
+    }
     function renderAccessTokens() {
       const listEl = document.getElementById('tokensList');
       const countEl = document.getElementById('tokensActiveCount');
@@ -2431,18 +2436,20 @@
         const prefixCode = document.createElement('code');
         prefixCode.className = 'rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[12px] text-zinc-600';
         prefixCode.textContent = `${tok.tokenPrefix || 'yantra_pat_'}...`;
+        const expired = Boolean(tok.expiresAt && tok.expiresAt <= Date.now());
         const statusBadge = document.createElement('span');
-        statusBadge.className = tok.revokedAt
+        statusBadge.className = tok.revokedAt || expired
           ? 'rounded-full bg-rose-50 px-2 py-0.5 text-[12px] font-medium text-rose-700'
           : 'rounded-full bg-emerald-50 px-2 py-0.5 text-[12px] font-medium text-emerald-700';
-        statusBadge.textContent = tok.revokedAt ? 'Revoked' : 'Active';
+        statusBadge.textContent = tok.revokedAt ? 'Revoked' : expired ? 'Expired' : 'Active';
         top.append(nameSpan, prefixCode, statusBadge);
 
         const meta = document.createElement('p');
         meta.className = 'text-[12px] text-zinc-500';
         const createdStr = tok.createdAt ? new Date(tok.createdAt).toLocaleString() : 'Unknown';
         const lastUsedStr = tok.lastUsedAt ? new Date(tok.lastUsedAt).toLocaleString() : 'Never used';
-        meta.textContent = `Created ${createdStr} · Last used: ${lastUsedStr}${tok.revokedAt ? ` · Revoked ${new Date(tok.revokedAt).toLocaleString()}` : ''}`;
+        const expiryStr = tok.expiresAt ? `Expires ${new Date(tok.expiresAt).toLocaleString()}` : 'Never expires';
+        meta.textContent = `Created ${createdStr} · Last used: ${lastUsedStr} · ${expiryStr} · ${formatTokenScopes(tok.scopes)}${tok.revokedAt ? ` · Revoked ${new Date(tok.revokedAt).toLocaleString()}` : ''}`;
 
         info.append(top, meta);
         row.appendChild(info);
@@ -2504,6 +2511,67 @@
         }
       }
     }
+    function collectTokenScopes() {
+      const scopes = [];
+      document.querySelectorAll('#tokScopeList select[data-tok-scope]').forEach((sel) => {
+        const value = sel.value;
+        if (value !== 'see' && value !== 'call') return;
+        scopes.push({ serverKey: sel.getAttribute('data-tok-scope'), level: value });
+      });
+      return scopes;
+    }
+    function updateTokenScopeHint() {
+      const hintEl = document.getElementById('tokScopeHint');
+      if (!hintEl) return;
+      const count = collectTokenScopes().length;
+      hintEl.textContent = count === 0
+        ? 'No servers selected: this token gets full access to every server you have connected. Pick servers to restrict it to them.'
+        : `Restricted to ${count} server${count === 1 ? '' : 's'}. Everything else is hidden from tools/list and refused on tools/call.`;
+    }
+    async function loadTokenScopeOptions() {
+      const listEl = document.getElementById('tokScopeList');
+      const hintEl = document.getElementById('tokScopeHint');
+      if (!listEl) return;
+      listEl.replaceChildren();
+      updateTokenScopeHint();
+      try {
+        const res = await fetch(`${API_PREFIX}/servers`, { credentials: 'same-origin', cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        const serverList = Array.isArray(data.servers) ? data.servers : [];
+        const options = serverList
+          .filter((srv) => srv && (srv.id || srv.slug))
+          .map((srv) => ({ key: srv.id || srv.slug, label: srv.name || srv.slug || srv.id }));
+        if (options.length === 0) {
+          if (hintEl) hintEl.textContent = 'No saved servers yet. This token will have full access to every server you connect.';
+          return;
+        }
+        options.forEach((opt, index) => {
+          const row = document.createElement('div');
+          row.className = 'flex flex-wrap items-center justify-between gap-2';
+          const label = document.createElement('label');
+          label.className = 'text-[12px] font-medium text-zinc-700';
+          const select = document.createElement('select');
+          select.id = `tokScopeSelect-${index}`;
+          select.setAttribute('data-tok-scope', opt.key);
+          select.setAttribute('aria-label', `Access for ${opt.label}`);
+          select.className = 'rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-base sm:text-[12px] text-zinc-900 focus:border-indigo-500 focus:outline-hidden';
+          [['none', 'No access'], ['see', 'See tools'], ['call', 'See and call tools']].forEach(([value, text]) => {
+            const o = document.createElement('option');
+            o.value = value;
+            o.textContent = text;
+            select.appendChild(o);
+          });
+          select.addEventListener('change', updateTokenScopeHint);
+          label.htmlFor = select.id;
+          label.textContent = opt.label;
+          row.append(label, select);
+          listEl.appendChild(row);
+        });
+        updateTokenScopeHint();
+      } catch {
+        if (hintEl) hintEl.textContent = 'Could not load your servers. This token will have full access to all your servers.';
+      }
+    }
     function openTokensModal() {
       createdRawTokenValue = '';
       createdRawTokenCmd = '';
@@ -2514,6 +2582,7 @@
       }
       openDialog(document.getElementById('tokensModal'));
       loadAccessTokens();
+      loadTokenScopeOptions();
     }
     function closeTokensModal() {
       document.getElementById('tokensModal')?.close();
@@ -2524,6 +2593,8 @@
       const inputEl = document.getElementById('tokNameInput');
       const btn = document.getElementById('tokCreateBtn');
       const name = String(inputEl?.value || '').trim() || 'Agent Token';
+      const expiryRaw = document.getElementById('tokExpirySelect')?.value || '';
+      const scopes = collectTokenScopes();
       if (btn) {
         btn.disabled = true;
         btn.textContent = 'Generating...';
@@ -2533,7 +2604,11 @@
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name })
+          body: JSON.stringify({
+            name,
+            ...(expiryRaw ? { expiresInDays: Number(expiryRaw) } : {}),
+            ...(scopes.length > 0 ? { scopes } : {})
+          })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
@@ -2549,6 +2624,10 @@
           document.getElementById('createdTokenBox')?.classList.remove('hidden');
         }
         if (inputEl) inputEl.value = '';
+        const expiryEl = document.getElementById('tokExpirySelect');
+        if (expiryEl) expiryEl.value = '';
+        document.querySelectorAll('#tokScopeList select[data-tok-scope]').forEach((sel) => { sel.value = 'none'; });
+        updateTokenScopeHint();
         if (data.tokenInfo) {
           accessTokensCache = [data.tokenInfo, ...accessTokensCache];
           renderAccessTokens();
@@ -2963,7 +3042,10 @@
       }
       if (action === 'toggle-include-secrets') {
         const on = actionBtn.getAttribute('aria-checked') === 'true';
-        actionBtn.setAttribute('aria-checked', on ? 'false' : 'true');
+        const nextOn = !on;
+        actionBtn.setAttribute('aria-checked', nextOn ? 'true' : 'false');
+        const warnEl = document.getElementById('includeSecretsWarning');
+        if (warnEl) warnEl.classList.toggle('hidden', !nextOn);
         document.getElementById('exportJsonBox').textContent = buildExportJson();
         return;
       }
