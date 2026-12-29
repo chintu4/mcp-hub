@@ -582,7 +582,13 @@ hub_load_skill_sh({
             </div>
           </div>
 
-          <div id="inspError" role="alert" class="mx-4 mt-4 hidden rounded-lg border border-rose-200 bg-rose-50 p-3 font-mono text-[12px] text-rose-700"></div>
+          <div id="inspError" role="alert" class="mx-4 mt-4 hidden rounded-lg border border-rose-200 bg-rose-50 p-3 text-[12px] text-rose-700">
+            <p id="inspErrorText" class="break-words"></p>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <button type="button" id="inspErrorRetryBtn" class="btn-secondary">Retry</button>
+              <button type="button" id="inspErrorEditBtn" class="btn-ghost">Edit URL</button>
+            </div>
+          </div>
 
           <div class="p-4">
             <div id="toolsTabPanel" role="tabpanel" aria-labelledby="inspTab-tools" tabindex="0">
