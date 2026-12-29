@@ -1,7 +1,8 @@
 import json
 import re
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Dict, Iterable, List, Set
+
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
@@ -18,7 +19,7 @@ class UndrawDownloader:
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.max_downloads = max_downloads
         self.session = self._build_session()
-        self.seen_urls: Set[str] = set()
+        self.seen_urls: set[str] = set()
 
     @staticmethod
     def _build_session() -> requests.Session:
@@ -37,9 +38,9 @@ class UndrawDownloader:
         cleaned = re.sub(r"[^a-z0-9\s_-]", "", text.lower()).strip()
         return re.sub(r"[\s_]+", "-", cleaned)[:50] or "illustration"
 
-    def _extract_items_from_html(self, html: str) -> List[Dict[str, str]]:
+    def _extract_items_from_html(self, html: str) -> list[dict[str, str]]:
         """Extracts {title, image} pairs from __NEXT_DATA__, RSC chunks, or inline SVG URLs."""
-        items: List[Dict[str, str]] = []
+        items: list[dict[str, str]] = []
 
         # Strategy 1: Classic Next.js __NEXT_DATA__ JSON script
         next_data_match = re.search(
