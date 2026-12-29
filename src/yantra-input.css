@@ -881,6 +881,50 @@ details[open] > summary { background-color: var(--surface-sunken); }
 .chip--accent { border-color: var(--accent-soft-border); background-color: var(--accent-soft); color: var(--accent-on-soft); }
 .chip--accent:hover { background-color: var(--accent-soft-hover); }
 
+/* --- Catalog filter bar ------------------------------------------------------
+   The catalog section has two layers of control and they must not look alike:
+   the filter bar is the secondary one (search, category, quick-add) and it sits
+   in a recessed box, while each connector card's Add button is the primary
+   action and carries the accent fill. The grid is pushed further away from the
+   bar than the panel's own rhythm (space-y-3) so the eye lands on the cards.
+
+   The category filter is a single <select>: the chip wall it replaces wrapped
+   to four rows at 360px. It is 44px tall like every other control on the page,
+   and 16px type below `sm` so a phone does not zoom the field on focus. */
+.catalog-filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--surface-muted);
+}
+.filter-select {
+  min-width: 0;
+  min-height: 44px;
+  max-width: 100%;
+  flex: 1 1 auto;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--surface);
+  color: var(--text-700);
+  font-size: 16px;
+  line-height: var(--type-body-sm-lh);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+@media (min-width: 640px) {
+  .filter-select { flex: 0 1 auto; font-size: var(--type-body-sm-size); }
+}
+/* Below `sm` the search field keeps the first row and the category filter takes
+   the second, so the select never squeezes down to a truncated label. */
+@media (max-width: 639px) {
+  .catalog-filters fieldset { flex-basis: 100%; }
+}
+#catalogGrid { margin-top: var(--space-5); }
+
 .badge {
   display: inline-flex;
   flex-shrink: 0;

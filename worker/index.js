@@ -820,7 +820,7 @@ const MCP_CATALOG = [
     defaultUrl: "https://slides.googleapis.com/v1",
     transport: "streamable-http",
     authType: "bearer",
-    authHint: "Connect via Google OAuth in Yantra (/api/oauth/gslides/login)",
+    authHint: "Connect via Google OAuth in Yantra (/yantra/api/oauth/gslides/login)",
   },
   {
     slug: "wikimedia-commons-mcp",
