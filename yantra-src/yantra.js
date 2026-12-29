@@ -2179,6 +2179,20 @@
       setTimeout(() => { label.textContent = idle; btn.removeAttribute('data-copied'); }, 1800);
     }
 
+    // The page has exactly one <h1>. The landing hero is its <h2> and the hub
+    // header brand is a plain span, so the top-level heading is this sr-only
+    // page title, moved into whichever <main> is on screen: one h1 element in
+    // the document, always inside the visible main landmark and always exposed
+    // to assistive tech (axe's region and page-has-heading-one both need that).
+    function placePageTitle() {
+      const title = document.getElementById('pageTitle');
+      const hubMain = document.getElementById('hub-main-content');
+      const landingMain = document.getElementById('main-content');
+      const hubVisible = !document.getElementById('hubApp')?.classList.contains('hidden');
+      const target = hubVisible ? hubMain : landingMain;
+      if (title && target && title.parentElement !== target) target.prepend(title);
+    }
+
     function gatewayEndpoint() {
       return (document.getElementById('gatewayUrl')?.textContent || `${window.location.origin}/yantra/mcp`).trim();
     }
@@ -3304,8 +3318,10 @@
           const active = b.getAttribute('data-promo-tab') === tabId;
           b.setAttribute('aria-selected', active ? 'true' : 'false');
           b.setAttribute('tabindex', active ? '0' : '-1');
+          // The selected tab is a filled pill and a heavier weight, so the
+          // state reads without relying on hue in either theme.
           b.className = active
-            ? 'inline-flex min-h-11 items-center rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white shadow-xs transition'
+            ? 'inline-flex min-h-11 items-center rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white shadow-xs transition'
             : 'inline-flex min-h-11 items-center rounded-lg px-3 text-xs font-medium text-zinc-600 transition hover:bg-zinc-200/70 hover:text-zinc-900';
         });
         document.querySelectorAll('[data-promo-panel]').forEach((p) => {
@@ -3398,6 +3414,7 @@
         try { sessionStorage.setItem('yantra_entered_hub', '1'); } catch {}
         document.getElementById('promoLanding')?.classList.add('hidden');
         document.getElementById('hubApp')?.classList.remove('hidden');
+        placePageTitle();
         if (window.location.hash !== '#mcp-hub') {
           history.replaceState(null, '', `${window.location.pathname}${window.location.search}#mcp-hub`);
         }
@@ -3407,6 +3424,7 @@
         try { sessionStorage.removeItem('yantra_entered_hub'); } catch {}
         document.getElementById('hubApp')?.classList.add('hidden');
         document.getElementById('promoLanding')?.classList.remove('hidden');
+        placePageTitle();
         if (window.location.hash === '#mcp-hub') {
           history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
         }
@@ -3547,11 +3565,13 @@
         document.getElementById('promoLanding')?.classList.add('hidden');
         document.getElementById('hubApp')?.classList.remove('hidden');
       }
+      placePageTitle();
       window.addEventListener('hashchange', () => {
         if (window.location.hash === '#mcp-hub') {
           try { sessionStorage.setItem('yantra_entered_hub', '1'); } catch {}
           document.getElementById('promoLanding')?.classList.add('hidden');
           document.getElementById('hubApp')?.classList.remove('hidden');
+          placePageTitle();
         }
       });
       const loadedFromCloud = await syncCloudData();
