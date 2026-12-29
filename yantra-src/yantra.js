@@ -838,7 +838,7 @@
         listEl.innerHTML = emptyStateHtml({
           icon: EMPTY_ICONS.list,
           title: 'No MCP servers yet',
-          body: 'Add your first server to see its tools here, or configure one from the catalog below. Whatever you connect, your AI clients reach all of it through one unified endpoint, /yantra/mcp.',
+          body: 'Add your first server to see its tools here, or add one from the catalog below. Whatever you connect, your AI clients reach all of it through one unified endpoint, /yantra/mcp.',
           action: '<button type="button" data-action="open-modal" class="btn-primary mt-1">+ Add MCP Server</button>'
         });
         renderInspector();
@@ -931,11 +931,10 @@
                   <dd class="card-detail-error">${escapeHtml(s.lastError)}</dd>
                 </div>` : ''}
               </dl>
+              ${/* Read-only: Edit, Remove and Connect live in the inspector, once.
+                   The back face repeats the record, never the controls. */ ''}
               <div class="card-back-actions">
                 <button type="button" data-flip-back="${sid}" class="btn-secondary">Back</button>
-                <button type="button" data-edit-server="${sid}" class="btn-ghost">Edit</button>
-                <button type="button" data-delete-server="${sid}" class="btn-danger-ghost">Remove</button>
-                <button type="button" data-toggle-server="${sid}" class="btn-secondary"${connectAttrs}>${connectLabel}</button>
               </div>
             </div>
           </div>
@@ -991,7 +990,7 @@
 
       const connBtn = document.getElementById('inspConnectBtn');
       const connecting = s.status === 'connecting';
-      connBtn.textContent = connecting ? 'Connecting\u2026' : s.status === 'connected' ? 'Reconnect' : 'Connect';
+      connBtn.textContent = connecting ? 'Connecting\u2026' : 'Connect';
       connBtn.disabled = connecting;
       connBtn.onclick = () => connectServer(s.id);
       document.getElementById('inspDeleteBtn').onclick = () => requestDeleteServer(s.id);
@@ -1033,7 +1032,7 @@
       // one action that changes it, instead of a single grey "nothing here".
       const notConnected = s.status !== 'connected';
       const connectAction = notConnected
-        ? `<button type="button" data-action="insp-connect" class="btn-primary mt-1">${s.authType === 'oauth' ? 'Authorize with OAuth' : 'Connect'}</button>`
+        ? '<button type="button" data-action="insp-connect" class="btn-primary mt-1">Connect</button>'
         : '';
       const toolsGrid = document.getElementById('toolsGrid');
       toolsGrid.replaceChildren();
@@ -1216,7 +1215,7 @@
           </div>
           <div class="mt-2.5 flex flex-wrap items-center justify-end gap-1 border-t border-zinc-100 pt-2 sm:mt-3 sm:gap-3 sm:pt-2.5">
             <button type="button" data-edit-skill="${escapeHtml(sk.id)}" aria-label="Edit skill ${escapeHtml(sk.name)}" class="btn-ghost">Edit</button>
-            <button type="button" data-delete-skill="${escapeHtml(sk.id)}" aria-label="Delete skill ${escapeHtml(sk.name)}" class="btn-danger-ghost">Delete</button>
+            <button type="button" data-delete-skill="${escapeHtml(sk.id)}" aria-label="Remove skill ${escapeHtml(sk.name)}" class="btn-danger-ghost">Remove</button>
           </div>
         `;
         return card;
@@ -1308,19 +1307,9 @@
       if (focus) card?.querySelector('[data-flip-server]')?.focus();
     }
 
-    // Connect re-renders the list (once for "connecting", once when it settles),
-    // which drops focus to <body>. A back-face action puts focus back on Back
-    // when it finishes - unless the user has moved focus somewhere else.
-    function refocusBackWhenSettled(id, work) {
-      if (!work || typeof work.finally !== 'function') return;
-      work.finally(() => {
-        if (flippedServerId !== id) return;
-        const active = document.activeElement;
-        const card = serverCardEl(id);
-        if (active && active !== document.body && !card?.contains(active)) return;
-        card?.querySelector('[data-flip-back]')?.focus();
-      });
-    }
+    // The back face is read-only, so it holds no action that re-renders the list:
+    // the only control on it is Back, which closes the flip and hands focus to
+    // the ⋯ toggle.
 
     function selectTool(tool) {
       selectedTool = tool;
@@ -1384,12 +1373,12 @@
       if (!sk) return;
       const scope = currentUser && dbConfigured ? 'this browser and your account' : 'this browser';
       confirmAction({
-        title: 'Delete agent skill?',
-        body: `"${sk.name}" will be deleted from ${scope}. This cannot be undone.`,
-        confirmLabel: 'Delete skill',
+        title: 'Remove agent skill?',
+        body: `"${sk.name}" will be removed from ${scope}. This cannot be undone.`,
+        confirmLabel: 'Remove skill',
         onConfirm: async () => {
           await deleteSkillById(id);
-          showBanner(`Deleted "${sk.name}".`, 'info');
+          showBanner(`Removed "${sk.name}".`, 'info');
           focusAfterRemoval('[data-edit-skill]');
         }
       });
@@ -1722,7 +1711,7 @@
         grid.innerHTML = `<div class="col-span-full rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center">
           <p class="t-subtitle text-zinc-700">${hasFilter ? 'No connectors match this filter' : 'No connectors available yet'}</p>
           <p class="mt-1 t-body-sm text-zinc-500">${hasFilter ? `Nothing matches \u201c${escapeHtml(filterLabel)}\u201d. Try another search or category.` : 'The catalog is empty right now. You can still add a server by URL.'}</p>
-          ${hasFilter ? '<button type="button" data-action="clear-catalog-filter" class="btn-secondary mt-3">Clear filters</button>' : ''}
+          ${hasFilter ? '<button type="button" data-action="clear-catalog-filter" class="btn-secondary mt-3">Clear filter</button>' : ''}
         </div>`;
         renderGridPagination('catalogPagination', { total: 0, visible: 0, expanded: false, showAllLabel: '', loadMoreLabel: '', onExpand: () => {}, onLoadMore: () => {}, onCollapse: () => {} });
         return;
@@ -1918,8 +1907,8 @@
 
     function openSkillModal(existing) {
       editingSkillId = existing ? existing.id : null;
-      document.getElementById('skillModalTitle').textContent = existing ? 'Edit Agent Skill' : 'Teach AI a New Skill';
-      document.getElementById('skSubmitBtn').textContent = existing ? 'Save Skill' : 'Create Skill';
+      document.getElementById('skillModalTitle').textContent = existing ? 'Edit Agent Skill' : 'Add Agent Skill';
+      document.getElementById('skSubmitBtn').textContent = existing ? 'Save Skill' : 'Add Skill';
       document.getElementById('skillFormError').classList.add('hidden');
       document.getElementById('skName').value = existing ? existing.name : '';
       document.getElementById('skDesc').value = existing ? (existing.description || '') : '';
@@ -2978,13 +2967,7 @@
       if (delSrv) { requestDeleteServer(delSrv.getAttribute('data-delete-server')); return; }
 
       const toggleBtn = e.target.closest('[data-toggle-server]');
-      if (toggleBtn) {
-        const toggleId = toggleBtn.getAttribute('data-toggle-server');
-        const onBackFace = Boolean(toggleBtn.closest('[data-face="back"]'));
-        const settled = toggleConnection(toggleId);
-        if (onBackFace) refocusBackWhenSettled(toggleId, settled);
-        return;
-      }
+      if (toggleBtn) { toggleConnection(toggleBtn.getAttribute('data-toggle-server')); return; }
 
       const editSkillBtn = e.target.closest('[data-edit-skill]');
       if (editSkillBtn) {
