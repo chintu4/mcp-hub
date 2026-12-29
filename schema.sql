@@ -56,3 +56,19 @@ CREATE TABLE IF NOT EXISTS `yantra_hub`.`user_mcp_tools` (
   INDEX `idx_user_tools_sub` (`user_sub`),
   INDEX `idx_user_tools_server` (`user_sub`, `server_id`)
 );
+
+-- Per-user project env files (.env, .env.local, .env.prod). Content is
+-- AES-256-GCM sealed (same key path as encrypted_secret); byte_size is the
+-- plaintext size, stored so a list call never has to decrypt anything.
+CREATE TABLE IF NOT EXISTS `yantra_hub`.`user_env_files` (
+  `id` VARCHAR(128) PRIMARY KEY,
+  `user_sub` VARCHAR(128) NOT NULL,
+  `project` VARCHAR(128) NOT NULL,
+  `filename` VARCHAR(128) NOT NULL,
+  `encrypted_content` TEXT NOT NULL,
+  `iv` VARCHAR(64) NOT NULL,
+  `byte_size` INT NOT NULL DEFAULT 0,
+  `created_at` BIGINT NOT NULL,
+  `updated_at` BIGINT NOT NULL,
+  INDEX `idx_user_env_sub` (`user_sub`)
+);

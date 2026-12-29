@@ -1,4 +1,10 @@
 import {
+  MAX_ENV_FILES_PER_USER,
+  validateEnvContent,
+  validateEnvFilename,
+  validateEnvProject,
+} from "./env-files.mjs";
+import {
   authTypeRequiresCredentials,
   CREDENTIALS_UNREADABLE_ERROR,
   resolveStoredCredentials,
@@ -2047,6 +2053,32 @@ const HUB_TOOLS = [
       required: ["idOrName"],
       properties: {
         idOrName: { type: "string", description: "Skill ID or exact name" },
+      },
+    },
+  },
+  {
+    name: "env_list",
+    description:
+      "List the signed-in user's stored project env files (the Env tab of the dashboard). Returns names and metadata only — id, project, filename, byte count, updated time — never the contents. Call env_get for one file's contents.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: {
+          type: "string",
+          description: "Optional: only return files for this project name",
+        },
+      },
+    },
+  },
+  {
+    name: "env_get",
+    description:
+      "Return the full contents of one stored env file. The contents are secrets: this returns them to the model in plaintext, and the read is logged (without the values). Only call it when the task genuinely needs those variables.",
+    inputSchema: {
+      type: "object",
+      required: ["id"],
+      properties: {
+        id: { type: "string", description: "Env file id from env_list" },
       },
     },
   },
@@ -4788,6 +4820,22 @@ async function ensureTidbSchema(env) {
     )`,
     dbIdent,
   );
+  await execTidbSql(
+    env,
+    `CREATE TABLE IF NOT EXISTS \`${dbIdent}\`.user_env_files (
+      id VARCHAR(128) PRIMARY KEY,
+      user_sub VARCHAR(128) NOT NULL,
+      project VARCHAR(128) NOT NULL,
+      filename VARCHAR(128) NOT NULL,
+      encrypted_content TEXT NOT NULL,
+      iv VARCHAR(64) NOT NULL,
+      byte_size INT NOT NULL DEFAULT 0,
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      INDEX idx_user_env_sub (user_sub)
+    )`,
+    dbIdent,
+  );
   tidbSchemaReady = true;
   return true;
 }
@@ -5048,6 +5096,195 @@ async function deleteUserSkillInTidb(env, userSub, idOrName) {
     dbIdent,
   );
   return true;
+}
+
+// --- Env files (per-user, encrypted at rest) --------------------------------
+// A project owns several named env files (.env, .env.local, .env.prod). The
+// content is sealed with the same AES-256-GCM helper the MCP credentials use,
+// so a database dump yields ciphertext and the key stays in the Worker secret.
+//
+// The list query never selects the ciphertext: it returns metadata only, and
+// the content comes from a separate per-file read (the tab's Reveal button, or
+// the `env_get` agent tool). Every read below is scoped by user_sub, so an id
+// that belongs to another account is simply not found — the caller gets a 404
+// and learns nothing about whether the id exists.
+
+const ENV_UNREADABLE_ERROR =
+  "This env file could not be decrypted (the encryption key changed). Paste the contents again and save.";
+
+class EnvApiError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function mapEnvFileRow(row) {
+  return {
+    id: row.id,
+    project: row.project || "",
+    filename: row.filename || "",
+    bytes: Number(row.byte_size) || 0,
+    createdAt: Number(row.created_at) || 0,
+    updatedAt: Number(row.updated_at) || 0,
+  };
+}
+
+async function listUserEnvFiles(env, userSub) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled || !userSub) return [];
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  const { rows } = await execTidbSql(
+    env,
+    `SELECT id, project, filename, byte_size, created_at, updated_at
+     FROM \`${dbIdent}\`.user_env_files
+     WHERE user_sub = ${sqlVal(userSub)}
+     ORDER BY project ASC, filename ASC`,
+    dbIdent,
+  );
+  return rows.map(mapEnvFileRow);
+}
+
+async function readUserEnvFile(env, userSub, id) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled || !userSub || !id) return null;
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  const { rows } = await execTidbSql(
+    env,
+    `SELECT id, project, filename, byte_size, created_at, updated_at, encrypted_content, iv
+     FROM \`${dbIdent}\`.user_env_files
+     WHERE id = ${sqlVal(id)} AND user_sub = ${sqlVal(userSub)}`,
+    dbIdent,
+  );
+  const row = rows[0];
+  if (!row) return null;
+  const sealed = await decryptSecretJson(row.encrypted_content, row.iv, env);
+  if (!sealed || typeof sealed !== "object" || typeof sealed.content !== "string") {
+    return { ...mapEnvFileRow(row), content: null, unreadable: true };
+  }
+  return { ...mapEnvFileRow(row), content: sealed.content, unreadable: false };
+}
+
+async function createUserEnvFile(env, userSub, input) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled || !userSub) throw new EnvApiError("TiDB Cloud storage is not configured.", 503);
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  const existing = await listUserEnvFiles(env, userSub);
+  if (existing.length >= MAX_ENV_FILES_PER_USER) {
+    throw new EnvApiError(
+      `You can keep at most ${MAX_ENV_FILES_PER_USER} env files. Delete one first.`,
+      400,
+    );
+  }
+  const clash = existing.find(
+    (f) =>
+      f.project.toLowerCase() === input.project.toLowerCase() &&
+      f.filename.toLowerCase() === input.filename.toLowerCase(),
+  );
+  if (clash) {
+    throw new EnvApiError(
+      `${input.project} already has a file named ${input.filename}. Open it and save instead.`,
+      409,
+    );
+  }
+  const { encryptedSecret, iv } = await encryptSecretJson({ content: input.content }, env);
+  const id = `env_${crypto.randomUUID()}`;
+  const now = Date.now();
+  await execTidbSql(
+    env,
+    `INSERT INTO \`${dbIdent}\`.user_env_files
+      (id, user_sub, project, filename, encrypted_content, iv, byte_size, created_at, updated_at)
+     VALUES (
+      ${sqlVal(id)},
+      ${sqlVal(userSub)},
+      ${sqlVal(input.project)},
+      ${sqlVal(input.filename)},
+      ${sqlVal(encryptedSecret)},
+      ${sqlVal(iv)},
+      ${sqlVal(input.bytes)},
+      ${sqlVal(now)},
+      ${sqlVal(now)}
+     )`,
+    dbIdent,
+  );
+  return {
+    id,
+    project: input.project,
+    filename: input.filename,
+    bytes: input.bytes,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+async function updateUserEnvFile(env, userSub, id, patch) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled || !userSub || !id) return null;
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  const existing = await listUserEnvFiles(env, userSub);
+  const prev = existing.find((f) => f.id === id);
+  if (!prev) return null;
+
+  const project = patch.project ?? prev.project;
+  const filename = patch.filename ?? prev.filename;
+  if (project !== prev.project || filename !== prev.filename) {
+    const clash = existing.find(
+      (f) =>
+        f.id !== id &&
+        f.project.toLowerCase() === project.toLowerCase() &&
+        f.filename.toLowerCase() === filename.toLowerCase(),
+    );
+    if (clash) {
+      throw new EnvApiError(`${project} already has a file named ${filename}.`, 409);
+    }
+  }
+
+  const now = Date.now();
+  const sets = [
+    `project = ${sqlVal(project)}`,
+    `filename = ${sqlVal(filename)}`,
+    `updated_at = ${sqlVal(now)}`,
+  ];
+  let bytes = prev.bytes;
+  if (typeof patch.content === "string") {
+    const { encryptedSecret, iv } = await encryptSecretJson({ content: patch.content }, env);
+    bytes = patch.bytes;
+    sets.push(`encrypted_content = ${sqlVal(encryptedSecret)}`);
+    sets.push(`iv = ${sqlVal(iv)}`);
+    sets.push(`byte_size = ${sqlVal(bytes)}`);
+  }
+  await execTidbSql(
+    env,
+    `UPDATE \`${dbIdent}\`.user_env_files SET ${sets.join(", ")}
+     WHERE id = ${sqlVal(id)} AND user_sub = ${sqlVal(userSub)}`,
+    dbIdent,
+  );
+  return {
+    id,
+    project,
+    filename,
+    bytes,
+    createdAt: prev.createdAt,
+    updatedAt: now,
+  };
+}
+
+async function deleteUserEnvFile(env, userSub, id) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled || !userSub || !id) return false;
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  const res = await execTidbSql(
+    env,
+    `DELETE FROM \`${dbIdent}\`.user_env_files
+     WHERE id = ${sqlVal(id)} AND user_sub = ${sqlVal(userSub)}`,
+    dbIdent,
+  );
+  return Number(res.rowsAffected || 0) > 0;
 }
 
 function matchWorkerSkillsForContext(skills, ctx) {
@@ -7028,6 +7265,8 @@ async function handleMcpServer(request, env) {
         toolName === "hub_add_skill" ||
         toolName === "hub_list_skills" ||
         toolName === "hub_remove_skill" ||
+        toolName === "env_list" ||
+        toolName === "env_get" ||
         toolName === "hub_search_skills_sh" ||
         toolName === "hub_load_skill_sh" ||
         toolName === "hub_route_tool" ||
@@ -7119,6 +7358,73 @@ async function handleMcpServer(request, env) {
             const removed = await deleteUserSkillInTidb(env, authCtx.userSub, idOrName);
             return jsonRpcSuccess(id, {
               content: [{ type: "text", text: JSON.stringify({ removed, idOrName }, null, 2) }],
+            });
+          }
+
+          if (toolName === "env_list") {
+            if (!authCtx.userSub) throw new Error("OAuth user session required");
+            const all = await listUserEnvFiles(env, authCtx.userSub);
+            const wanted = String(args.project ?? "")
+              .trim()
+              .toLowerCase();
+            const files = wanted ? all.filter((f) => f.project.toLowerCase() === wanted) : all;
+            return jsonRpcSuccess(id, {
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify(
+                    {
+                      count: files.length,
+                      files,
+                      nextStep: "Call env_get with an id to read one file's contents.",
+                    },
+                    null,
+                    2,
+                  ),
+                },
+              ],
+            });
+          }
+
+          if (toolName === "env_get") {
+            if (!authCtx.userSub) throw new Error("OAuth user session required");
+            const envFileId = String(args.id ?? "").trim();
+            if (!envFileId) throw new Error("id is required");
+            const file = await readUserEnvFile(env, authCtx.userSub, envFileId);
+            if (!file) throw new Error(`Env file not found: ${envFileId}`);
+            if (file.unreadable) throw new Error(ENV_UNREADABLE_ERROR);
+            // The read is logged so the owner can see that an agent opened a
+            // file. The values are never in the log line: only which file, by
+            // whom, how large, and when.
+            console.log(
+              JSON.stringify({
+                event: "env_get",
+                userSub: authCtx.userSub,
+                id: file.id,
+                project: file.project,
+                filename: file.filename,
+                bytes: file.bytes,
+                at: Date.now(),
+              }),
+            );
+            return jsonRpcSuccess(id, {
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify(
+                    {
+                      id: file.id,
+                      project: file.project,
+                      filename: file.filename,
+                      bytes: file.bytes,
+                      updatedAt: file.updatedAt,
+                      content: file.content,
+                    },
+                    null,
+                    2,
+                  ),
+                },
+              ],
             });
           }
 
@@ -9378,6 +9684,102 @@ export default {
         return jsonResponse(
           { ok: false, error: err instanceof Error ? err.message : "Database error" },
           500,
+        );
+      }
+    }
+
+    if (subPath === "/api/env" || subPath.startsWith("/api/env/")) {
+      // Per-user env files. Everything below is scoped to the signed-in
+      // account: an id that belongs to someone else reads as "not found",
+      // never as "forbidden", so a probe cannot tell the two apart.
+      const user = await getAuthenticatedUser(request, env);
+      if (!user) {
+        return jsonResponse({ ok: false, error: "Sign in with Google to store env files." }, 401);
+      }
+      if (!getTidbConfig(env).enabled) {
+        return jsonResponse({ ok: false, error: "TiDB is not configured" }, 503);
+      }
+      let envId = "";
+      try {
+        envId = subPath.startsWith("/api/env/")
+          ? decodeURIComponent(subPath.slice("/api/env/".length)).trim()
+          : "";
+      } catch {
+        envId = "";
+      }
+      if (subPath.startsWith("/api/env/") && !envId) {
+        return jsonResponse({ ok: false, error: "Env file id is required" }, 400);
+      }
+      try {
+        if (!envId) {
+          if (request.method === "GET") {
+            const files = await listUserEnvFiles(env, user.sub);
+            return jsonResponse({ ok: true, files }, 200, { "Cache-Control": "no-store" });
+          }
+          if (request.method === "POST") {
+            const body = await request.json().catch(() => ({}));
+            const project = validateEnvProject(body?.project);
+            if (!project.ok) return jsonResponse({ ok: false, error: project.error }, 400);
+            const filename = validateEnvFilename(body?.filename);
+            if (!filename.ok) return jsonResponse({ ok: false, error: filename.error }, 400);
+            const content = validateEnvContent(body?.content);
+            if (!content.ok) return jsonResponse({ ok: false, error: content.error }, 400);
+            const file = await createUserEnvFile(env, user.sub, {
+              project: project.value,
+              filename: filename.value,
+              content: content.value,
+              bytes: content.bytes,
+            });
+            return jsonResponse({ ok: true, file }, 201, { "Cache-Control": "no-store" });
+          }
+          return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
+        }
+        if (request.method === "GET") {
+          const file = await readUserEnvFile(env, user.sub, envId);
+          if (!file) return jsonResponse({ ok: false, error: "Env file not found" }, 404);
+          if (file.unreadable) {
+            return jsonResponse({ ok: false, error: ENV_UNREADABLE_ERROR, unreadable: true }, 409);
+          }
+          return jsonResponse({ ok: true, file }, 200, { "Cache-Control": "no-store" });
+        }
+        if (request.method === "PATCH") {
+          const body = await request.json().catch(() => ({}));
+          /** @type {{ project?: string, filename?: string, content?: string, bytes?: number }} */
+          const patch = {};
+          if (body?.project !== undefined) {
+            const project = validateEnvProject(body.project);
+            if (!project.ok) return jsonResponse({ ok: false, error: project.error }, 400);
+            patch.project = project.value;
+          }
+          if (body?.filename !== undefined) {
+            const filename = validateEnvFilename(body.filename);
+            if (!filename.ok) return jsonResponse({ ok: false, error: filename.error }, 400);
+            patch.filename = filename.value;
+          }
+          if (body?.content !== undefined) {
+            const content = validateEnvContent(body.content);
+            if (!content.ok) return jsonResponse({ ok: false, error: content.error }, 400);
+            patch.content = content.value;
+            patch.bytes = content.bytes;
+          }
+          if (Object.keys(patch).length === 0) {
+            return jsonResponse({ ok: false, error: "Nothing to update" }, 400);
+          }
+          const file = await updateUserEnvFile(env, user.sub, envId, patch);
+          if (!file) return jsonResponse({ ok: false, error: "Env file not found" }, 404);
+          return jsonResponse({ ok: true, file }, 200, { "Cache-Control": "no-store" });
+        }
+        if (request.method === "DELETE") {
+          const deleted = await deleteUserEnvFile(env, user.sub, envId);
+          if (!deleted) return jsonResponse({ ok: false, error: "Env file not found" }, 404);
+          return jsonResponse({ ok: true, deleted: envId }, 200, { "Cache-Control": "no-store" });
+        }
+        return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
+      } catch (err) {
+        const status = err instanceof EnvApiError ? err.status : 500;
+        return jsonResponse(
+          { ok: false, error: err instanceof Error ? err.message : "Database error" },
+          status,
         );
       }
     }

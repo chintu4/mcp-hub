@@ -943,6 +943,12 @@ details[open] > summary { background-color: var(--surface-sunken); }
 .badge--connected { border-color: var(--success-border); background-color: var(--success-soft); color: var(--success); }
 .badge--connecting { border-color: var(--warning-border); background-color: var(--warning-soft); color: var(--warning); }
 .badge--error { border-color: var(--danger-border); background-color: var(--danger-soft); color: var(--danger); }
+/* "alpha" marks a surface as new, not a connection status, so it takes the
+   accent instead of the success/warning/danger colours the server badges use. */
+.badge--alpha { border-color: var(--accent-soft-border); background-color: var(--accent-soft); color: var(--accent-on-soft); }
+/* The discovery strip sets gap: 0 so the tabs sit flush on their underline;
+   a badge inside one carries its own gap. */
+.discovery-tab .badge { margin-left: var(--space-2); }
 
 /* ============================================================================
    Workspace: stat strip, server list, inspector
