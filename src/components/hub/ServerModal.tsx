@@ -8,13 +8,26 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { getApiBase } from "@/lib/api-base";
 import { MCP_CATALOG } from "@/lib/catalog";
 import { iconCandidates } from "@/lib/mcp-icon";
 import type { ServerFormState } from "@/types/hub-ui";
 import type { McpAuthType, McpTransport } from "@/types/mcp";
+
+/**
+ * `@radix-ui/react-select` rejects an empty-string item value, so the "Auto"
+ * OAuth token auth method (stored as "") gets a sentinel value that is mapped
+ * back to "" on change.
+ */
+const OAUTH_AUTH_METHOD_AUTO = "__auto__";
 
 interface ServerModalProps {
   /** Current server creation or edit form state. */
@@ -215,27 +228,35 @@ export default function ServerModal({
               Connection Method (keep default if unsure)
             </Label>
             <Select
-              id="server-form-transport"
               value={form.transport}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, transport: e.target.value as McpTransport }))
-              }
+              onValueChange={(next) => setForm((f) => ({ ...f, transport: next as McpTransport }))}
             >
-              <option value="streamable-http">Streamable HTTP</option>
-              <option value="sse">SSE</option>
+              <SelectTrigger id="server-form-transport">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="streamable-http">Streamable HTTP</SelectItem>
+                <SelectItem value="sse">SSE</SelectItem>
+              </SelectContent>
             </Select>
           </div>
           <div>
             <Label htmlFor="server-form-auth">How this server authenticates</Label>
             <Select
-              id="server-form-auth"
               value={form.authType}
-              onChange={(e) => setForm((f) => ({ ...f, authType: e.target.value as McpAuthType }))}
+              onValueChange={(next) => setForm((f) => ({ ...f, authType: next as McpAuthType }))}
             >
-              <option value="none">None</option>
-              <option value="oauth">OAuth 2.1 / 2.0 (Auto-Discover or Custom Client)</option>
-              <option value="bearer">Bearer Token / API Key</option>
-              <option value="custom-headers">Custom Headers (JSON)</option>
+              <SelectTrigger id="server-form-auth">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None</SelectItem>
+                <SelectItem value="oauth">
+                  OAuth 2.1 / 2.0 (Auto-Discover or Custom Client)
+                </SelectItem>
+                <SelectItem value="bearer">Bearer Token / API Key</SelectItem>
+                <SelectItem value="custom-headers">Custom Headers (JSON)</SelectItem>
+              </SelectContent>
             </Select>
           </div>
         </div>
@@ -400,17 +421,23 @@ export default function ServerModal({
                       Token Auth Method
                     </Label>
                     <Select
-                      id="server-form-oauth-auth-method"
-                      value={form.oauthTokenAuthMethod ?? ""}
-                      onChange={(e) =>
-                        setForm((f) => ({ ...f, oauthTokenAuthMethod: e.target.value }))
+                      value={form.oauthTokenAuthMethod || OAUTH_AUTH_METHOD_AUTO}
+                      onValueChange={(next) =>
+                        setForm((f) => ({
+                          ...f,
+                          oauthTokenAuthMethod: next === OAUTH_AUTH_METHOD_AUTO ? "" : next,
+                        }))
                       }
-                      className="py-1.5"
                     >
-                      <option value="">Auto</option>
-                      <option value="none">none (Public PKCE)</option>
-                      <option value="client_secret_post">client_secret_post</option>
-                      <option value="client_secret_basic">client_secret_basic</option>
+                      <SelectTrigger id="server-form-oauth-auth-method" className="py-1.5">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={OAUTH_AUTH_METHOD_AUTO}>Auto</SelectItem>
+                        <SelectItem value="none">none (Public PKCE)</SelectItem>
+                        <SelectItem value="client_secret_post">client_secret_post</SelectItem>
+                        <SelectItem value="client_secret_basic">client_secret_basic</SelectItem>
+                      </SelectContent>
                     </Select>
                   </div>
                 </div>

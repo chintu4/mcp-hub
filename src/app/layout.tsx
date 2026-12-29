@@ -6,19 +6,19 @@ import "./globals.css";
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
   weight: ["500", "600", "700"],
-  variable: "--font-display",
+  variable: "--font-jakarta",
 });
 
 const instrumentSans = Instrument_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-body",
+  variable: "--font-instrument",
 });
 
 const sourceCodePro = Source_Code_Pro({
   subsets: ["latin"],
   weight: ["500"],
-  variable: "--font-mono",
+  variable: "--font-code",
 });
 
 const ogImageUrl = getAbsoluteAssetUrl(SEO_DEFAULTS.ogImagePath);

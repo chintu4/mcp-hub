@@ -6,6 +6,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 
 WORKDIR /app
 COPY worker/index.js ./index.js
+COPY worker/stored-credentials.mjs ./stored-credentials.mjs
 COPY worker/config.capnp ./config.capnp
 
 EXPOSE 8080

@@ -39,7 +39,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { getApiBase } from "@/lib/api-base";
 import { getAuthDisplay } from "@/lib/auth-display";
@@ -72,6 +78,13 @@ const ImportExportModal = dynamic(() => import("@/components/hub/ImportExportMod
 const FeedbackModal = dynamic(() => import("@/components/hub/FeedbackModal"), { ssr: false });
 
 const STORAGE_KEY = "mcp_hub_servers_v1";
+
+/**
+ * `@radix-ui/react-select` rejects an empty-string item value, so the "Personal"
+ * workspace (which the API represents as an empty org id) gets a sentinel value
+ * that is mapped back to "" on change.
+ */
+const PERSONAL_WORKSPACE_ID = "__personal__";
 const SKILLS_STORAGE_KEY = "mcp_hub_skills_v1";
 const TOOLS_PAGE_SIZE = 30;
 const CATALOG_PAGE_SIZE = 6;
@@ -2132,17 +2145,25 @@ export default function McpHubPage() {
                 aria-hidden="true"
               />
               <Select
-                value={activeOrgId}
-                onChange={(e) => handleSwitchWorkspace(e.target.value)}
-                aria-label="Workspace"
-                className="h-auto w-auto border-0 bg-transparent py-0 pl-0 pr-6 font-label text-label-sm text-foreground shadow-none focus-visible:ring-0"
+                value={activeOrgId || PERSONAL_WORKSPACE_ID}
+                onValueChange={(next) =>
+                  handleSwitchWorkspace(next === PERSONAL_WORKSPACE_ID ? "" : next)
+                }
               >
-                <option value="">Personal (B2C)</option>
-                {orgs.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name} ({o.role})
-                  </option>
-                ))}
+                <SelectTrigger
+                  aria-label="Workspace"
+                  className="h-auto w-auto gap-1 border-0 bg-transparent py-0 pl-0 pr-1 font-label text-label-sm text-foreground shadow-none focus-visible:ring-0"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={PERSONAL_WORKSPACE_ID}>Personal (B2C)</SelectItem>
+                  {orgs.map((o) => (
+                    <SelectItem key={o.id} value={o.id}>
+                      {o.name} ({o.role})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
               </Select>
             </div>
 
@@ -3210,8 +3231,8 @@ export default function McpHubPage() {
                                             <Checkbox
                                               id={`tool-arg-${field.key}`}
                                               checked={Boolean(rawVal)}
-                                              onChange={(e) =>
-                                                updateToolArgField(field.key, e.target.checked)
+                                              onCheckedChange={(checked) =>
+                                                updateToolArgField(field.key, checked === true)
                                               }
                                             />
                                             <label

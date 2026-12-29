@@ -20,7 +20,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type {
   AuditLogItem,
   AuditSummary,
@@ -704,14 +710,17 @@ export default function SettingsModal(props: SettingsModalProps) {
                     className="min-w-40 flex-1 py-1.5"
                   />
                   <Select
-                    aria-label="API key role"
                     value={newKeyRole}
-                    onChange={(e) => setNewKeyRole(e.target.value as "member" | "admin" | "viewer")}
-                    className="w-auto py-1.5"
+                    onValueChange={(next) => setNewKeyRole(next as "member" | "admin" | "viewer")}
                   >
-                    <option value="member">member</option>
-                    <option value="admin">admin</option>
-                    <option value="viewer">viewer (read-only)</option>
+                    <SelectTrigger aria-label="API key role" className="w-auto py-1.5">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="member">member</SelectItem>
+                      <SelectItem value="admin">admin</SelectItem>
+                      <SelectItem value="viewer">viewer (read-only)</SelectItem>
+                    </SelectContent>
                   </Select>
                   <Button type="submit" size="sm">
                     Generate Key
@@ -787,16 +796,19 @@ export default function SettingsModal(props: SettingsModalProps) {
                     className="min-w-48 flex-1 py-1.5"
                   />
                   <Select
-                    aria-label="Member role"
                     value={newMemberRole}
-                    onChange={(e) =>
-                      setNewMemberRole(e.target.value as "member" | "admin" | "viewer")
+                    onValueChange={(next) =>
+                      setNewMemberRole(next as "member" | "admin" | "viewer")
                     }
-                    className="w-auto py-1.5"
                   >
-                    <option value="member">member</option>
-                    <option value="admin">admin</option>
-                    <option value="viewer">viewer</option>
+                    <SelectTrigger aria-label="Member role" className="w-auto py-1.5">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="member">member</SelectItem>
+                      <SelectItem value="admin">admin</SelectItem>
+                      <SelectItem value="viewer">viewer</SelectItem>
+                    </SelectContent>
                   </Select>
                   <Button type="submit" variant="outline" size="sm">
                     Add Member
