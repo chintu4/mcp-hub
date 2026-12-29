@@ -1118,12 +1118,17 @@ details[open] > summary { background-color: var(--surface-sunken); }
   line-height: var(--type-label-lh);
   font-weight: 600;
   white-space: nowrap;
-  transition: color 120ms ease-out, border-color 120ms ease-out;
+  transition: color 120ms ease-out, border-color 120ms ease-out, background-color 120ms ease-out;
 }
 .discovery-tab:hover { color: var(--text); }
+/* Selected tab carries three cues, only one of which is hue: a filled plate,
+   a 2px underline and a heavier weight. Hue alone would disappear for a
+   colour-blind reader and in the dark theme's indigo-on-indigo strip. */
 .discovery-tab[aria-selected="true"] {
   color: var(--accent);
   border-bottom-color: var(--accent);
+  background-color: var(--accent-soft);
+  font-weight: 700;
 }
 
 /* A hidden panel is display:none even if a utility on it says otherwise: the
@@ -1169,11 +1174,57 @@ details[open] > summary { background-color: var(--surface-sunken); }
 }
 .insp-tab:hover,
 .client-tab:hover { color: var(--text); }
+/* The state is driven by aria-selected, so the selected tab is styled before
+   any script runs and stays styled if one never does; `.is-active` is kept
+   because the renderers still set it. The 1px ring is what makes the raised
+   pill readable on the dark theme, where a drop shadow has nothing to fall
+   on, and the weight change means the state does not rely on hue. */
+.insp-tab[aria-selected="true"],
+.client-tab[aria-selected="true"],
 .insp-tab.is-active,
 .client-tab.is-active {
   background-color: var(--surface);
   color: var(--text-strong);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgba(0, 0, 0, 0.08);
+  font-weight: 700;
+}
+
+/* --- Endpoint how-to -------------------------------------------------------
+   The page promises one URL for everything; this is the three moves that turn
+   that URL into a working client. The numbers are drawn with a counter so the
+   markup stays an ordinary <ol> and assistive tech keeps the list semantics. */
+.endpoint-steps {
+  counter-reset: endpoint-step;
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.endpoint-steps li {
+  counter-increment: endpoint-step;
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: start;
+  color: var(--text-muted);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-lh);
+}
+.endpoint-steps li::before {
+  content: counter(endpoint-step);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background-color: var(--accent-soft);
+  color: var(--accent-on-soft);
+  font-size: var(--type-label-size);
+  line-height: 1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Per-tab inspector empty state: icon, one sentence of why, one route out. */
