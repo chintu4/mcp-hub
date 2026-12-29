@@ -637,7 +637,7 @@ const RAW_CATALOG: McpCatalogTemplate[] = [
     transport: "streamable-http",
     authType: "bearer",
     authHint:
-      "Connect via Google OAuth in Yantra (/api/oauth/gmail/login) or paste a Google access token with Gmail scopes",
+      "Connect via Google OAuth in Yantra (/yantra/api/oauth/gmail/login) or paste a Google access token with Gmail scopes",
   },
   {
     slug: "gdrive-mcp-bridge",
@@ -659,7 +659,7 @@ const RAW_CATALOG: McpCatalogTemplate[] = [
     defaultUrl: "https://blogger.googleapis.com/v3",
     transport: "streamable-http",
     authType: "bearer",
-    authHint: "Connect via Google OAuth in Yantra (/api/oauth/blogger/login)",
+    authHint: "Connect via Google OAuth in Yantra (/yantra/api/oauth/blogger/login)",
   },
   {
     slug: "google-forms-mcp",
@@ -671,7 +671,7 @@ const RAW_CATALOG: McpCatalogTemplate[] = [
     defaultUrl: "https://forms.googleapis.com/v1",
     transport: "streamable-http",
     authType: "bearer",
-    authHint: "Connect via Google OAuth in Yantra (/api/oauth/gforms/login)",
+    authHint: "Connect via Google OAuth in Yantra (/yantra/api/oauth/gforms/login)",
   },
   {
     slug: "google-docs-mcp",
@@ -683,7 +683,7 @@ const RAW_CATALOG: McpCatalogTemplate[] = [
     defaultUrl: "https://docs.googleapis.com/v1",
     transport: "streamable-http",
     authType: "bearer",
-    authHint: "Connect via Google OAuth in Yantra (/api/oauth/gdocs/login)",
+    authHint: "Connect via Google OAuth in Yantra (/yantra/api/oauth/gdocs/login)",
   },
   {
     slug: "google-apps-script-mcp",
@@ -695,7 +695,7 @@ const RAW_CATALOG: McpCatalogTemplate[] = [
     defaultUrl: "https://script.googleapis.com/v1",
     transport: "streamable-http",
     authType: "bearer",
-    authHint: "Connect via Google OAuth in Yantra (/api/oauth/gappsscript/login)",
+    authHint: "Connect via Google OAuth in Yantra (/yantra/api/oauth/gappsscript/login)",
   },
   {
     slug: "google-sheets-mcp",
@@ -707,7 +707,7 @@ const RAW_CATALOG: McpCatalogTemplate[] = [
     defaultUrl: "https://sheets.googleapis.com/v4",
     transport: "streamable-http",
     authType: "bearer",
-    authHint: "Connect via Google OAuth in Yantra (/api/oauth/gsheets/login)",
+    authHint: "Connect via Google OAuth in Yantra (/yantra/api/oauth/gsheets/login)",
   },
   {
     slug: "google-slides-mcp",
@@ -719,7 +719,7 @@ const RAW_CATALOG: McpCatalogTemplate[] = [
     defaultUrl: "https://slides.googleapis.com/v1",
     transport: "streamable-http",
     authType: "bearer",
-    authHint: "Connect via Google OAuth in Yantra (/api/oauth/gslides/login)",
+    authHint: "Connect via Google OAuth in Yantra (/yantra/api/oauth/gslides/login)",
   },
 
   // Media
