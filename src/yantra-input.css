@@ -613,6 +613,40 @@ details[open] > summary { background-color: var(--surface-sunken); }
 .banner--error .banner__action { color: var(--danger-strong); }
 .banner--error .banner__action:hover { background-color: var(--danger-soft-hover); }
 
+/* --- OAuth confirmation panel ----------------------------------------------
+   The return from a Google/GitHub consent screen lands here: a standing
+   card that names the service, shows the account, and offers a way back to
+   the dashboard, instead of the toast that vanished after six seconds. */
+.oauth-panel {
+  border-radius: var(--radius-lg);
+  border-width: 1px;
+  border-style: solid;
+  padding: 1rem 1.125rem;
+  align-items: flex-start;
+  gap: 0.875rem;
+  flex-wrap: wrap;
+}
+.oauth-panel:not(.hidden) { display: flex; }
+.oauth-panel__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9999px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.oauth-panel__body { min-width: 0; flex: 1 1 14rem; }
+.oauth-panel__title { font-size: 0.9375rem; font-weight: 600; line-height: 1.35; }
+.oauth-panel__text { margin-top: 0.125rem; font-size: 0.8125rem; line-height: 1.45; }
+.oauth-panel__action { flex-shrink: 0; }
+.oauth-panel--success { border-color: var(--success-border); background-color: var(--success-soft); color: var(--success-strong); }
+.oauth-panel--success .oauth-panel__icon { background-color: var(--success-solid); color: var(--text-inverse); }
+.oauth-panel--error { border-color: var(--danger-border); background-color: var(--danger-soft); color: var(--danger-strong); }
+.oauth-panel--error .oauth-panel__icon { background-color: var(--danger-600); color: var(--text-inverse); }
+
 /* --- Tab strip overflow affordance -----------------------------------------
    The inspector tab strip scrolls horizontally. Local-attached gradients ride
    with the content, scroll-attached shadows stay at the edges, so the fade only
@@ -792,6 +826,16 @@ details[open] > summary { background-color: var(--surface-sunken); }
 .btn-secondary[aria-disabled="true"]:hover { background-color: var(--surface-muted); }
 .btn-ghost { background-color: transparent; color: var(--text-muted); }
 .btn-ghost:hover { background-color: var(--surface-sunken); color: var(--text); }
+/* Disconnect all with no servers to act on: same muted-token treatment as a
+   disabled secondary button, so it reads as unavailable in both themes. */
+.btn-ghost:disabled,
+.btn-ghost[aria-disabled="true"] {
+  background-color: transparent;
+  color: var(--text-muted);
+  opacity: 0.55;
+}
+.btn-ghost:disabled:hover,
+.btn-ghost[aria-disabled="true"]:hover { background-color: transparent; color: var(--text-muted); }
 .btn-run { background-color: var(--success-solid); color: var(--text-inverse); }
 .btn-run:hover { filter: brightness(1.1); }
 .btn-danger-ghost { background-color: transparent; color: var(--danger); }
@@ -1233,6 +1277,21 @@ dialog:not([open]) { display: none; }
 .dialog-footer {
   flex: 0 0 auto;
   background-color: var(--surface);
+}
+/* The agy CLI command in the MCP Access Tokens dialog. It is ~680px of
+   12px mono at its widest, more than the dialog body holds at any viewport, so
+   as a nowrap flex child it clipped mid-token ("agy mcp add --header \"A" at
+   360) with no sign that it scrolled. It wraps like .client-snippet below and
+   keeps overflow-x for a run with no break opportunity; min-width:0 lets the
+   flex item actually take the width its row leaves it, so the Copy button next
+   to it stays reachable. */
+.token-cmd {
+  min-width: 0;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) transparent;
 }
 .client-snippet {
   margin: 0;
