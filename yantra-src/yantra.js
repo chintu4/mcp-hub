@@ -795,7 +795,7 @@
         listEl.innerHTML = emptyStateHtml({
           icon: EMPTY_ICONS.list,
           title: 'No MCP servers yet',
-          body: 'Add your first server to see its tools here, or configure one from the catalog below.',
+          body: 'Add your first server to see its tools here, or configure one from the catalog below. Whatever you connect, your AI clients reach all of it through one unified endpoint, /yantra/mcp.',
           action: '<button type="button" data-action="open-modal" class="btn-primary mt-1">+ Add MCP Server</button>'
         });
         renderInspector();
