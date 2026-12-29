@@ -350,6 +350,48 @@
       }
     }
 
+    // A dedicated confirmation panel for an OAuth return, in place of the
+    // transient toast: it names the service that connected, shows the
+    // account, and keeps a button back to the dashboard until dismissed.
+    function showOAuthPanel({ tone = 'success', title = '', text = '', actionLabel = 'Back to dashboard', onAction = null } = {}) {
+      const el = document.getElementById('oauthPanel');
+      if (!el) return;
+      const isError = tone === 'error';
+      el.classList.remove('hidden', 'oauth-panel--success', 'oauth-panel--error');
+      el.classList.add(isError ? 'oauth-panel--error' : 'oauth-panel--success');
+      el.setAttribute('role', isError ? 'alert' : 'status');
+      el.setAttribute('aria-live', isError ? 'assertive' : 'polite');
+      const iconEl = document.getElementById('oauthPanelIcon');
+      if (iconEl) iconEl.textContent = isError ? '!' : '\u2713';
+      const titleEl = document.getElementById('oauthPanelTitle');
+      if (titleEl) titleEl.textContent = title;
+      const textEl = document.getElementById('oauthPanelText');
+      if (textEl) textEl.textContent = text;
+      const actionEl = document.getElementById('oauthPanelAction');
+      if (actionEl) {
+        actionEl.textContent = actionLabel;
+        actionEl.onclick = () => {
+          if (typeof onAction === 'function') onAction();
+          else hideOAuthPanel();
+        };
+      }
+    }
+
+    function hideOAuthPanel() {
+      const el = document.getElementById('oauthPanel');
+      if (el) el.classList.add('hidden');
+      // Drop the return params so a refresh does not replay the banner.
+      try {
+        const url = new URL(window.location.href);
+        for (const key of [...url.searchParams.keys()]) {
+          if (/_connected$/.test(key) || /_error$/.test(key) || key === 'auth_error' || key === 'mcp_oauth_connected' || key === 'mcp_oauth_error') {
+            url.searchParams.delete(key);
+          }
+        }
+        window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+      } catch {}
+    }
+
     const LEGACY_AGGREGATOR_URL_MAP = [
       [/^https:\/\/mcp\.composio\.dev\/your-server-id\/?$/i, 'https://connect.composio.dev/mcp'],
       [/^https:\/\/mcp\.zapier\.com\/api\/mcp\/s\/your-server-key\/mcp\/?$/i, 'https://mcp.zapier.com/api/v1/connect'],
@@ -1324,7 +1366,43 @@
       }
     }
 
-    async function connectServer(id) {
+    // Google-backed catalog entries (and GitHub) authenticate through a
+    // per-service login route on the worker. Those routes take the Google
+    // scope and the redirect back to the dashboard, so the browser has to
+    // navigate to them — a plain bearer "connect" has no token to send and
+    // just fails. Map a server (by catalog slug or endpoint host) to the
+    // worker path that starts its real OAuth consent flow.
+    const OAUTH_SERVICE_ROUTES = [
+      { slug: 'google-sheets-mcp', path: 'gsheets', label: 'Google Sheets', hosts: ['sheets.googleapis.com'] },
+      { slug: 'google-docs-mcp', path: 'gdocs', label: 'Google Docs', hosts: ['docs.googleapis.com'] },
+      { slug: 'google-forms-mcp', path: 'gforms', label: 'Google Forms', hosts: ['forms.googleapis.com'] },
+      { slug: 'google-slides-mcp', path: 'gslides', label: 'Google Slides', hosts: ['slides.googleapis.com'] },
+      { slug: 'google-apps-script-mcp', path: 'gappsscript', label: 'Google Apps Script', hosts: ['script.googleapis.com'] },
+      { slug: 'gmail-mcp', path: 'gmail', label: 'Gmail', hosts: ['gmailmcp.googleapis.com'] },
+      { slug: 'blogger-mcp', path: 'blogger', label: 'Google Blogger', hosts: ['blogger.googleapis.com'] },
+      { slug: 'github-remote-mcp', path: 'github', label: 'GitHub', hosts: ['api.githubcopilot.com'] }
+    ];
+
+    function oauthServiceFor(s) {
+      const slug = String(s?.slug || '').toLowerCase();
+      const url = String(s?.url || '').toLowerCase();
+      for (const route of OAUTH_SERVICE_ROUTES) if (slug && slug === route.slug) return route;
+      for (const route of OAUTH_SERVICE_ROUTES) {
+        if (url && route.hosts.some((h) => url.includes(h))) return route;
+      }
+      return null;
+    }
+
+    function oauthLoginUrl(servicePath) {
+      const returnTo = '/yantra/#mcp-hub';
+      return `${API_PREFIX}/oauth/${servicePath}/login?return_to=${encodeURIComponent(returnTo)}`;
+    }
+
+    function startOAuthLogin(route) {
+      window.location.href = oauthLoginUrl(route.path);
+    }
+
+    async function connectServer(id, opts = {}) {
       const s = servers.find((x) => x.id === id);
       if (!s) return;
       selectedServerId = id;
@@ -1341,6 +1419,20 @@
       // connected re-connects through the normal path below.
       const hasToken = Boolean(String(s.bearerToken || '').trim());
       const authorizedElsewhere = Boolean(s.hasCredentials) || wasConnected;
+
+      // A Google-backed (or GitHub) catalog MCP has no bearer token to paste:
+      // its consent flow lives on the worker's per-service login route. Send
+      // the browser there so Google's consent screen opens. A no-auth server
+      // (A2) is never sent here, and a server that already holds credentials
+      // reconnects through the normal path below.
+      const oauthRoute = oauthServiceFor(s);
+      if (oauthRoute && s.authType !== 'none' && !hasToken && !authorizedElsewhere && !opts.skipOAuthRedirect) {
+        s.status = 'disconnected';
+        saveState();
+        startOAuthLogin(oauthRoute);
+        return;
+      }
+
       if (s.authType === 'oauth' && !hasToken && !authorizedElsewhere) {
         try {
           const res = await fetch(`${API_PREFIX}/oauth/mcp/start`, {
@@ -2916,7 +3008,44 @@
       }
 
       const tplBtn = e.target.closest('[data-use-template]');
-      if (tplBtn) { openModalWithTemplate(tplBtn.getAttribute('data-use-template')); return; }
+      if (tplBtn) {
+        const slug = tplBtn.getAttribute('data-use-template');
+        const tpl = CATALOG.find((x) => x.slug === slug);
+        const oauthRoute = tpl ? oauthServiceFor({ slug: tpl.slug, url: tpl.defaultUrl }) : null;
+        // A Google/GitHub-backed catalog entry has no token to paste: add it
+        // and start the real consent flow in one click instead of opening the
+        // bearer-token dialog. The return handler connects it by slug.
+        if (tpl && oauthRoute) {
+          const oauthSrv = {
+            id: `srv-${Date.now()}`,
+            name: tpl.name,
+            url: tpl.defaultUrl,
+            slug: tpl.slug,
+            transport: tpl.transport,
+            authType: tpl.authType === 'none' ? 'bearer' : tpl.authType,
+            bearerToken: '',
+            status: 'disconnected',
+            tools: [],
+            resources: [],
+            prompts: []
+          };
+          servers.unshift(oauthSrv);
+          selectedServerId = oauthSrv.id;
+          saveState();
+          if (currentUser && dbConfigured) {
+            fetch(`${API_PREFIX}/servers`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              body: JSON.stringify(oauthSrv)
+            }).catch(() => {});
+          }
+          startOAuthLogin(oauthRoute);
+          return;
+        }
+        openModalWithTemplate(slug);
+        return;
+      }
 
       const topicBtn = e.target.closest('[data-skillssh-topic]');
       if (topicBtn) { searchSkillsShDir(topicBtn.getAttribute('data-skillssh-topic')); return; }
@@ -3154,26 +3283,53 @@
 
     (async () => {
       const params = new URLSearchParams(window.location.search);
-      const gh = params.get('gh_connected');
-      const gf = params.get('gforms_connected');
-      const gd = params.get('gdocs_connected');
-      const gas = params.get('gappsscript_connected');
-      const gs = params.get('gsheets_connected');
-      const gsl = params.get('gslides_connected');
-      const gm = params.get('gmail_connected');
+      // Every OAuth return names the service in the query string. Drive the
+      // success/error panel and the follow-up connect from this one table, so
+      // a new service can't be added to the worker without showing up here.
+      const OAUTH_RETURN_SERVICES = [
+        { connect: 'gh_connected', error: 'gh_error', label: 'GitHub', slug: 'github-mcp', login: 'github' },
+        { connect: 'blogger_connected', error: 'blogger_error', label: 'Google Blogger', slug: 'blogger-mcp', login: 'blogger' },
+        { connect: 'gforms_connected', error: 'gforms_error', label: 'Google Forms', slug: 'google-forms-mcp', login: 'gforms' },
+        { connect: 'gdocs_connected', error: 'gdocs_error', label: 'Google Docs', slug: 'google-docs-mcp', login: 'gdocs' },
+        { connect: 'gappsscript_connected', error: 'gappsscript_error', label: 'Google Apps Script', slug: 'google-apps-script-mcp', login: 'gappsscript' },
+        { connect: 'gsheets_connected', error: 'gsheets_error', label: 'Google Sheets', slug: 'google-sheets-mcp', login: 'gsheets' },
+        { connect: 'gslides_connected', error: 'gslides_error', label: 'Google Slides', slug: 'google-slides-mcp', login: 'gslides' },
+        { connect: 'gmail_connected', error: 'gmail_error', label: 'Gmail', slug: 'gmail-mcp', login: 'gmail' }
+      ];
+      const oauthHit = OAUTH_RETURN_SERVICES.find((svc) => params.get(svc.connect));
+      const oauthErrorHit = OAUTH_RETURN_SERVICES.find((svc) => params.get(svc.error));
       const oauthErr = params.get('auth_error');
       const mcpOAuthConnected = params.get('mcp_oauth_connected');
       const mcpOAuthErr = params.get('mcp_oauth_error');
-      if (gh) showBanner(`GitHub (@${gh}) connected to Vidhak Yantra.`);
-      else if (gf) showBanner(`Google Forms (${gf}) connected to Vidhak Yantra.`);
-      else if (gd) showBanner(`Google Docs (${gd}) connected to Vidhak Yantra.`);
-      else if (gas) showBanner(`Google Apps Script (${gas}) connected to Vidhak Yantra.`);
-      else if (gs) showBanner(`Google Sheets (${gs}) connected to Vidhak Yantra.`);
-      else if (gsl) showBanner(`Google Slides (${gsl}) connected to Vidhak Yantra.`);
-      else if (gm) showBanner(`Gmail (${gm}) connected to Vidhak Yantra.`);
-      else if (mcpOAuthConnected) showBanner(`${mcpOAuthConnected} connected with OAuth.`);
-      else if (mcpOAuthErr) showBanner(`OAuth connection failed: ${mcpOAuthErr}`, 'error');
-      else if (oauthErr) showBanner(`Google authorization failed: ${oauthErr}. Try signing in again from the header.`, 'error');
+
+      if (oauthHit) {
+        const account = params.get(oauthHit.connect);
+        showOAuthPanel({
+          tone: 'success',
+          title: `${oauthHit.label} connected`,
+          text: `${account} is now linked to Vidhak Yantra. ${oauthHit.label} tools are ready in your unified endpoint.`
+        });
+      } else if (oauthErrorHit) {
+        showOAuthPanel({
+          tone: 'error',
+          title: `${oauthErrorHit.label} authorization failed`,
+          text: `Google returned "${params.get(oauthErrorHit.error)}". Nothing was saved. Try again and grant all requested permissions.`,
+          actionLabel: 'Try again',
+          onAction: () => { window.location.href = oauthLoginUrl(oauthErrorHit.login); }
+        });
+      } else if (oauthErr) {
+        showOAuthPanel({
+          tone: 'error',
+          title: 'Google authorization failed',
+          text: `Google returned "${oauthErr}". Try again and grant all requested permissions.`,
+          actionLabel: 'Try again',
+          onAction: () => { window.location.href = oauthLoginUrl('google'); }
+        });
+      } else if (mcpOAuthConnected) {
+        showBanner(`${mcpOAuthConnected} connected with OAuth.`);
+      } else if (mcpOAuthErr) {
+        showBanner(`OAuth connection failed: ${mcpOAuthErr}`, 'error');
+      }
       loadLocalSkills();
       const promoGw = `${window.location.origin}/yantra/mcp`;
       const promoGwEl = document.getElementById('promoGatewayUrl');
@@ -3183,7 +3339,7 @@
         promoSnippetEl.textContent = JSON.stringify({ mcpServers: { yantra: { url: promoGw } } }, null, 2);
       }
       await initGoogleAuth();
-      const hasOAuthReturn = Boolean(gh || gf || gd || gas || gs || gsl || gm || params.get('blogger_connected') || oauthErr || mcpOAuthConnected || mcpOAuthErr);
+      const hasOAuthReturn = Boolean(oauthHit || oauthErrorHit || oauthErr || mcpOAuthConnected || mcpOAuthErr);
       let enteredHub = false;
       try { enteredHub = sessionStorage.getItem('yantra_entered_hub') === '1'; } catch {}
       const hasHubHash = window.location.hash === '#mcp-hub';
@@ -3204,32 +3360,17 @@
         const oauthSrv = servers.find((x) => x.name === mcpOAuthConnected);
         if (oauthSrv) selectedServerId = oauthSrv.id;
       }
-      const oauthTargetSlug = gh
-        ? 'github-mcp'
-        : params.get('blogger_connected')
-          ? 'blogger-mcp'
-          : gf
-            ? 'google-forms-mcp'
-            : gd
-              ? 'google-docs-mcp'
-              : gas
-                ? 'google-apps-script-mcp'
-                : gs
-                  ? 'google-sheets-mcp'
-                  : gsl
-                    ? 'google-slides-mcp'
-                    : gm
-                      ? 'gmail-mcp'
-                      : '';
-      if (oauthTargetSlug) {
+      if (oauthHit) {
         const oauthServer = servers.find((s) =>
-          s.slug === oauthTargetSlug ||
-          (oauthTargetSlug === 'github-mcp' && (s.id?.startsWith('srv-github-') || s.url?.includes('github')))
+          s.slug === oauthHit.slug ||
+          (oauthHit.slug === 'github-mcp' && (s.id?.startsWith('srv-github-') || s.url?.includes('github')))
         );
         if (oauthServer) {
           selectedServerId = oauthServer.id;
           if (oauthServer.status !== 'connected' || !(oauthServer.tools?.length)) {
-            await connectServer(oauthServer.id);
+            // Returning from consent: the worker already holds the token, so
+            // connect through the normal path and never bounce back to login.
+            await connectServer(oauthServer.id, { skipOAuthRedirect: true });
           }
         }
       }
