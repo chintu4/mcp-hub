@@ -733,6 +733,7 @@ const RAW_CATALOG: McpCatalogTemplate[] = [
     transport: "streamable-http",
     authType: "oauth",
     authHint: "Google OAuth 2.0 client marked for AI-powered agents",
+    iconUrl: "https://www.google.com/s2/favicons?domain=calendar.google.com&sz=64",
     defaultOAuthScope: GOOGLE_CALENDAR_MCP_DEFAULT_SCOPE,
   },
   {

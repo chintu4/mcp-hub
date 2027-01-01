@@ -73,6 +73,7 @@
       { slug: 'google-apps-script-mcp', name: 'Google Apps Script MCP', category: 'Productivity', description: '[Official / Built-in] Create, read, update, and run Google Apps Script projects and deployments via script.googleapis.com/v1 and one-click Google OAuth in Yantra.', defaultUrl: 'https://script.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'google-sheets-mcp', name: 'Google Sheets MCP', category: 'Productivity', description: '[Official / Built-in] Create spreadsheets, read/write cell ranges, and batch-update sheets via sheets.googleapis.com/v4 and one-click Google OAuth in Yantra.', defaultUrl: 'https://sheets.googleapis.com/v4', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'google-slides-mcp', name: 'Google Slides MCP', category: 'Productivity', description: '[Official / Built-in] Create presentations, read slides, and batch-update decks via slides.googleapis.com/v1 and one-click Google OAuth in Yantra.', defaultUrl: 'https://slides.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'google-calendar-mcp', name: 'Google Calendar MCP', category: 'Productivity', description: '[Official] List calendars and events, check availability, and manage events through Google Calendar MCP.', defaultUrl: 'https://calendarmcp.googleapis.com/mcp/v1self', transport: 'streamable-http', authType: 'oauth', iconUrl: 'https://www.google.com/s2/favicons?domain=calendar.google.com&sz=64' },
       { slug: 'wikimedia-commons-mcp', name: 'Wikimedia Commons MCP', category: 'Media', description: '[Official / Built-in] Search Wikimedia Commons media files, retrieve direct file URLs, licenses, and attribution metadata, and browse categories via commons.wikimedia.org.', defaultUrl: 'https://commons.wikimedia.org/w/api.php', transport: 'streamable-http', authType: 'none' },
       { slug: 'unsplash-mcp', name: 'Unsplash MCP', category: 'Media', description: '[Official / Built-in] Search high-resolution photos & collections, pull random images, retrieve EXIF/attribution metadata, and trigger download tracking via api.unsplash.com.', defaultUrl: 'https://api.unsplash.com', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'razorpay-mcp', name: 'Razorpay MCP', category: 'Payments', description: '[Official] Create and track Razorpay payments, Payment Links, orders, refunds, settlements, payouts, and QR codes.', defaultUrl: 'https://mcp.razorpay.com/mcp', transport: 'streamable-http', authType: 'bearer' },
@@ -4026,4 +4027,4 @@
       wireTablist(document.querySelector('[aria-label="Server capabilities"]'), (t) => t.click());
       wireTablist(document.querySelector('[aria-label="AI client tabs"]'), (t) => t.click());
     })();
-  
+

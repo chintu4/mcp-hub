@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
 const workerOrigin = process.env.MCP_HUB_E2E_URL || "http://127.0.0.1:8787";
 const catalogUrl = new URL("/yantra/api/catalog", workerOrigin).toString();
+const dashboardUrl = new URL("/yantra/", workerOrigin).toString();
 const tempResultsRoot = process.env.LOCALAPPDATA
   ? join(process.env.LOCALAPPDATA, "Temp")
   : tmpdir();
@@ -33,6 +34,7 @@ interface CatalogItem {
   transport: string;
   authType: string;
   authHint?: string;
+  iconUrl?: string;
   defaultCustomHeaders?: Record<string, string>;
 }
 
@@ -51,6 +53,7 @@ test(
       startedAt: string;
       finishedAt?: string;
       url: string;
+      browserUrl: string;
       httpStatus?: number;
       browserOpened?: boolean;
       calendar?: CatalogItem;
@@ -61,6 +64,7 @@ test(
       status: "running",
       startedAt: new Date().toISOString(),
       url: catalogUrl,
+      browserUrl: dashboardUrl,
     };
 
     try {
@@ -81,6 +85,16 @@ test(
       assert.equal(calendar.defaultUrl, "https://calendarmcp.googleapis.com/mcp/v1self");
       assert.equal(calendar.transport, "streamable-http");
       assert.equal(calendar.authType, "oauth");
+      assert.equal(
+        calendar.iconUrl,
+        "https://www.google.com/s2/favicons?domain=calendar.google.com&sz=64",
+      );
+
+      const dashboardScript = await readFile(new URL("../public/yantra.js", import.meta.url), "utf8");
+      assert.ok(
+        dashboardScript.includes('"google-calendar-mcp":"googlecalendar"'),
+        "Yantra dashboard should bundle the Google Calendar brand icon for this catalog slug",
+      );
 
       const maps = payload.catalog.find((item) => item.slug === "google-maps-grounding-lite-mcp");
       assert.ok(maps, "Google Maps Grounding Lite MCP should be present in the Wrangler catalog");
@@ -92,7 +106,7 @@ test(
 
       assert.ok(chromePath, "Chrome was not found. Set CHROME_PATH to the installed chrome.exe.");
       await new Promise<void>((resolve, reject) => {
-        const chrome = spawn(chromePath, ["--incognito", "--new-window", catalogUrl], {
+        const chrome = spawn(chromePath, ["--incognito", "--new-window", dashboardUrl], {
           stdio: "ignore",
           windowsHide: false,
         });

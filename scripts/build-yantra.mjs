@@ -256,7 +256,7 @@ function writeCspHash(html) {
 
   const workerPath = './worker/index.js';
   const worker = readFileSync(workerPath, 'utf8');
-  const workerNext = worker.replace(/const YANTRA_PAGE_CSP =\n\s{2}"[^"]*";/, `const YANTRA_PAGE_CSP =\n  "${csp}";`);
+  const workerNext = worker.replace(/const YANTRA_PAGE_CSP =\r?\n {2}"[^"]*";/, `const YANTRA_PAGE_CSP =\n  "${csp}";`);
   if (workerNext === worker && !worker.includes(csp)) {
     throw new Error('no YANTRA_PAGE_CSP declaration found in worker/index.js');
   }
