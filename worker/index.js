@@ -4848,8 +4848,124 @@ async function ensureTidbSchema(env) {
     )`,
     dbIdent,
   );
+  await execTidbSql(
+    env,
+    `CREATE TABLE IF NOT EXISTS \`${dbIdent}\`.oauth_clients (
+      client_id VARCHAR(128) PRIMARY KEY,
+      client_name VARCHAR(255) NOT NULL DEFAULT 'MCP Client',
+      redirect_uris TEXT NOT NULL,
+      token_endpoint_auth_method VARCHAR(64) NOT NULL DEFAULT 'none',
+      created_at BIGINT NOT NULL,
+      last_used_at BIGINT NULL
+    )`,
+    dbIdent,
+  );
   tidbSchemaReady = true;
   return true;
+}
+
+async function createOAuthClient(env, { clientName, redirectUris, tokenEndpointAuthMethod }) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled) {
+    throw new Error("TiDB Cloud storage is not configured for OAuth client registration.");
+  }
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  const clientId = b64urlEncode(crypto.getRandomValues(new Uint8Array(32)));
+  const now = Date.now();
+  const safeName = String(clientName || "MCP Client").slice(0, 255) || "MCP Client";
+  const safeAuthMethod = String(tokenEndpointAuthMethod || "none").slice(0, 64) || "none";
+  await execTidbSql(
+    env,
+    `INSERT INTO \`${dbIdent}\`.oauth_clients
+      (client_id, client_name, redirect_uris, token_endpoint_auth_method, created_at, last_used_at)
+     VALUES (
+      ${sqlVal(clientId)},
+      ${sqlVal(safeName)},
+      ${sqlVal(JSON.stringify(redirectUris))},
+      ${sqlVal(safeAuthMethod)},
+      ${sqlVal(now)},
+      ${sqlVal(null)}
+    )`,
+    dbIdent,
+  );
+  return {
+    clientId,
+    clientName: safeName,
+    redirectUris,
+    tokenEndpointAuthMethod: safeAuthMethod,
+    createdAt: now,
+  };
+}
+
+async function lookupOAuthClient(env, clientId, secret) {
+  if (!clientId || typeof clientId !== "string") return null;
+  const cfg = getTidbConfig(env);
+  if (cfg.enabled) {
+    await ensureTidbSchema(env);
+    const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+    const { rows } = await execTidbSql(
+      env,
+      `SELECT client_id, client_name, redirect_uris, token_endpoint_auth_method, created_at, last_used_at
+       FROM \`${dbIdent}\`.oauth_clients
+       WHERE client_id = ${sqlVal(clientId)}
+       LIMIT 1`,
+      dbIdent,
+    );
+    if (rows && rows.length > 0) {
+      const row = rows[0];
+      let redirectUris = [];
+      try {
+        const parsed = JSON.parse(String(row.redirect_uris || "[]"));
+        if (Array.isArray(parsed)) redirectUris = parsed;
+      } catch {
+        redirectUris = [];
+      }
+      try {
+        await execTidbSql(
+          env,
+          `UPDATE \`${dbIdent}\`.oauth_clients
+           SET last_used_at = ${sqlVal(Date.now())}
+           WHERE client_id = ${sqlVal(clientId)}`,
+          dbIdent,
+        );
+      } catch {
+        // best-effort touch
+      }
+      return {
+        type: "client_registration",
+        clientId: String(row.client_id),
+        clientName: String(row.client_name || "MCP Client"),
+        redirectUris,
+        tokenEndpointAuthMethod: String(row.token_endpoint_auth_method || "none"),
+      };
+    }
+  }
+  if (!secret) return null;
+  const legacy = await verifyPayload(clientId, secret);
+  return legacy?.type === "client_registration" ? legacy : null;
+}
+
+function invalidClientResponse(request) {
+  const accept = (request.headers.get("accept") || "").toLowerCase();
+  if (accept.includes("text/html")) {
+    const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Vidhak · Yantra — Reconnect Client</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#ffffff;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;max-width:420px;width:100%;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,0.06)}.badge{display:inline-flex;align-items:center;background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:600;margin-bottom:16px}h2{margin:0 0 8px 0;font-size:20px;color:#09090b}p{margin:0;color:#52525b;font-size:14px;line-height:1.5}</style></head><body><div class="card"><span class="badge">Vidhak &times; Yantra</span><h2>Client registration expired</h2><p>This client registration is no longer valid. Please remove and reconnect the client in your MCP app to register it again.</p></div></body></html>`;
+    return new Response(html, {
+      status: 400,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+  return jsonResponse(
+    {
+      error: "invalid_client",
+      error_description:
+        "Unknown client_id. Register with /api/oauth/register and pass the returned client_id.",
+    },
+    400,
+  );
 }
 
 async function sha256Hex(input) {
@@ -11095,28 +11211,34 @@ export default {
           400,
         );
       }
-      // RFC 7591 registration with no server state: the client_id carries its own
-      // redirect_uris as an HMAC-signed payload so /api/oauth/authorize can
-      // enforce RFC 6749 3.1.2.3 (exact match) on a stateless worker.
-      const clientId = await signPayload(
-        {
-          type: "client_registration",
+      // RFC 7591 registration persisted in TiDB oauth_clients with an opaque random
+      // client_id so rotating signing secrets never invalidates stored clients.
+      let registered;
+      try {
+        registered = await createOAuthClient(env, {
           clientName: body.client_name || "MCP Client",
           redirectUris,
           tokenEndpointAuthMethod: body.token_endpoint_auth_method || "none",
-          iat: Date.now(),
-        },
-        secret,
-      );
+        });
+      } catch (err) {
+        return jsonResponse(
+          {
+            error: "server_error",
+            error_description:
+              err instanceof Error ? err.message : "Failed to persist client registration.",
+          },
+          503,
+        );
+      }
       return jsonResponse(
         {
-          client_id: clientId,
-          client_id_issued_at: Math.floor(Date.now() / 1000),
-          client_name: body.client_name || "MCP Client",
-          redirect_uris: redirectUris,
+          client_id: registered.clientId,
+          client_id_issued_at: Math.floor(registered.createdAt / 1000),
+          client_name: registered.clientName,
+          redirect_uris: registered.redirectUris,
           grant_types: body.grant_types || ["authorization_code", "refresh_token"],
           response_types: body.response_types || ["code"],
-          token_endpoint_auth_method: body.token_endpoint_auth_method || "none",
+          token_endpoint_auth_method: registered.tokenEndpointAuthMethod,
         },
         201,
         { "Cache-Control": "no-store" },
@@ -11147,16 +11269,11 @@ export default {
         }
 
         const rawClientId = sp.get("client_id") || "";
-        const registeredClient = rawClientId ? await verifyPayload(rawClientId, secret) : null;
+        const registeredClient = rawClientId
+          ? await lookupOAuthClient(env, rawClientId, secret)
+          : null;
         if (registeredClient?.type !== "client_registration") {
-          return jsonResponse(
-            {
-              error: "invalid_client",
-              error_description:
-                "Unknown client_id. Register with /api/oauth/register and pass the returned client_id.",
-            },
-            400,
-          );
+          return invalidClientResponse(request);
         }
         if (
           !Array.isArray(registeredClient.redirectUris) ||
@@ -11323,6 +11440,12 @@ export default {
             400,
           );
         }
+        if (body.client_id) {
+          const registeredClient = await lookupOAuthClient(env, String(body.client_id), secret);
+          if (registeredClient?.type !== "client_registration") {
+            return invalidClientResponse(request);
+          }
+        }
         if (
           body.client_id &&
           payload.clientId &&
@@ -11387,6 +11510,12 @@ export default {
       }
 
       if (body.grant_type === "refresh_token") {
+        if (body.client_id) {
+          const registeredClient = await lookupOAuthClient(env, String(body.client_id), secret);
+          if (registeredClient?.type !== "client_registration") {
+            return invalidClientResponse(request);
+          }
+        }
         const payload = body.refresh_token ? await verifyPayload(body.refresh_token, secret) : null;
         if (payload?.type !== "refresh_token") {
           return jsonResponse(
