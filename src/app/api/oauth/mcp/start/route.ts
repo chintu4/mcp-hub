@@ -10,6 +10,7 @@ import {
   sanitizeReturnTo,
 } from "@/lib/mcp-oauth";
 import { getOrigin, signPayload } from "@/lib/oauth";
+import { getDefaultMcpOAuthScope } from "@/lib/oauth-scopes";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { UnsafeUrlError } from "@/lib/url-safety";
 
@@ -36,6 +37,7 @@ interface McpOAuthStartInput {
   authorizationEndpoint?: string;
   tokenEndpoint?: string;
   resource?: string;
+  promptConsent?: boolean;
   returnTo?: string;
 }
 
@@ -53,7 +55,7 @@ async function prepareMcpOAuthStart(req: NextRequest, input: McpOAuthStartInput)
   const serverId = (input.serverId || "").trim() || undefined;
   const transport: "streamable-http" | "sse" =
     input.transport === "sse" ? "sse" : "streamable-http";
-  const explicitScope = (input.scope || "").trim() || undefined;
+  const explicitScope = (input.scope || getDefaultMcpOAuthScope(rawUrl) || "").trim() || undefined;
   const manualAuthEndpoint = (input.authorizationEndpoint || "").trim() || undefined;
   const manualTokenEndpoint = (input.tokenEndpoint || "").trim() || undefined;
   const manualResource = (input.resource || "").trim() || undefined;
@@ -112,6 +114,7 @@ async function prepareMcpOAuthStart(req: NextRequest, input: McpOAuthStartInput)
     codeChallenge,
     scope: scopeToUse,
     resource: discovery.resource,
+    prompt: input.promptConsent ? "consent" : undefined,
   });
 
   return {
@@ -160,6 +163,7 @@ export async function GET(req: NextRequest) {
       authorizationEndpoint: sp.get("authorizationEndpoint") || undefined,
       tokenEndpoint: sp.get("tokenEndpoint") || undefined,
       resource: sp.get("resource") || undefined,
+      promptConsent: sp.get("promptConsent") === "1",
       returnTo,
     });
     const res = NextResponse.redirect(prepared.authorizeUrl, 302);
@@ -196,6 +200,7 @@ export async function POST(req: NextRequest) {
         typeof body.authorizationEndpoint === "string" ? body.authorizationEndpoint : undefined,
       tokenEndpoint: typeof body.tokenEndpoint === "string" ? body.tokenEndpoint : undefined,
       resource: typeof body.resource === "string" ? body.resource : undefined,
+      promptConsent: body.promptConsent === true,
       returnTo: typeof body.returnTo === "string" ? body.returnTo : undefined,
     });
     const res = NextResponse.json(

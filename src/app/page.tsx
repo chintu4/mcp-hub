@@ -489,6 +489,8 @@ export default function McpHubPage() {
       oauthAuthorizationEndpoint?: string;
       oauthTokenEndpoint?: string;
       oauthResource?: string;
+      refreshToken?: string;
+      forceConsent?: boolean;
     }) => {
       const cleanUrl = target.url.trim();
       try {
@@ -527,6 +529,7 @@ export default function McpHubPage() {
             authorizationEndpoint: target.oauthAuthorizationEndpoint?.trim() || undefined,
             tokenEndpoint: target.oauthTokenEndpoint?.trim() || undefined,
             resource: target.oauthResource?.trim() || undefined,
+            promptConsent: Boolean(target.forceConsent || !target.refreshToken),
           }),
         });
         const data = (await res.json().catch(() => ({}))) as {
@@ -1272,7 +1275,7 @@ export default function McpHubPage() {
         oauthClientId: "",
         oauthClientSecret: "",
         oauthTokenAuthMethod: "",
-        oauthScope: "",
+        oauthScope: template.defaultOAuthScope || "",
         oauthAuthorizationEndpoint: "",
         oauthTokenEndpoint: "",
         oauthResource: "",
@@ -1309,7 +1312,7 @@ export default function McpHubPage() {
       oauthClientId: server.oauthClientId ?? "",
       oauthClientSecret: "",
       oauthTokenAuthMethod: server.oauthTokenAuthMethod ?? "",
-      oauthScope: server.oauthScope ?? "",
+      oauthScope: server.oauthScope ?? matchedTemplate?.defaultOAuthScope ?? "",
       oauthAuthorizationEndpoint: server.oauthAuthorizationEndpoint ?? "",
       oauthTokenEndpoint: server.oauthTokenEndpoint ?? "",
       oauthResource: server.oauthResource ?? "",
@@ -3661,7 +3664,14 @@ export default function McpHubPage() {
           activeOrgId={activeOrgId}
           onClose={() => setIsModalOpen(false)}
           onSubmit={handleSaveServer}
-          onStartOAuth={() => void startMcpOAuth(form)}
+          onStartOAuth={() => {
+            const existing = form.id ? servers.find((server) => server.id === form.id) : undefined;
+            void startMcpOAuth({
+              ...form,
+              refreshToken: existing?.refreshToken,
+              forceConsent: Boolean(form.bearerToken),
+            });
+          }}
           onStartGithubOAuth={
             authState?.workerGateway
               ? () => {

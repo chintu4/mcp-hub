@@ -13,6 +13,33 @@ import {
 
 const PROTOCOL_VERSION = "2025-03-26";
 const DEFAULT_PAGES_ORIGIN = "https://vidhak-yantra.pages.dev";
+const GOOGLE_CALENDAR_MCP_DEFAULT_SCOPE = [
+  "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+  "https://www.googleapis.com/auth/calendar.events.freebusy",
+  "https://www.googleapis.com/auth/calendar.events.readonly",
+  "https://www.googleapis.com/auth/calendar.events",
+].join(" ");
+
+export function buildWorkerMcpOAuthAuthorizationUrl(opts) {
+  const authUrl = new URL(opts.authorizationEndpoint);
+  authUrl.searchParams.set("response_type", "code");
+  authUrl.searchParams.set("client_id", opts.clientId);
+  authUrl.searchParams.set("redirect_uri", opts.redirectUri);
+  authUrl.searchParams.set("state", opts.state);
+  authUrl.searchParams.set("code_challenge", opts.codeChallenge);
+  authUrl.searchParams.set("code_challenge_method", "S256");
+  if (opts.scope) authUrl.searchParams.set("scope", opts.scope);
+  if (opts.resource) authUrl.searchParams.set("resource", opts.resource);
+  if (authUrl.hostname.toLowerCase() === "accounts.google.com") {
+    authUrl.searchParams.set("access_type", "offline");
+    if (opts.promptConsent) authUrl.searchParams.set("prompt", "consent");
+  }
+  return authUrl.toString();
+}
+
+export function preserveWorkerOAuthRefreshToken(nextRefreshToken, existingRefreshToken) {
+  return String(nextRefreshToken || "").trim() || String(existingRefreshToken || "").trim();
+}
 
 // Content-Security-Policy for the static Yantra page (public/index.html).
 // script-src carries the sha256 of the page's one inline script; the build
@@ -839,6 +866,7 @@ const MCP_CATALOG = [
     transport: "streamable-http",
     authType: "oauth",
     authHint: "Google OAuth 2.0 client marked for AI-powered agents",
+    defaultOAuthScope: GOOGLE_CALENDAR_MCP_DEFAULT_SCOPE,
   },
   {
     slug: "wikimedia-commons-mcp",
@@ -6245,7 +6273,7 @@ async function discoverWorkerMcpOAuth(rawMcpUrl, overrides = {}) {
   };
 }
 
-async function registerWorkerOAuthClient({
+export async function registerWorkerOAuthClient({
   discovery,
   callbackUrl,
   clientMetadataUrl,
@@ -10446,6 +10474,7 @@ export default {
               ...(body.serverId ? { serverId: String(body.serverId) } : {}),
               ...(body.transport ? { transport: String(body.transport) } : {}),
               ...(body.scope ? { scope: String(body.scope) } : {}),
+              ...(body.promptConsent ? { promptConsent: "1" } : {}),
               ...(body.clientId ? { clientId: String(body.clientId) } : {}),
               ...(body.tokenAuthMethod ? { tokenAuthMethod: String(body.tokenAuthMethod) } : {}),
               ...(body.authorizationEndpoint
@@ -10488,6 +10517,9 @@ export default {
         const serverId = String(
           isPost ? body.serverId || "" : url.searchParams.get("serverId") || "",
         ).trim();
+        const promptConsent = isPost
+          ? body.promptConsent === true
+          : url.searchParams.get("promptConsent") === "1";
         const transportParam = isPost ? body.transport : url.searchParams.get("transport");
         const transport = transportParam === "sse" ? "sse" : "streamable-http";
 
@@ -10497,9 +10529,14 @@ export default {
           savedOAuth = savedList.find((s) => s.id === serverId) || null;
         }
 
-        const explicitScope = String(
+        const requestedScope = String(
           (isPost ? body.scope : url.searchParams.get("scope")) ?? savedOAuth?.oauthScope ?? "",
         ).trim();
+        const defaultScope =
+          new URL(targetUrl).hostname.toLowerCase() === "calendarmcp.googleapis.com"
+            ? GOOGLE_CALENDAR_MCP_DEFAULT_SCOPE
+            : "";
+        const explicitScope = requestedScope || defaultScope;
         const manualClientId = String(
           (isPost ? body.clientId : url.searchParams.get("clientId")) ?? savedOAuth?.clientId ?? "",
         ).trim();
@@ -10573,19 +10610,20 @@ export default {
           },
           env,
         );
-        const authUrl = new URL(discovery.authorizationEndpoint);
-        authUrl.searchParams.set("response_type", "code");
-        authUrl.searchParams.set("client_id", creds.clientId);
-        authUrl.searchParams.set("redirect_uri", callbackUrl);
-        authUrl.searchParams.set("state", nonce);
-        authUrl.searchParams.set("code_challenge", codeChallenge);
-        authUrl.searchParams.set("code_challenge_method", "S256");
-        if (scopeToUse) authUrl.searchParams.set("scope", scopeToUse);
-        if (discovery.resource) authUrl.searchParams.set("resource", discovery.resource);
+        const authorizeUrl = buildWorkerMcpOAuthAuthorizationUrl({
+          authorizationEndpoint: discovery.authorizationEndpoint,
+          clientId: creds.clientId,
+          redirectUri: callbackUrl,
+          state: nonce,
+          codeChallenge,
+          scope: scopeToUse,
+          resource: discovery.resource,
+          promptConsent,
+        });
 
         const cookieHeader = `yantra_mcp_oauth_tx=${encodeURIComponent(txToken)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`;
         if (isPost) {
-          return jsonResponse({ ok: true, authorizeUrl: authUrl.toString() }, 200, {
+          return jsonResponse({ ok: true, authorizeUrl }, 200, {
             "Cache-Control": "no-store",
             "Set-Cookie": cookieHeader,
           });
@@ -10593,7 +10631,7 @@ export default {
         return new Response(null, {
           status: 302,
           headers: {
-            Location: authUrl.toString(),
+            Location: authorizeUrl,
             "Set-Cookie": cookieHeader,
           },
         });
@@ -10661,15 +10699,28 @@ export default {
             .replace(/[^a-z0-9]+/g, "-")
             .replace(/^-|-$/g, "")
             .slice(0, 80) || "mcp-oauth";
+        const savedServerId = (tx.serverId || `srv-${cleanSlug}-${effectiveUser.sub}`).slice(
+          0,
+          120,
+        );
+        const existingSavedServers = await listUserSavedMcps(env, effectiveUser).catch(() => []);
+        const existingSavedServer = existingSavedServers.find(
+          (saved) =>
+            saved.id === savedServerId ||
+            String(saved.url || "").trim().toLowerCase() === String(tx.mcpUrl || "").trim().toLowerCase(),
+        );
         const srv = {
-          id: (tx.serverId || `srv-${cleanSlug}-${effectiveUser.sub}`).slice(0, 120),
+          id: savedServerId,
           slug: cleanSlug,
           name: tx.name || "OAuth MCP Server",
           url: tx.mcpUrl,
           transport: tx.transport || "streamable-http",
           authType: "oauth",
           bearerToken: tokens.accessToken,
-          refreshToken: tokens.refreshToken,
+          refreshToken: preserveWorkerOAuthRefreshToken(
+            tokens.refreshToken,
+            existingSavedServer?.refreshToken,
+          ),
           tokenExpiresAt: tokens.tokenExpiresAt,
           clientId: tx.clientId,
           clientSecret: tx.clientSecret,

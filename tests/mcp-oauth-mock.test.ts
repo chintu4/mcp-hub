@@ -5,6 +5,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { MCP_CATALOG } from "../src/lib/catalog.ts";
 import {
   buildMcpOAuthAuthorizationUrl,
   discoverMcpOAuth,
@@ -14,6 +15,15 @@ import {
   registerOAuthClient,
   verifyMcpOAuthState,
 } from "../src/lib/mcp-oauth.ts";
+import {
+  GOOGLE_CALENDAR_MCP_DEFAULT_SCOPE,
+  getDefaultMcpOAuthScope,
+} from "../src/lib/oauth-scopes.ts";
+import {
+  buildWorkerMcpOAuthAuthorizationUrl,
+  preserveWorkerOAuthRefreshToken,
+  registerWorkerOAuthClient,
+} from "../worker/index.js";
 
 const tempResultsRoot = process.env.LOCALAPPDATA
   ? join(process.env.LOCALAPPDATA, "Temp")
@@ -42,7 +52,10 @@ function respondJson(response: ServerResponse, status: number, body: unknown): v
   response.end(JSON.stringify(body));
 }
 
-function startMockOAuthProvider(observations: OAuthObservations) {
+function startMockOAuthProvider(
+  observations: OAuthObservations,
+  options: { registrationEndpoint?: boolean; authorizationServerScopes?: string[] } = {},
+) {
   let origin = "";
   const server = createServer((request, response) => {
     void (async () => {
@@ -69,13 +82,19 @@ function startMockOAuthProvider(observations: OAuthObservations) {
       }
 
       if (request.method === "GET" && url.pathname === "/.well-known/oauth-authorization-server") {
-        respondJson(response, 200, {
+        const metadata: Record<string, unknown> = {
           issuer: origin,
           authorization_endpoint: `${origin}/authorize`,
           token_endpoint: `${origin}/token`,
-          registration_endpoint: `${origin}/register`,
           token_endpoint_auth_methods_supported: ["none"],
-        });
+        };
+        if (options.registrationEndpoint !== false) {
+          metadata.registration_endpoint = `${origin}/register`;
+        }
+        if (options.authorizationServerScopes) {
+          metadata.scopes_supported = options.authorizationServerScopes;
+        }
+        respondJson(response, 200, metadata);
         return;
       }
 
@@ -198,11 +217,11 @@ test("local mock OAuth provider completes MCP discovery, PKCE exchange, state ch
   const previousAllowPrivateUrls = process.env.ALLOW_PRIVATE_MCP_URLS;
   process.env.ALLOW_PRIVATE_MCP_URLS = "1";
   const observations: OAuthObservations = { tokenRequests: [] };
-  let mockServer: Awaited<ReturnType<typeof startMockOAuthProvider>>["server"] | undefined;
+  const mockServers: Array<Awaited<ReturnType<typeof startMockOAuthProvider>>["server"]> = [];
 
   try {
     const mock = await startMockOAuthProvider(observations);
-    mockServer = mock.server;
+    mockServers.push(mock.server);
     const mcpUrl = `${mock.origin}/mcp/v1self`;
     const callbackUrl = `${mock.origin}/api/oauth/mcp/callback`;
 
@@ -254,9 +273,33 @@ test("local mock OAuth provider completes MCP discovery, PKCE exchange, state ch
         codeChallenge: pkce.codeChallenge,
         scope: discovery.scope,
         resource: discovery.resource,
+        prompt: "consent",
       }),
     );
     assert.equal(googleAuthorization.searchParams.get("access_type"), "offline");
+    assert.equal(googleAuthorization.searchParams.get("prompt"), "consent");
+    assert.equal(
+      new URL(
+        buildWorkerMcpOAuthAuthorizationUrl({
+          authorizationEndpoint: "https://accounts.google.com/o/oauth2/v2/auth",
+          clientId: credentials.clientId,
+          redirectUri: callbackUrl,
+          state,
+          codeChallenge: pkce.codeChallenge,
+          promptConsent: true,
+        }),
+      ).searchParams.get("prompt"),
+      "consent",
+    );
+    assert.equal(
+      getDefaultMcpOAuthScope("https://calendarmcp.googleapis.com/mcp/v1self"),
+      GOOGLE_CALENDAR_MCP_DEFAULT_SCOPE,
+    );
+    assert.equal(getDefaultMcpOAuthScope("https://example.com/mcp"), undefined);
+    assert.equal(
+      MCP_CATALOG.find((item) => item.slug === "google-calendar-mcp")?.defaultOAuthScope,
+      GOOGLE_CALENDAR_MCP_DEFAULT_SCOPE,
+    );
 
     const authorizeResponse = await fetch(authorizeUrl, { redirect: "manual" });
     assert.equal(authorizeResponse.status, 302);
@@ -301,6 +344,69 @@ test("local mock OAuth provider completes MCP discovery, PKCE exchange, state ch
     assert.equal(observations.tokenRequests[1].get("grant_type"), "refresh_token");
     report.steps.push("refresh token grant returned a new access token");
 
+    const staticObservations: OAuthObservations = { tokenRequests: [] };
+    const staticMock = await startMockOAuthProvider(staticObservations, {
+      registrationEndpoint: false,
+      authorizationServerScopes: ["calendar.read", "offline_access"],
+    });
+    mockServers.push(staticMock.server);
+    const staticMcpUrl = `${staticMock.origin}/mcp/v1self`;
+    const staticDiscovery = await discoverMcpOAuth(staticMcpUrl);
+    assert.equal(staticDiscovery.scope, "calendar.read calendar.write offline_access");
+    await assert.rejects(
+      () =>
+        registerOAuthClient({
+          discovery: staticDiscovery,
+          callbackUrl: `${staticMock.origin}/api/oauth/mcp/callback`,
+          clientMetadataUrl: `${staticMock.origin}/api/oauth/mcp/client-metadata`,
+        }),
+      /Remote MCP OAuth server does not support Dynamic Client Registration or Client ID Metadata Documents/,
+    );
+    const manualCredentials = await registerOAuthClient({
+      discovery: staticDiscovery,
+      callbackUrl: `${staticMock.origin}/api/oauth/mcp/callback`,
+      clientMetadataUrl: `${staticMock.origin}/api/oauth/mcp/client-metadata`,
+      clientId: "registered-google-client",
+      clientSecret: "mock-client-secret",
+    });
+    assert.equal(manualCredentials.clientId, "registered-google-client");
+    assert.equal(manualCredentials.tokenAuthMethod, "client_secret_post");
+    await assert.rejects(
+      () =>
+        registerWorkerOAuthClient({
+          discovery: staticDiscovery,
+          callbackUrl: `${staticMock.origin}/api/oauth/mcp/callback`,
+          clientMetadataUrl: `${staticMock.origin}/api/oauth/mcp/client-metadata`,
+        }),
+      /Remote MCP OAuth server does not support Dynamic Client Registration or Client ID Metadata Documents/,
+    );
+    const workerManualCredentials = await registerWorkerOAuthClient({
+      discovery: staticDiscovery,
+      callbackUrl: `${staticMock.origin}/api/oauth/mcp/callback`,
+      clientMetadataUrl: `${staticMock.origin}/api/oauth/mcp/client-metadata`,
+      clientId: "registered-google-client",
+      clientSecret: "mock-client-secret",
+    });
+    assert.equal(workerManualCredentials.clientId, "registered-google-client");
+    assert.equal(workerManualCredentials.tokenAuthMethod, "client_secret_post");
+    const explicitScopeDiscovery = await discoverMcpOAuth(staticMcpUrl, {
+      scope: "calendar.events.readonly",
+    });
+    assert.equal(explicitScopeDiscovery.scope, "calendar.events.readonly");
+    report.steps.push(
+      "Google-style no-DCR discovery requires static credentials, honors overrides, and includes advertised offline_access",
+    );
+
+    assert.equal(
+      preserveWorkerOAuthRefreshToken(undefined, "previous-refresh-token"),
+      "previous-refresh-token",
+    );
+    assert.equal(
+      preserveWorkerOAuthRefreshToken("rotated-refresh-token", "previous-refresh-token"),
+      "rotated-refresh-token",
+    );
+    report.steps.push("missing refresh token response preserves the existing stored refresh token");
+
     report.status = "passed";
   } catch (error) {
     report.status = "failed";
@@ -313,8 +419,8 @@ test("local mock OAuth provider completes MCP discovery, PKCE exchange, state ch
     } else {
       process.env.ALLOW_PRIVATE_MCP_URLS = previousAllowPrivateUrls;
     }
-    if (mockServer) {
-      const closed = new Promise<void>((resolve) => mockServer?.close(() => resolve()));
+    for (const mockServer of mockServers) {
+      const closed = new Promise<void>((resolve) => mockServer.close(() => resolve()));
       mockServer.closeAllConnections();
       await closed;
     }

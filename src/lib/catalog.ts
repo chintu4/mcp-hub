@@ -1,4 +1,5 @@
 import type { McpCatalogTemplate } from "@/types/mcp";
+import { GOOGLE_CALENDAR_MCP_DEFAULT_SCOPE } from "./oauth-scopes.ts";
 
 const RAW_CATALOG: McpCatalogTemplate[] = [
   // Aggregators (1,000+ tools via single endpoint)
@@ -732,6 +733,7 @@ const RAW_CATALOG: McpCatalogTemplate[] = [
     transport: "streamable-http",
     authType: "oauth",
     authHint: "Google OAuth 2.0 client marked for AI-powered agents",
+    defaultOAuthScope: GOOGLE_CALENDAR_MCP_DEFAULT_SCOPE,
   },
 
   // Media

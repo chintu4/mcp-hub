@@ -160,6 +160,7 @@ export function buildMcpOAuthAuthorizationUrl(opts: {
   codeChallenge: string;
   scope?: string;
   resource?: string;
+  prompt?: string;
 }): string {
   const authUrl = new URL(opts.authorizationEndpoint);
   authUrl.searchParams.set("response_type", "code");
@@ -172,6 +173,7 @@ export function buildMcpOAuthAuthorizationUrl(opts: {
   if (opts.resource) authUrl.searchParams.set("resource", opts.resource);
   if (authUrl.hostname.toLowerCase() === "accounts.google.com") {
     authUrl.searchParams.set("access_type", "offline");
+    if (opts.prompt === "consent") authUrl.searchParams.set("prompt", "consent");
   }
   return authUrl.toString();
 }

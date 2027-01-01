@@ -99,6 +99,8 @@ export interface McpCatalogTemplate {
   authModes?: McpAuthType[];
   /** One-line, docs-sourced note shown next to the auth badge. */
   authNote?: string;
+  /** Recommended OAuth scope value shown prefilled for this MCP template. */
+  defaultOAuthScope?: string;
   /** What the vendor's docs say to do before/after connecting. */
   setupNote?: string;
   /** Bundled logo path, e.g. "/logos/github.svg". */
