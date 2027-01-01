@@ -6352,6 +6352,51 @@ export async function registerWorkerOAuthClient({
   );
 }
 
+export function resolveWorkerMcpOAuthClientConfig({
+  env,
+  targetUrl,
+  clientId,
+  clientSecret,
+  tokenAuthMethod,
+}) {
+  const requestedClientId = String(clientId || "").trim();
+  const requestedClientSecret = String(clientSecret || "").trim();
+  const requestedAuthMethod = String(tokenAuthMethod || "").trim();
+  if (requestedClientId || requestedClientSecret || requestedAuthMethod) {
+    return {
+      clientId: requestedClientId,
+      clientSecret: requestedClientSecret,
+      tokenAuthMethod: requestedAuthMethod,
+    };
+  }
+
+  let isGoogleCalendarMcp = false;
+  try {
+    isGoogleCalendarMcp = new URL(targetUrl).hostname.toLowerCase() === "calendarmcp.googleapis.com";
+  } catch {
+    // The caller validates the URL before reaching this helper.
+  }
+  if (!isGoogleCalendarMcp) {
+    return { clientId: "", clientSecret: "", tokenAuthMethod: "" };
+  }
+
+  const dedicatedClientId = String(env?.GOOGLE_CALENDAR_MCP_CLIENT_ID || "").trim();
+  const dedicatedClientSecret = String(env?.GOOGLE_CALENDAR_MCP_CLIENT_SECRET || "").trim();
+  const hasDedicatedConfig = Boolean(dedicatedClientId || dedicatedClientSecret);
+  const configuredClientId = hasDedicatedConfig
+    ? dedicatedClientId
+    : String(env?.GOOGLE_CLIENT_ID || "").trim();
+  const configuredClientSecret = hasDedicatedConfig
+    ? dedicatedClientSecret
+    : String(env?.GOOGLE_CLIENT_SECRET || "").trim();
+
+  return {
+    clientId: configuredClientId,
+    clientSecret: configuredClientSecret,
+    tokenAuthMethod: configuredClientSecret ? "client_secret_post" : "none",
+  };
+}
+
 function formatWorkerOAuthTokenError(status, json, rawText) {
   const code = String(json?.error || "").trim();
   const desc = String(json?.error_description || "").trim();
@@ -10537,17 +10582,24 @@ export default {
             ? GOOGLE_CALENDAR_MCP_DEFAULT_SCOPE
             : "";
         const explicitScope = requestedScope || defaultScope;
-        const manualClientId = String(
+        const requestedClientId = String(
           (isPost ? body.clientId : url.searchParams.get("clientId")) ?? savedOAuth?.clientId ?? "",
         ).trim();
-        const manualClientSecret = String(
+        const requestedClientSecret = String(
           (isPost ? body.clientSecret : "") || savedOAuth?.clientSecret || "",
         ).trim();
-        const manualTokenAuthMethod = String(
+        const requestedTokenAuthMethod = String(
           (isPost ? body.tokenAuthMethod : url.searchParams.get("tokenAuthMethod")) ??
             savedOAuth?.tokenAuthMethod ??
             "",
         ).trim();
+        const oauthClientConfig = resolveWorkerMcpOAuthClientConfig({
+          env,
+          targetUrl,
+          clientId: requestedClientId,
+          clientSecret: requestedClientSecret,
+          tokenAuthMethod: requestedTokenAuthMethod,
+        });
         const manualAuthEndpoint = String(
           (isPost ? body.authorizationEndpoint : url.searchParams.get("authorizationEndpoint")) ??
             savedOAuth?.authorizationEndpoint ??
@@ -10576,9 +10628,7 @@ export default {
           discovery,
           callbackUrl,
           clientMetadataUrl,
-          clientId: manualClientId,
-          clientSecret: manualClientSecret,
-          tokenAuthMethod: manualTokenAuthMethod,
+          ...oauthClientConfig,
         });
         const { codeVerifier, codeChallenge } = await generateWorkerPkcePair();
         const nonceBytes = new Uint8Array(24);

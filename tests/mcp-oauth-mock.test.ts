@@ -23,6 +23,7 @@ import {
   buildWorkerMcpOAuthAuthorizationUrl,
   preserveWorkerOAuthRefreshToken,
   registerWorkerOAuthClient,
+  resolveWorkerMcpOAuthClientConfig,
 } from "../worker/index.js";
 
 const tempResultsRoot = process.env.LOCALAPPDATA
@@ -389,12 +390,80 @@ test("local mock OAuth provider completes MCP discovery, PKCE exchange, state ch
     });
     assert.equal(workerManualCredentials.clientId, "registered-google-client");
     assert.equal(workerManualCredentials.tokenAuthMethod, "client_secret_post");
+
+    const calendarOAuthUrl = "https://calendarmcp.googleapis.com/mcp/v1self";
+    const calendarClientConfig = resolveWorkerMcpOAuthClientConfig({
+      env: {
+        GOOGLE_CALENDAR_MCP_CLIENT_ID: "calendar-agent-client",
+        GOOGLE_CALENDAR_MCP_CLIENT_SECRET: "calendar-agent-secret",
+      },
+      targetUrl: calendarOAuthUrl,
+    });
+    assert.deepEqual(
+      calendarClientConfig,
+      {
+        clientId: "calendar-agent-client",
+        clientSecret: "calendar-agent-secret",
+        tokenAuthMethod: "client_secret_post",
+      },
+    );
+    const calendarCredentials = await registerWorkerOAuthClient({
+      discovery: staticDiscovery,
+      callbackUrl: `${staticMock.origin}/api/oauth/mcp/callback`,
+      clientMetadataUrl: `${staticMock.origin}/api/oauth/mcp/client-metadata`,
+      ...calendarClientConfig,
+    });
+    assert.equal(calendarCredentials.clientId, "calendar-agent-client");
+    assert.equal(calendarCredentials.clientSecret, "calendar-agent-secret");
+    assert.equal(calendarCredentials.tokenAuthMethod, "client_secret_post");
+    assert.deepEqual(
+      resolveWorkerMcpOAuthClientConfig({
+        env: { GOOGLE_CLIENT_ID: "legacy-google-client", GOOGLE_CLIENT_SECRET: "legacy-secret" },
+        targetUrl: calendarOAuthUrl,
+      }),
+      {
+        clientId: "legacy-google-client",
+        clientSecret: "legacy-secret",
+        tokenAuthMethod: "client_secret_post",
+      },
+    );
+    assert.deepEqual(
+      resolveWorkerMcpOAuthClientConfig({
+        env: { GOOGLE_CLIENT_ID: "legacy-google-client", GOOGLE_CLIENT_SECRET: "legacy-secret" },
+        targetUrl: "https://example.com/mcp",
+      }),
+      { clientId: "", clientSecret: "", tokenAuthMethod: "" },
+    );
+    assert.deepEqual(
+      resolveWorkerMcpOAuthClientConfig({
+        env: { GOOGLE_CLIENT_ID: "legacy-google-client", GOOGLE_CLIENT_SECRET: "legacy-secret" },
+        targetUrl: "https://calendarmcp.googleapis.com.attacker.example/mcp/v1self",
+      }),
+      { clientId: "", clientSecret: "", tokenAuthMethod: "" },
+    );
+    assert.deepEqual(
+      resolveWorkerMcpOAuthClientConfig({
+        env: { GOOGLE_CLIENT_ID: "legacy-google-client", GOOGLE_CLIENT_SECRET: "legacy-secret" },
+        targetUrl: calendarOAuthUrl,
+        clientId: "saved-client",
+        clientSecret: "saved-secret",
+        tokenAuthMethod: "client_secret_post",
+      }),
+      {
+        clientId: "saved-client",
+        clientSecret: "saved-secret",
+        tokenAuthMethod: "client_secret_post",
+      },
+    );
     const explicitScopeDiscovery = await discoverMcpOAuth(staticMcpUrl, {
       scope: "calendar.events.readonly",
     });
     assert.equal(explicitScopeDiscovery.scope, "calendar.events.readonly");
     report.steps.push(
       "Google-style no-DCR discovery requires static credentials, honors overrides, and includes advertised offline_access",
+    );
+    report.steps.push(
+      "Calendar MCP selects configured Google client credentials by exact hostname and preserves saved client overrides",
     );
 
     assert.equal(

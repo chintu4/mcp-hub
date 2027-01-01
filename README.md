@@ -76,3 +76,10 @@ one-time authorization code and single-use result cookie bound replay.
    JS and is linted but not type-checked.
 4. Watch for the `YANTRA_AES_KEY is not set` warning in worker logs — it means a key rotation will
    orphan every stored credential.
+
+For Google Calendar MCP, configure `GOOGLE_CALENDAR_MCP_CLIENT_ID` and
+`GOOGLE_CALENDAR_MCP_CLIENT_SECRET` with a pre-registered OAuth client marked for AI-powered agents.
+The worker falls back to `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` when the dedicated pair is
+unset; Google recommends a separate agent client when the standard Google client also handles
+non-agent sign-in. Register the callback URI produced by the worker exactly, for example
+`http://127.0.0.1:8787/yantra/api/oauth/mcp/callback` for local Wrangler at that host.

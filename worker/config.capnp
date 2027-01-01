@@ -29,6 +29,8 @@ const yantraWorker :Workerd.Worker = (
     (name = "TIDB_PASSWORD", fromEnvironment = "TIDB_PASSWORD"),
     (name = "GOOGLE_CLIENT_ID", fromEnvironment = "GOOGLE_CLIENT_ID"),
     (name = "GOOGLE_CLIENT_SECRET", fromEnvironment = "GOOGLE_CLIENT_SECRET"),
+    (name = "GOOGLE_CALENDAR_MCP_CLIENT_ID", fromEnvironment = "GOOGLE_CALENDAR_MCP_CLIENT_ID"),
+    (name = "GOOGLE_CALENDAR_MCP_CLIENT_SECRET", fromEnvironment = "GOOGLE_CALENDAR_MCP_CLIENT_SECRET"),
     (name = "GITHUB_OAUTH_CLIENT_ID", fromEnvironment = "GITHUB_OAUTH_CLIENT_ID"),
     (name = "GITHUB_OAUTH_CLIENT_SECRET", fromEnvironment = "GITHUB_OAUTH_CLIENT_SECRET"),
     (name = "GITHUB_TOKEN", fromEnvironment = "GITHUB_TOKEN"),
