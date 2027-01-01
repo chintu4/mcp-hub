@@ -5,6 +5,7 @@ port = 8787
 check:
 	py -m ruff check .
 	npx biome check .
+	npx.cmd tsc --noEmit --incremental false --pretty false
 build:
 	npm run build
 
