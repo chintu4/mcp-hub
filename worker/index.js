@@ -829,6 +829,18 @@ const MCP_CATALOG = [
     authHint: "Connect via Google OAuth in Yantra (/yantra/api/oauth/gslides/login)",
   },
   {
+    slug: "google-calendar-mcp",
+    name: "Google Calendar MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description:
+      "[Official] List calendars and events, check availability, and manage events through Google's hosted Calendar MCP server. Uses the self-mode endpoint for clients without form elicitation.",
+    defaultUrl: "https://calendarmcp.googleapis.com/mcp/v1self",
+    transport: "streamable-http",
+    authType: "oauth",
+    authHint: "Google OAuth 2.0 client marked for AI-powered agents",
+  },
+  {
     slug: "wikimedia-commons-mcp",
     name: "Wikimedia Commons MCP",
     category: "Media",

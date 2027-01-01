@@ -721,6 +721,18 @@ const RAW_CATALOG: McpCatalogTemplate[] = [
     authType: "bearer",
     authHint: "Connect via Google OAuth in Yantra (/yantra/api/oauth/gslides/login)",
   },
+  {
+    slug: "google-calendar-mcp",
+    name: "Google Calendar MCP",
+    category: "Productivity",
+    publisherType: "official",
+    description:
+      "[Official] List calendars and events, check availability, and manage events through Google's hosted Calendar MCP server. Uses the self-mode endpoint for clients without form elicitation.",
+    defaultUrl: "https://calendarmcp.googleapis.com/mcp/v1self",
+    transport: "streamable-http",
+    authType: "oauth",
+    authHint: "Google OAuth 2.0 client marked for AI-powered agents",
+  },
 
   // Media
   {
@@ -969,6 +981,12 @@ const OFFICIAL_DOCS: Record<string, Partial<McpCatalogTemplate>> = {
     authNote:
       "GitHub's remote server at api.githubcopilot.com/mcp signs in with OAuth by default, or a PAT as Authorization: Bearer.",
   },
+  "google-calendar-mcp": {
+    docsUrl: "https://developers.google.com/workspace/calendar/api/guides/configure-mcp-server",
+    authModes: ["oauth"],
+    authNote:
+      "Google OAuth 2.0 is required. The /mcp/v1self endpoint omits tools that need form-based approval.",
+  },
   "supabase-mcp": {
     docsUrl: "https://supabase.com/docs/guides/ai-tools/mcp",
     authType: "oauth",
@@ -1060,6 +1078,8 @@ const SETUP_NOTES: Record<string, string> = {
     "Only clients in Figma's MCP catalogue can connect; ask the agent to run the whoami tool to confirm which Figma account is linked.",
   "gitlab-mcp":
     "Enable the MCP server for the top-level group (or the instance) first; a token needs the MCP tool resource with Execute permission.",
+  "google-calendar-mcp":
+    "Create a Google Cloud OAuth client marked for AI-powered agents, enable Calendar API and Calendar MCP, add the callback URL shown here, then enter the client ID and secret under Advanced OAuth.",
   "vercel-mcp":
     "This is a template for your own deployment: replace the placeholder with your app's MCP URL once you have deployed one.",
 };
