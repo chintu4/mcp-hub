@@ -32,6 +32,8 @@ interface CatalogItem {
   defaultUrl: string;
   transport: string;
   authType: string;
+  authHint?: string;
+  defaultCustomHeaders?: Record<string, string>;
 }
 
 interface CatalogResponse {
@@ -40,7 +42,7 @@ interface CatalogResponse {
 }
 
 test(
-  "Google Calendar MCP is listed by the local Wrangler catalog endpoint",
+  "Google Calendar and Maps MCP entries are listed by the local Wrangler catalog endpoint",
   { skip: process.env.MCP_HUB_BROWSER_TEST !== "1" },
   async () => {
     const result: {
@@ -52,9 +54,10 @@ test(
       httpStatus?: number;
       browserOpened?: boolean;
       calendar?: CatalogItem;
+      maps?: CatalogItem;
       error?: string;
     } = {
-      test: "Google Calendar MCP is listed by the local Wrangler catalog endpoint",
+      test: "Google Calendar and Maps MCP entries are listed by the local Wrangler catalog endpoint",
       status: "running",
       startedAt: new Date().toISOString(),
       url: catalogUrl,
@@ -78,6 +81,14 @@ test(
       assert.equal(calendar.defaultUrl, "https://calendarmcp.googleapis.com/mcp/v1self");
       assert.equal(calendar.transport, "streamable-http");
       assert.equal(calendar.authType, "oauth");
+
+      const maps = payload.catalog.find((item) => item.slug === "google-maps-grounding-lite-mcp");
+      assert.ok(maps, "Google Maps Grounding Lite MCP should be present in the Wrangler catalog");
+      result.maps = maps;
+      assert.equal(maps.defaultUrl, "https://mapstools.googleapis.com/mcp");
+      assert.equal(maps.transport, "streamable-http");
+      assert.equal(maps.authType, "custom-headers");
+      assert.deepEqual(maps.defaultCustomHeaders, { "X-Goog-Api-Key": "" });
 
       assert.ok(chromePath, "Chrome was not found. Set CHROME_PATH to the installed chrome.exe.");
       await new Promise<void>((resolve, reject) => {

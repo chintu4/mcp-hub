@@ -101,6 +101,8 @@ export interface McpCatalogTemplate {
   authNote?: string;
   /** Recommended OAuth scope value shown prefilled for this MCP template. */
   defaultOAuthScope?: string;
+  /** Recommended custom header names with blank values for credential entry. */
+  defaultCustomHeaders?: Record<string, string>;
   /** What the vendor's docs say to do before/after connecting. */
   setupNote?: string;
   /** Bundled logo path, e.g. "/logos/github.svg". */

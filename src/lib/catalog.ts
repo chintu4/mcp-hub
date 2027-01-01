@@ -735,6 +735,19 @@ const RAW_CATALOG: McpCatalogTemplate[] = [
     authHint: "Google OAuth 2.0 client marked for AI-powered agents",
     defaultOAuthScope: GOOGLE_CALENDAR_MCP_DEFAULT_SCOPE,
   },
+  {
+    slug: "google-maps-grounding-lite-mcp",
+    name: "Google Maps Grounding Lite MCP",
+    category: "Maps & Location",
+    publisherType: "official",
+    description:
+      "[Official] Search and resolve places and Google Maps links, compute routes, search along routes, and look up weather, air quality, and pollen through Google's Maps Experience MCP server.",
+    defaultUrl: "https://mapstools.googleapis.com/mcp",
+    transport: "streamable-http",
+    authType: "custom-headers",
+    authHint: "Google Maps Platform API key in the X-Goog-Api-Key header",
+    defaultCustomHeaders: { "X-Goog-Api-Key": "" },
+  },
 
   // Media
   {
@@ -989,6 +1002,12 @@ const OFFICIAL_DOCS: Record<string, Partial<McpCatalogTemplate>> = {
     authNote:
       "Google OAuth 2.0 is required. The /mcp/v1self endpoint omits tools that need form-based approval.",
   },
+  "google-maps-grounding-lite-mcp": {
+    docsUrl: "https://developers.google.com/maps/ai/maps-experience-agent-tools/reference/mcp",
+    authModes: ["custom-headers"],
+    authNote:
+      "Uses a Google Maps Platform API key in X-Goog-Api-Key; the Maps MCP endpoint does not use the Calendar OAuth flow.",
+  },
   "supabase-mcp": {
     docsUrl: "https://supabase.com/docs/guides/ai-tools/mcp",
     authType: "oauth",
@@ -1082,6 +1101,8 @@ const SETUP_NOTES: Record<string, string> = {
     "Enable the MCP server for the top-level group (or the instance) first; a token needs the MCP tool resource with Execute permission.",
   "google-calendar-mcp":
     "Create a Google Cloud OAuth client marked for AI-powered agents, enable Calendar API and Calendar MCP, add the callback URL shown here, then enter the client ID and secret under Advanced OAuth.",
+  "google-maps-grounding-lite-mcp":
+    "Enable the Maps Experience agent tools service and create a restricted Google Maps Platform API key. Enter it in the prefilled X-Goog-Api-Key header before connecting.",
   "vercel-mcp":
     "This is a template for your own deployment: replace the placeholder with your app's MCP URL once you have deployed one.",
 };

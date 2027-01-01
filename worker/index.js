@@ -869,6 +869,19 @@ const MCP_CATALOG = [
     defaultOAuthScope: GOOGLE_CALENDAR_MCP_DEFAULT_SCOPE,
   },
   {
+    slug: "google-maps-grounding-lite-mcp",
+    name: "Google Maps Grounding Lite MCP",
+    category: "Maps & Location",
+    publisherType: "official",
+    description:
+      "[Official] Search and resolve places and Google Maps links, compute routes, search along routes, and look up weather, air quality, and pollen through Google's Maps Experience MCP server.",
+    defaultUrl: "https://mapstools.googleapis.com/mcp",
+    transport: "streamable-http",
+    authType: "custom-headers",
+    authHint: "Google Maps Platform API key in the X-Goog-Api-Key header",
+    defaultCustomHeaders: { "X-Goog-Api-Key": "" },
+  },
+  {
     slug: "wikimedia-commons-mcp",
     name: "Wikimedia Commons MCP",
     category: "Media",
@@ -6277,9 +6290,9 @@ export async function registerWorkerOAuthClient({
   discovery,
   callbackUrl,
   clientMetadataUrl,
-  clientId,
-  clientSecret,
-  tokenAuthMethod,
+  clientId = "",
+  clientSecret = "",
+  tokenAuthMethod = "",
 }) {
   const manualClientId = String(clientId || "").trim();
   if (manualClientId) {
@@ -6353,12 +6366,12 @@ export async function registerWorkerOAuthClient({
 }
 
 export function resolveWorkerMcpOAuthClientConfig({
-  env,
-  targetUrl,
-  clientId,
-  clientSecret,
-  tokenAuthMethod,
-}) {
+  env = {},
+  targetUrl = "",
+  clientId = "",
+  clientSecret = "",
+  tokenAuthMethod = "",
+} = {}) {
   const requestedClientId = String(clientId || "").trim();
   const requestedClientSecret = String(clientSecret || "").trim();
   const requestedAuthMethod = String(tokenAuthMethod || "").trim();

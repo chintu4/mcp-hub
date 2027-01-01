@@ -1271,7 +1271,11 @@ export default function McpHubPage() {
         authType: template.authType,
         authHint: template.authHint,
         bearerToken: "",
-        customHeadersJson: '{\n  "x-api-key": ""\n}',
+        customHeadersJson: JSON.stringify(
+          template.defaultCustomHeaders ?? { "x-api-key": "" },
+          null,
+          2,
+        ),
         oauthClientId: "",
         oauthClientSecret: "",
         oauthTokenAuthMethod: "",
