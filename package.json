@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "start": "next start",
     "lint": "biome check .",
     "typecheck": "biome check . && tsc --noEmit",
@@ -21,7 +23,12 @@
     "a11y": "node scripts/a11y-axe.mjs",
     "lint:oxlint": "oxlint src worker scripts tests",
     "build:yantra-css": "node scripts/build-yantra.mjs --css-only",
-    "build:yantra": "node scripts/build-yantra.mjs"
+    "build:yantra": "node scripts/build-yantra.mjs",
+    "dev:vinext": "vite dev --port 3001",
+    "build:vinext": "vite build",
+    "start:vinext": "wrangler dev --config dist/server/wrangler.json",
+    "deploy:vinext": "vinext-cloudflare deploy --config dist/server/wrangler.json",
+    "deploy:response-store": "wrangler deploy --config wrangler.response-store.jsonc"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.9.1",
@@ -49,6 +56,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "axe-core": "^4.14.1",
+    "opennextjs-cloudflare": "^1.0.0",
     "oxlint": "^1.98.0",
     "postcss": "^8.4.49",
     "puppeteer-core": "^26.2.0",

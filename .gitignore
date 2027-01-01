@@ -19,3 +19,5 @@ next-start.log
 next-start.pid
 mcp-hub-production-readiness.patch
 .wrangler/
+/dist/
+.vinext/
