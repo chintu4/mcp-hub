@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+const workerOrigin = process.env.MCP_HUB_E2E_URL || "http://127.0.0.1:8787";
+const catalogUrl = new URL("/yantra/api/catalog", workerOrigin).toString();
+const tempResultsRoot = process.env.LOCALAPPDATA
+  ? join(process.env.LOCALAPPDATA, "Temp")
+  : tmpdir();
+const chromePath = [
+  process.env.CHROME_PATH,
+  process.env.PROGRAMFILES
+    ? join(process.env.PROGRAMFILES, "Google", "Chrome", "Application", "chrome.exe")
+    : undefined,
+  process.env["PROGRAMFILES(X86)"]
+    ? join(process.env["PROGRAMFILES(X86)"], "Google", "Chrome", "Application", "chrome.exe")
+    : undefined,
+  process.env.LOCALAPPDATA
+    ? join(process.env.LOCALAPPDATA, "Google", "Chrome", "Application", "chrome.exe")
+    : undefined,
+].find((candidate) => candidate && existsSync(candidate));
+
+interface CatalogItem {
+  slug: string;
+  name: string;
+  category: string;
+  publisherType?: string;
+  defaultUrl: string;
+  transport: string;
+  authType: string;
+}
+
+interface CatalogResponse {
+  ok?: boolean;
+  catalog?: CatalogItem[];
+}
+
+test(
+  "Google Calendar MCP is listed by the local Wrangler catalog endpoint",
+  { skip: process.env.MCP_HUB_BROWSER_TEST !== "1" },
+  async () => {
+    const result: {
+      test: string;
+      status: "running" | "passed" | "failed";
+      startedAt: string;
+      finishedAt?: string;
+      url: string;
+      httpStatus?: number;
+      browserOpened?: boolean;
+      calendar?: CatalogItem;
+      error?: string;
+    } = {
+      test: "Google Calendar MCP is listed by the local Wrangler catalog endpoint",
+      status: "running",
+      startedAt: new Date().toISOString(),
+      url: catalogUrl,
+    };
+
+    try {
+      const response = await fetch(catalogUrl, { signal: AbortSignal.timeout(20_000) });
+      result.httpStatus = response.status;
+      assert.equal(response.status, 200, `Wrangler catalog returned HTTP ${response.status}`);
+
+      const payload = (await response.json()) as CatalogResponse;
+      assert.equal(payload.ok, true, "catalog response should be marked ok");
+      assert.ok(Array.isArray(payload.catalog), "catalog response should include a catalog array");
+
+      const calendar = payload.catalog.find((item) => item.slug === "google-calendar-mcp");
+      assert.ok(calendar, "Google Calendar MCP should be present in the Wrangler catalog");
+      result.calendar = calendar;
+      assert.equal(calendar.name, "Google Calendar MCP");
+      assert.equal(calendar.category, "Productivity");
+      assert.equal(calendar.publisherType, "official");
+      assert.equal(calendar.defaultUrl, "https://calendarmcp.googleapis.com/mcp/v1self");
+      assert.equal(calendar.transport, "streamable-http");
+      assert.equal(calendar.authType, "oauth");
+
+      assert.ok(chromePath, "Chrome was not found. Set CHROME_PATH to the installed chrome.exe.");
+      await new Promise<void>((resolve, reject) => {
+        const chrome = spawn(chromePath, ["--incognito", "--new-window", catalogUrl], {
+          stdio: "ignore",
+          windowsHide: false,
+        });
+        chrome.once("error", reject);
+        chrome.once("spawn", () => {
+          chrome.unref();
+          resolve();
+        });
+      });
+      result.browserOpened = true;
+      result.status = "passed";
+    } catch (error) {
+      result.status = "failed";
+      result.error = error instanceof Error ? error.message : String(error);
+      throw error;
+    } finally {
+      result.finishedAt = new Date().toISOString();
+      const tempResultDirectory = await mkdtemp(join(tempResultsRoot, "mcp-hub-browser-test-"));
+      try {
+        await writeFile(
+          join(tempResultDirectory, "result.json"),
+          JSON.stringify(result, null, 2),
+          "utf8",
+        );
+      } finally {
+        await rm(tempResultDirectory, { recursive: true, force: true });
+      }
+    }
+  },
+);
