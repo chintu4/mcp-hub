@@ -21,5 +21,6 @@ push:
 	git push
 test:
 	npm run test
-test test\:google-map:
+
+test\:google-map:
 	node scripts/test-google-calendar-browser.mjs
