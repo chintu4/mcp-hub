@@ -24,12 +24,25 @@ test("host icons follow, apple-touch-icon before favicon", () => {
   ]);
 });
 
-test("a bundled logo is the last resort, after the host icons", () => {
+test("an explicit catalog logo takes priority over server and host icons", () => {
   const out = iconCandidates({
     url: "https://mcp.example.com/mcp",
     catalogIconUrl: "/logos/example.svg",
+    serverIcons: [{ src: "https://mcp.example.com/server.png", mimeType: "image/png" }],
   });
-  assert.equal(out.at(-1), "/logos/example.svg");
+  assert.equal(out[0], "/logos/example.svg");
+  assert.equal(out[1], "https://mcp.example.com/server.png");
+});
+
+test("known MCP subdomains use their product host for fallback icons", () => {
+  assert.deepEqual(iconCandidates({ url: "https://api.githubcopilot.com/mcp/" }), [
+    "https://github.com/apple-touch-icon.png",
+    "https://github.com/favicon.ico",
+  ]);
+  assert.deepEqual(iconCandidates({ url: "https://calendarmcp.googleapis.com/mcp/v1self" }), [
+    "https://calendar.google.com/apple-touch-icon.png",
+    "https://calendar.google.com/favicon.ico",
+  ]);
 });
 
 test("javascript: and html data URIs from a server are dropped", () => {

@@ -38,7 +38,7 @@
       { slug: 'aws-mcp-bridge', name: 'AWS MCP (Bridge)', category: 'Cloud', description: '[Official / Bridge] Expose awslabs.aws-api-mcp-server or Bedrock KB Retrieval over HTTPS via supergateway.', defaultUrl: 'https://your-aws-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
       { slug: 'azure-mcp-bridge', name: 'Azure MCP (Bridge)', category: 'Cloud', description: '[Official / Bridge] Expose Microsoft @azure/mcp (Storage, Cosmos DB, AKS, Azure CLI) over HTTPS via supergateway.', defaultUrl: 'https://your-azure-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
       { slug: 'gcp-mcp-bridge', name: 'Google Cloud MCP (Bridge)', category: 'Cloud', description: '[Official / Bridge] Manage Compute Engine, GKE, BigQuery, and Cloud Run via Google Cloud MCP tunnel.', defaultUrl: 'https://your-gcp-tunnel.trycloudflare.com/sse', transport: 'sse', authType: 'none' },
-      { slug: 'github-remote-mcp', name: 'GitHub MCP', category: 'Developer', description: '[Official] Manage repositories, pull requests, issues, Actions, and code search via remote GitHub MCP.', defaultUrl: 'https://api.githubcopilot.com/mcp/', transport: 'streamable-http', authType: 'bearer' },
+      { slug: 'github-remote-mcp', name: 'GitHub MCP', category: 'Developer', description: '[Official] Manage repositories, pull requests, issues, Actions, and code search via remote GitHub MCP.', defaultUrl: 'https://api.githubcopilot.com/mcp/', transport: 'streamable-http', authType: 'bearer', iconUrl: 'https://www.google.com/s2/favicons?domain=github.com&sz=128' },
       { slug: 'gitlab-mcp', name: 'GitLab MCP', category: 'Developer', description: '[Official] Manage GitLab projects, issues, merge requests, and CI/CD pipelines.', defaultUrl: 'https://gitlab.com/api/v4/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'sentry-mcp', name: 'Sentry MCP', category: 'Developer', description: '[Official] Inspect Sentry issues, stack traces, and releases across your projects.', defaultUrl: 'https://mcp.sentry.dev/mcp', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'rootly-mcp', name: 'Rootly MCP', category: 'Developer', description: '[Official] Manage Rootly incidents, alerts, postmortems, and on-call schedules.', defaultUrl: 'https://mcp.rootly.com/mcp', transport: 'streamable-http', authType: 'bearer' },
@@ -73,7 +73,7 @@
       { slug: 'google-apps-script-mcp', name: 'Google Apps Script MCP', category: 'Productivity', description: '[Official / Built-in] Create, read, update, and run Google Apps Script projects and deployments via script.googleapis.com/v1 and one-click Google OAuth in Yantra.', defaultUrl: 'https://script.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'google-sheets-mcp', name: 'Google Sheets MCP', category: 'Productivity', description: '[Official / Built-in] Create spreadsheets, read/write cell ranges, and batch-update sheets via sheets.googleapis.com/v4 and one-click Google OAuth in Yantra.', defaultUrl: 'https://sheets.googleapis.com/v4', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'google-slides-mcp', name: 'Google Slides MCP', category: 'Productivity', description: '[Official / Built-in] Create presentations, read slides, and batch-update decks via slides.googleapis.com/v1 and one-click Google OAuth in Yantra.', defaultUrl: 'https://slides.googleapis.com/v1', transport: 'streamable-http', authType: 'bearer' },
-      { slug: 'google-calendar-mcp', name: 'Google Calendar MCP', category: 'Productivity', description: '[Official] List calendars and events, check availability, and manage events through Google Calendar MCP.', defaultUrl: 'https://calendarmcp.googleapis.com/mcp/v1self', transport: 'streamable-http', authType: 'oauth', iconUrl: 'https://www.google.com/s2/favicons?domain=calendar.google.com&sz=64' },
+      { slug: 'google-calendar-mcp', name: 'Google Calendar MCP', category: 'Productivity', description: '[Official] List calendars and events, check availability, and manage events through Google Calendar MCP.', defaultUrl: 'https://calendarmcp.googleapis.com/mcp/v1self', transport: 'streamable-http', authType: 'oauth', iconUrl: 'https://www.gstatic.com/calendar/images/dynamiclogo_2020q4/calendar_31_2x.png' },
       { slug: 'wikimedia-commons-mcp', name: 'Wikimedia Commons MCP', category: 'Media', description: '[Official / Built-in] Search Wikimedia Commons media files, retrieve direct file URLs, licenses, and attribution metadata, and browse categories via commons.wikimedia.org.', defaultUrl: 'https://commons.wikimedia.org/w/api.php', transport: 'streamable-http', authType: 'none' },
       { slug: 'unsplash-mcp', name: 'Unsplash MCP', category: 'Media', description: '[Official / Built-in] Search high-resolution photos & collections, pull random images, retrieve EXIF/attribution metadata, and trigger download tracking via api.unsplash.com.', defaultUrl: 'https://api.unsplash.com', transport: 'streamable-http', authType: 'bearer' },
       { slug: 'razorpay-mcp', name: 'Razorpay MCP', category: 'Payments', description: '[Official] Create and track Razorpay payments, Payment Links, orders, refunds, settlements, payouts, and QR codes.', defaultUrl: 'https://mcp.razorpay.com/mcp', transport: 'streamable-http', authType: 'bearer' },
@@ -674,19 +674,10 @@
     // step is the generic glyph. A dead URL therefore degrades to the glyph
     // instead of leaving a broken-image icon on the card.
     //
-    // Candidate order:
-    //   1. a brand mark bundled with this page: BUNDLED_ICONS below maps a
-    //      catalog slug to its simple-icons path data, and that card draws an
-    //      <svg> straight into the tile — no <img>, no request, nothing that
-    //      can fail. This is the whole catalog's known services;
-    //   2. otherwise an icon the entry declares itself (a catalog `iconUrl`),
-    //      which is still resolved through the <img> chain below;
-    //   3. otherwise the hostname's icon through Google's favicon service — the
-    //      path for arbitrary user-added URLs. Deliberately not
-    //      <host>/favicon.ico: most services do not serve one at the root, and
-    //      asking each of 76 third-party origins directly scatters the
-    //      requests and the failures across all of them;
-    //   4. the generic glyph, the same mark the empty states use.
+    // A product logo declared in the catalog takes priority. Otherwise a known
+    // brand mark is drawn from the bundled map. Failed product logos fall
+    // through to the server icon, a product-host favicon override, the bundled
+    // mark, and finally the generic glyph.
     //
     // A domain that failed is remembered for ICON_MISS_TTL_MS, so the next page
     // load skips straight to the glyph with no request at all. That is what
@@ -700,6 +691,10 @@
     // unusable URL never turns into a request.
     const ICON_PROXY_URL = 'https://www.google.com/s2/favicons?domain=';
     const ICON_PROXY_SIZE = '&sz=64';
+    const ICON_DOMAIN_OVERRIDES = Object.freeze({
+      'api.githubcopilot.com': 'github.com',
+      'calendarmcp.googleapis.com': 'calendar.google.com',
+    });
     // Slug -> simple-icons path data for the catalog services that have a
     // brand mark. scripts/build-yantra.mjs generates this map at build time
     // from the simple-icons devDependency and substitutes it for the empty map
@@ -752,16 +747,19 @@
     function iconHostOf(url) {
       try {
         const host = new URL(String(url ?? '')).hostname.toLowerCase();
-        return host.includes('.') ? host : '';
+        const iconHost = ICON_DOMAIN_OVERRIDES[host] || host;
+        return iconHost.includes('.') ? iconHost : '';
       } catch {
         return '';
       }
     }
 
-    function iconCandidates({ url, iconUrl }) {
+    function iconCandidates({ url, iconUrl, logoUrl }) {
       const list = [];
+      const declaredLogo = typeof logoUrl === 'string' && /^(?:https:\/\/|\/)/.test(logoUrl) ? logoUrl : '';
       const declared = typeof iconUrl === 'string' && /^(?:https:\/\/|\/)/.test(iconUrl) ? iconUrl : '';
-      if (declared) list.push(declared);
+      if (declaredLogo) list.push(declaredLogo);
+      if (declared && !list.includes(declared)) list.push(declared);
       const host = iconHostOf(url);
       // A host already known to have no icon skips the request entirely.
       if (host && !iconMissCache()[host]) {
@@ -790,19 +788,19 @@
     function hydrateIcon(card, entry, eager) {
       const tile = card.querySelector('[data-icon-tile]');
       if (!tile) return;
-      // Bundled first: no request, no error path to walk, no miss to record.
       const bundled = BUNDLED_ICONS[entry.slug];
-      if (bundled) {
+      const catalogLogoUrl = entry.logoUrl || CATALOG.find((item) => item.slug === entry.slug)?.iconUrl;
+      if (bundled && !catalogLogoUrl) {
         tile.innerHTML = iconSvgHtml(bundled);
         return;
       }
-      const { list, host } = iconCandidates(entry);
-      const useGlyph = () => {
+      const { list, host } = iconCandidates({ ...entry, logoUrl: catalogLogoUrl });
+      const useFallback = () => {
         if (host && list.length) recordIconMiss(host);
-        tile.innerHTML = ICON_GLYPH_SVG;
+        tile.innerHTML = bundled ? iconSvgHtml(bundled) : ICON_GLYPH_SVG;
       };
       if (!list.length) {
-        useGlyph();
+        useFallback();
         return;
       }
       const img = document.createElement('img');
@@ -821,7 +819,7 @@
         if (next >= list.length) {
           img.removeEventListener('error', advance);
           img.remove();
-          useGlyph();
+          useFallback();
           return;
         }
         img.src = list[next];

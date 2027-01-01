@@ -57,6 +57,7 @@ test(
       httpStatus?: number;
       browserOpened?: boolean;
       calendar?: CatalogItem;
+      github?: CatalogItem;
       maps?: CatalogItem;
       error?: string;
     } = {
@@ -87,14 +88,32 @@ test(
       assert.equal(calendar.authType, "oauth");
       assert.equal(
         calendar.iconUrl,
-        "https://www.google.com/s2/favicons?domain=calendar.google.com&sz=64",
+        "https://www.gstatic.com/calendar/images/dynamiclogo_2020q4/calendar_31_2x.png",
       );
+
+      const github = payload.catalog.find((item) => item.slug === "github-remote-mcp");
+      assert.ok(github, "GitHub MCP should be present in the Wrangler catalog");
+      result.github = github;
+      assert.equal(github.iconUrl, "https://www.google.com/s2/favicons?domain=github.com&sz=128");
 
       const dashboardScript = await readFile(new URL("../public/yantra.js", import.meta.url), "utf8");
       assert.ok(
         dashboardScript.includes('"google-calendar-mcp":"googlecalendar"'),
         "Yantra dashboard should bundle the Google Calendar brand icon for this catalog slug",
       );
+      assert.ok(
+        dashboardScript.includes("calendar_31_2x.png") &&
+          dashboardScript.includes("domain=github.com&sz=128"),
+        "Yantra dashboard bundle should include the explicit Calendar and GitHub logo overrides",
+      );
+
+      const dashboardHtml = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+      const statusIndex = dashboardHtml.indexOf('id="hubStatusStrip"');
+      const discoveryIndex = dashboardHtml.indexOf('id="discovery-section"');
+      const endpointIndex = dashboardHtml.indexOf('id="endpointSection"');
+      assert.ok(statusIndex >= 0, "Hub status strip should be present in the dashboard markup");
+      assert.ok(endpointIndex > discoveryIndex, "Unified endpoint should be below Discovery");
+      assert.equal((dashboardHtml.match(/data-stat-action=/g) ?? []).length, 4);
 
       const maps = payload.catalog.find((item) => item.slug === "google-maps-grounding-lite-mcp");
       assert.ok(maps, "Google Maps Grounding Lite MCP should be present in the Wrangler catalog");

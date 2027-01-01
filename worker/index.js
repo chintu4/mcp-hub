@@ -462,6 +462,7 @@ const MCP_CATALOG = [
     transport: "streamable-http",
     authType: "bearer",
     authHint: "GitHub Personal Access Token (PAT) or OAuth",
+    iconUrl: "https://www.google.com/s2/favicons?domain=github.com&sz=128",
   },
   {
     slug: "gitlab-mcp",
@@ -866,7 +867,7 @@ const MCP_CATALOG = [
     transport: "streamable-http",
     authType: "oauth",
     authHint: "Google OAuth 2.0 client marked for AI-powered agents",
-    iconUrl: "https://www.google.com/s2/favicons?domain=calendar.google.com&sz=64",
+    iconUrl: "https://www.gstatic.com/calendar/images/dynamiclogo_2020q4/calendar_31_2x.png",
     defaultOAuthScope: GOOGLE_CALENDAR_MCP_DEFAULT_SCOPE,
   },
   {

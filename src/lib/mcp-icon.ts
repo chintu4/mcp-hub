@@ -5,9 +5,14 @@ interface McpIconSources {
   url?: string;
   /** `serverInfo.icons` from the initialize result. */
   serverIcons?: McpIconRef[];
-  /** A logo shipped with the dashboard, e.g. "/logos/github.svg". */
+  /** Explicit product logo from the catalog, e.g. "/logos/github.svg". */
   catalogIconUrl?: string;
 }
+
+const ICON_HOST_OVERRIDES: Readonly<Record<string, string>> = {
+  "api.githubcopilot.com": "github.com",
+  "calendarmcp.googleapis.com": "calendar.google.com",
+};
 
 /**
  * A remote server supplies these URLs, so only image schemes are allowed:
@@ -30,6 +35,11 @@ function originOf(raw?: string): string | null {
   try {
     const parsed = new URL(String(raw ?? "").trim());
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    const overrideHost = ICON_HOST_OVERRIDES[parsed.hostname.toLowerCase()];
+    if (overrideHost) {
+      parsed.hostname = overrideHost;
+      parsed.port = "";
+    }
     return parsed.origin;
   } catch {
     return null;
@@ -38,10 +48,10 @@ function originOf(raw?: string): string | null {
 
 /**
  * Ordered logo candidates for one MCP server:
- *   1. icons the server publishes (png/jpeg/webp before svg — the spec's safer set)
- *   2. /apple-touch-icon.png then /favicon.ico on the endpoint origin (a 16px
+ *   1. the product logo explicitly selected by the catalog
+ *   2. icons the server publishes (png/jpeg/webp before svg — the spec's safer set)
+ *   3. /apple-touch-icon.png then /favicon.ico on the endpoint origin (a 16px
  *      favicon looks soft on a tile, a 180px touch icon does not)
- *   3. a bundled logo, if the catalog has one
  * The caller renders them in order and falls through on error; an empty list
  * means "show the monogram".
  */
@@ -50,6 +60,9 @@ export function iconCandidates(sources: McpIconSources): string[] {
   const push = (value: string | null) => {
     if (value && !out.includes(value)) out.push(value);
   };
+
+  const catalogIcon = String(sources.catalogIconUrl ?? "").trim();
+  push(catalogIcon.startsWith("/") ? catalogIcon : safeIconSrc(catalogIcon));
 
   const icons = (sources.serverIcons ?? []).filter((icon) => typeof icon?.src === "string");
   const isSvg = (icon: McpIconRef) =>
@@ -64,7 +77,5 @@ export function iconCandidates(sources: McpIconSources): string[] {
     push(`${origin}/favicon.ico`);
   }
 
-  const bundled = String(sources.catalogIconUrl ?? "").trim();
-  push(bundled.startsWith("/") ? bundled : safeIconSrc(bundled));
   return out;
 }
