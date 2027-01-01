@@ -72,3 +72,14 @@ CREATE TABLE IF NOT EXISTS `yantra_hub`.`user_env_files` (
   `updated_at` BIGINT NOT NULL,
   INDEX `idx_user_env_sub` (`user_sub`)
 );
+
+-- Persisted OAuth 2.1 dynamic client registrations (RFC 7591).
+-- client_id is an opaque random token (32 bytes, base64url), independent of signing secrets.
+CREATE TABLE IF NOT EXISTS `yantra_hub`.`oauth_clients` (
+  `client_id` VARCHAR(128) PRIMARY KEY,
+  `client_name` VARCHAR(255) NOT NULL DEFAULT 'MCP Client',
+  `redirect_uris` TEXT NOT NULL,
+  `token_endpoint_auth_method` VARCHAR(64) NOT NULL DEFAULT 'none',
+  `created_at` BIGINT NOT NULL,
+  `last_used_at` BIGINT NULL
+);
