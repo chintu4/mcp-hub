@@ -10,7 +10,7 @@ build:
 	npm run build
 
 run:
-	powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort $(port) -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $$_ -Force -ErrorAction SilentlyContinue }"
+	-powershell -NoProfile -Command "try { Get-NetTCPConnection -LocalPort $(port) -State Listen -ErrorAction Stop | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $$_ -Force -ErrorAction SilentlyContinue } } catch { }"
 	npx wrangler dev --port $(port)
 
 fix:
