@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import {
+  buildMcpOAuthAuthorizationUrl,
   createOAuthTx,
   discoverMcpOAuth,
   generatePkcePair,
@@ -103,24 +104,20 @@ async function prepareMcpOAuthStart(req: NextRequest, input: McpOAuthStartInput)
     exp: Date.now() + 10 * 60 * 1000,
   });
 
-  const authUrl = new URL(discovery.authorizationEndpoint);
-  authUrl.searchParams.set("response_type", "code");
-  authUrl.searchParams.set("client_id", creds.clientId);
-  authUrl.searchParams.set("redirect_uri", callbackUrl);
-  authUrl.searchParams.set("state", nonce);
-  authUrl.searchParams.set("code_challenge", codeChallenge);
-  authUrl.searchParams.set("code_challenge_method", "S256");
-  if (scopeToUse) {
-    authUrl.searchParams.set("scope", scopeToUse);
-  }
-  if (discovery.resource) {
-    authUrl.searchParams.set("resource", discovery.resource);
-  }
+  const authorizeUrl = buildMcpOAuthAuthorizationUrl({
+    authorizationEndpoint: discovery.authorizationEndpoint,
+    clientId: creds.clientId,
+    redirectUri: callbackUrl,
+    state: nonce,
+    codeChallenge,
+    scope: scopeToUse,
+    resource: discovery.resource,
+  });
 
   return {
     origin,
     returnTo,
-    authorizeUrl: authUrl.toString(),
+    authorizeUrl,
     txToken,
   };
 }

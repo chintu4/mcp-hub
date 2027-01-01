@@ -6,8 +6,9 @@ import {
   getOAuthTx,
   sanitizeReturnTo,
   storeMcpOAuthResult,
+  verifyMcpOAuthState,
 } from "@/lib/mcp-oauth";
-import { getOrigin, signPayload, timingSafeEqualStr, verifyPayload } from "@/lib/oauth";
+import { getOrigin, signPayload, verifyPayload } from "@/lib/oauth";
 import { clientKey, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import type { McpOAuthTxCookie } from "../start/route";
 
@@ -56,7 +57,7 @@ export async function GET(req: NextRequest) {
   if (!tx) {
     return redirectWithError("OAuth session expired or invalid. Please try connecting again.");
   }
-  if (!state || !timingSafeEqualStr(state, tx.nonce)) {
+  if (!verifyMcpOAuthState(tx.nonce, state)) {
     return redirectWithError("OAuth state verification failed. Please try connecting again.");
   }
   if (!code) {

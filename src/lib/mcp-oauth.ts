@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
-import { openSealedPayload, sealPayload } from "@/lib/oauth";
-import { assertSafeRemoteUrl } from "@/lib/url-safety";
+import { openSealedPayload, sealPayload, timingSafeEqualStr } from "./oauth.ts";
+import { assertSafeRemoteUrl } from "./url-safety.ts";
 
 interface McpOAuthDiscovery {
   mcpUrl: string;
@@ -150,6 +150,34 @@ export function generatePkcePair(): { codeVerifier: string; codeChallenge: strin
   const codeVerifier = crypto.randomBytes(32).toString("base64url");
   const codeChallenge = crypto.createHash("sha256").update(codeVerifier).digest("base64url");
   return { codeVerifier, codeChallenge };
+}
+
+export function buildMcpOAuthAuthorizationUrl(opts: {
+  authorizationEndpoint: string;
+  clientId: string;
+  redirectUri: string;
+  state: string;
+  codeChallenge: string;
+  scope?: string;
+  resource?: string;
+}): string {
+  const authUrl = new URL(opts.authorizationEndpoint);
+  authUrl.searchParams.set("response_type", "code");
+  authUrl.searchParams.set("client_id", opts.clientId);
+  authUrl.searchParams.set("redirect_uri", opts.redirectUri);
+  authUrl.searchParams.set("state", opts.state);
+  authUrl.searchParams.set("code_challenge", opts.codeChallenge);
+  authUrl.searchParams.set("code_challenge_method", "S256");
+  if (opts.scope) authUrl.searchParams.set("scope", opts.scope);
+  if (opts.resource) authUrl.searchParams.set("resource", opts.resource);
+  if (authUrl.hostname.toLowerCase() === "accounts.google.com") {
+    authUrl.searchParams.set("access_type", "offline");
+  }
+  return authUrl.toString();
+}
+
+export function verifyMcpOAuthState(expectedState: string, receivedState: string): boolean {
+  return Boolean(receivedState && timingSafeEqualStr(expectedState, receivedState));
 }
 
 function parseWwwAuthenticate(header: string | null): {
