@@ -2422,7 +2422,7 @@ export default function McpHubPage() {
 
         <section
           aria-label="Unified MCP Endpoint"
-          className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card lg:grid-cols-12 lg:divide-x lg:divide-y-0"
+          className="order-last grid grid-cols-1 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card lg:grid-cols-12 lg:divide-x lg:divide-y-0"
         >
           <div className="flex flex-col justify-center gap-gutter-md px-gutter-xl py-gutter-lg lg:col-span-7">
             <div className="flex items-center gap-gutter-sm">
