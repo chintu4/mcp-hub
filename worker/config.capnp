@@ -17,6 +17,7 @@ const yantraWorker :Workerd.Worker = (
   modules = [
     (name = "index.js", esModule = embed "index.js"),
     (name = "stored-credentials.mjs", esModule = embed "stored-credentials.mjs"),
+    (name = "env-files.mjs", esModule = embed "env-files.mjs"),
   ],
   compatibilityDate = "2026-12-09",
   bindings = [
