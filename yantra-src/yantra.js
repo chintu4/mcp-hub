@@ -65,13 +65,21 @@ let CATALOG = [
   },
   {
     slug: "weir-x-reddit-mcp",
-    name: "X (Twitter) & Reddit MCP (Weir)",
+    name: "X (Twitter) MCP (Weir)",
     category: "Social",
     description:
-      "[Community] Read-only search and data access for X (Twitter) and Reddit posts, threads, profiles, and monitors.",
+      "[Community] Read-only search and public data access for X (Twitter) posts, threads, replies, quotes, profiles, lists, spaces, and monitors.",
     defaultUrl: "https://api.weirapp.io/mcp",
     transport: "streamable-http",
-    authType: "bearer",
+    authType: "oauth",
+    authModes: ["oauth", "bearer"],
+    docsUrl: "https://docs.weirapp.io/mcp",
+    authNote:
+      "34 X/monitor/account tools (Reddit paused since 3 Nov 2026, 503 uncharged). OAuth 2.1 (1h access, 30d rotating refresh) or Bearer API key (weir_live_.../weir_test_...).",
+    setupNote:
+      "Public X data only (not Reddit; paused since 3 Nov 2026). Use OAuth 2.1 (Google sign-in first in Yantra) or Bearer weir_live_.../weir_test_.... Test with free get_usage; start searches at limit: 10 and never retry 402.",
+    authHint:
+      "Weir OAuth 2.1 (Google sign-in in Yantra, then Weir approval) or Bearer API key (weir_live_.../weir_test_...)",
   },
   {
     slug: "x-twitter-bridge",
@@ -1414,7 +1422,23 @@ function toolCountLabel(n) {
   return `${n} ${n === 1 ? "tool" : "tools"}`;
 }
 
+function isWeirMcpUrl(rawUrl) {
+  try {
+    return new URL(String(rawUrl || "").trim()).hostname.toLowerCase() === "api.weirapp.io";
+  } catch {
+    return false;
+  }
+}
+
 function authLabel(s) {
+  if (
+    (s.hasOAuth && s.hasApiKey) ||
+    (Array.isArray(s.authModes) &&
+      s.authModes.includes("oauth") &&
+      s.authModes.includes("bearer"))
+  ) {
+    return "oauth / api key";
+  }
   if (s.authType === "oauth") return "oauth";
   if (s.authType === "bearer") return "api key";
   return "no auth";
@@ -2790,7 +2814,8 @@ async function connectServer(id, opts = {}) {
   // already holds credentials server-side (hasCredentials) or is already
   // connected re-connects through the normal path below.
   const hasToken = Boolean(String(s.bearerToken || "").trim());
-  const authorizedElsewhere = Boolean(s.hasCredentials) || wasConnected;
+  const authorizedElsewhere =
+    Boolean(s.hasCredentials || s.hasOAuth || s.hasApiKey) || wasConnected;
 
   // A Google-backed (or GitHub) catalog MCP has no bearer token to paste:
   // its consent flow lives on the worker's per-service login route. Send
@@ -3267,13 +3292,110 @@ function closeModal() {
   document.getElementById("serverModal").close();
 }
 
+const DEFAULT_OAUTH_NOTE =
+  "No token is sent for OAuth. Save & Connect opens the provider's sign-in page; the fields below are optional and only needed when the provider has no dynamic client registration.";
+
+function applyWeirAuthDefaults() {
+  const urlEl = document.getElementById("fUrl");
+  const authEl = document.getElementById("fAuthType");
+  if (!urlEl || !authEl) return;
+  if (!editingServerId && isWeirMcpUrl(urlEl.value) && authEl.value === "none") {
+    authEl.value = "oauth";
+  }
+  toggleBearerInput();
+}
+
 function toggleBearerInput() {
   const v = document.getElementById("fAuthType").value;
+  const urlVal = document.getElementById("fUrl").value;
+  const isWeir = isWeirMcpUrl(urlVal);
+  const editingExisting = editingServerId ? servers.find((x) => x.id === editingServerId) : null;
   // The client-id/secret pair serves both modes, so the wrapper shows for
   // bearer and oauth alike; only the token field is bearer-only.
   document.getElementById("fBearerWrap").classList.toggle("hidden", v === "none");
   document.getElementById("fBearerField").classList.toggle("hidden", v !== "bearer");
-  document.getElementById("fOAuthNote").classList.toggle("hidden", v !== "oauth");
+  const noteEl = document.getElementById("fOAuthNote");
+  noteEl.classList.toggle("hidden", v !== "oauth");
+  if (v === "oauth") {
+    noteEl.textContent = isWeir
+      ? editingExisting?.hasOAuth
+        ? "Weir OAuth is already saved (public X data only, no Reddit). Saving preserves your OAuth tokens; switch Authentication to Bearer Token to add or update a weir_live_... API key."
+        : "Weir provides public X (Twitter) data only (no Reddit). Save & Connect signs in with Google first (if needed), then opens Weir OAuth approval. Or switch Authentication to Bearer Token to use a weir_live_... API key."
+      : DEFAULT_OAUTH_NOTE;
+  }
+  const reconnectWrap = document.getElementById("fReconnectOAuthWrap");
+  const reconnectBtn = document.getElementById("fReconnectOAuthBtn");
+  if (reconnectWrap && reconnectBtn) {
+    const showReconnect =
+      Boolean(editingExisting?.hasOAuth) ||
+      (v === "oauth" && Boolean(editingExisting)) ||
+      (v === "bearer" && isWeir);
+    reconnectWrap.classList.toggle("hidden", !showReconnect);
+    reconnectBtn.textContent = editingExisting?.hasOAuth
+      ? "Reconnect with OAuth"
+      : "Connect with OAuth";
+    reconnectBtn.disabled = false;
+  }
+}
+
+async function reconnectServerOAuth() {
+  const errBox = document.getElementById("serverModalError");
+  const btn = document.getElementById("fReconnectOAuthBtn");
+  errBox.classList.add("hidden");
+  const url = document.getElementById("fUrl").value.trim();
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("Protocol");
+  } catch {
+    errBox.textContent = "Please enter a valid http:// or https:// MCP endpoint URL.";
+    errBox.classList.remove("hidden");
+    return;
+  }
+  const existing = editingServerId ? servers.find((x) => x.id === editingServerId) : null;
+  const name = document.getElementById("fName").value.trim() || existing?.name || "MCP Server";
+  const transport = document.getElementById("fTransport").value;
+  const clientId = document.getElementById("fClientId").value.trim();
+  const clientSecret = document.getElementById("fClientSecret").value.trim();
+  const slug = existing?.slug || pendingTemplateSlug || "";
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Starting OAuth...";
+  }
+  try {
+    const res = await fetchWithDeadline(`${API_PREFIX}/oauth/mcp/start`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({
+        url,
+        name,
+        ...(slug ? { slug } : {}),
+        ...(existing?.id ? { serverId: existing.id } : {}),
+        transport,
+        promptConsent: true,
+        ...(clientId ? { clientId } : {}),
+        ...(clientSecret ? { clientSecret } : {}),
+      }),
+    });
+    const { data, html } = await readResponseBody(res);
+    if (res.ok && data?.authorizeUrl) {
+      closeModal();
+      window.location.href = data.authorizeUrl;
+      return;
+    }
+    if (data?.loginUrl) {
+      window.location.href = data.loginUrl;
+      return;
+    }
+    throw failureError(classifyResponseFailure(res, html));
+  } catch (err) {
+    errBox.textContent = humanFailure(err);
+    errBox.classList.remove("hidden");
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = existing?.hasOAuth ? "Reconnect with OAuth" : "Connect with OAuth";
+    }
+  }
 }
 
 async function saveServer() {
@@ -3306,10 +3428,30 @@ async function saveServer() {
     resources: [],
     prompts: [],
   };
+  if (
+    !editingServerId &&
+    isWeirMcpUrl(url) &&
+    nextSrv.authType === "none" &&
+    !nextSrv.bearerToken
+  ) {
+    nextSrv.authType = "oauth";
+  }
   if (!editingServerId && pendingTemplateSlug) nextSrv.slug = pendingTemplateSlug;
   pendingTemplateSlug = null;
   if (editingServerId) {
-    servers = servers.map((s) => (s.id === editingServerId ? { ...s, ...nextSrv } : s));
+    servers = servers.map((s) =>
+      s.id === editingServerId
+        ? {
+            ...s,
+            ...nextSrv,
+            hasCredentials: Boolean(
+              s.hasCredentials || s.hasOAuth || s.hasApiKey || nextSrv.bearerToken,
+            ),
+            hasOAuth: Boolean(s.hasOAuth),
+            hasApiKey: Boolean(s.hasApiKey || (nextSrv.authType === "bearer" && nextSrv.bearerToken)),
+          }
+        : s,
+    );
   } else {
     servers.unshift(nextSrv);
     selectedServerId = nextSrv.id;
@@ -4108,6 +4250,7 @@ document.getElementById("toolSearchInput").addEventListener("input", (e) => {
     .toLowerCase();
   renderInspector();
 });
+document.getElementById("fUrl").addEventListener("input", applyWeirAuthDefaults);
 document.getElementById("fAuthType").addEventListener("change", toggleBearerInput);
 document.getElementById("serverFilterInput").addEventListener("input", (e) => {
   serverFilterQuery = String(e.target.value || "");
@@ -4937,6 +5080,7 @@ document.addEventListener("click", (e) => {
     pendingConfirm = null;
     document.getElementById("confirmDialog").close();
   } else if (action === "save-server") saveServer();
+  else if (action === "reconnect-oauth") reconnectServerOAuth();
   else if (action === "logout-google") logoutGoogle();
   else if (action === "dismiss-banner") hideBanner();
   else if (action === "connect-all") connectAllServers();

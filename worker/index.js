@@ -20,6 +20,14 @@ const GOOGLE_CALENDAR_MCP_DEFAULT_SCOPE = [
   "https://www.googleapis.com/auth/calendar.events",
 ].join(" ");
 
+export function isWeirMcpUrl(rawUrl) {
+  try {
+    return new URL(String(rawUrl || "").trim()).hostname.toLowerCase() === "api.weirapp.io";
+  } catch {
+    return false;
+  }
+}
+
 export function buildWorkerMcpOAuthAuthorizationUrl(opts) {
   const authUrl = new URL(opts.authorizationEndpoint);
   authUrl.searchParams.set("response_type", "code");
@@ -47,7 +55,7 @@ export function preserveWorkerOAuthRefreshToken(nextRefreshToken, existingRefres
 // always matches the HTML that ships with it. public/_headers carries the
 // same policy for the Cloudflare Pages response.
 const YANTRA_PAGE_CSP =
-  "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-VLwC38qtHVWtAun4LiCPyDo9r3o0Nr0iVkpMwwfyRKc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google.com https://*.gstatic.com https://*.googleusercontent.com https://unpkg.com https://raw.githubusercontent.com; font-src 'self'; connect-src 'self'; manifest-src 'self'";
+  "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-zS0eX8p76W5piVQT6Pv6OtwLCuZIV6dsn3x8DapMMUg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google.com https://*.gstatic.com https://*.googleusercontent.com https://unpkg.com https://raw.githubusercontent.com; font-src 'self'; connect-src 'self'; manifest-src 'self'";
 // The pricing page the worker renders itself: inline <style> only, no script
 // (its JSON-LD block is data, not executable).
 const YANTRA_PRICING_CSP =
@@ -153,15 +161,22 @@ const MCP_CATALOG = [
   },
   {
     slug: "weir-x-reddit-mcp",
-    name: "X (Twitter) & Reddit MCP (Weir)",
+    name: "X (Twitter) MCP (Weir)",
     category: "Social",
     publisherType: "community",
     description:
-      "[Community] Read-only search and data access for X (Twitter) and Reddit posts, threads, profiles, and monitors.",
+      "[Community] Read-only search and public data access for X (Twitter) posts, threads, replies, quotes, profiles, lists, spaces, and monitors.",
     defaultUrl: "https://api.weirapp.io/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Weir OAuth or Bearer API key (verify permissions before connecting)",
+    authType: "oauth",
+    authModes: ["oauth", "bearer"],
+    docsUrl: "https://docs.weirapp.io/mcp",
+    authNote:
+      "34 X/monitor/account tools (Reddit paused since 3 Nov 2026, 503 uncharged). OAuth 2.1 (1h access, 30d rotating refresh) or Bearer API key (weir_live_.../weir_test_...).",
+    setupNote:
+      "Public X data only (not Reddit; paused since 3 Nov 2026). Use OAuth 2.1 (Google sign-in first in Yantra) or Bearer weir_live_.../weir_test_.... Test with free get_usage; start searches at limit: 10 and never retry 402.",
+    authHint:
+      "Weir OAuth 2.1 (Google sign-in in Yantra, then Weir approval) or Bearer API key (weir_live_.../weir_test_...)",
   },
   {
     slug: "x-twitter-bridge",
@@ -3829,10 +3844,96 @@ function isGithubOAuthSavedMcp(server) {
   );
 }
 
+export function resolveEffectiveBearerToken(server, explicitToken = "") {
+  const direct = String(explicitToken || "").trim();
+  if (direct) return direct;
+  if (!server) return "";
+  const apiKey = String(server.apiKey || "").trim();
+  const bearer = String(server.bearerToken || "").trim();
+  if (server.authType === "bearer") return apiKey || bearer;
+  return bearer || apiKey;
+}
+
+export function mergeSavedMcpCredentials(existingCreds = {}, existingAuthType = "", srv = {}) {
+  const prev = existingCreds && typeof existingCreds === "object" ? existingCreds : {};
+  const clearOAuth = srv.clearOAuth === true;
+  const incomingAuthType = String(srv.authType || existingAuthType || "none").trim();
+  const incomingBearer = String(srv.bearerToken || "").trim();
+  const incomingApiKey = String(srv.apiKey || "").trim();
+  const incomingRefresh = String(srv.refreshToken || "").trim();
+  const incomingTokenEndpoint = String(srv.tokenEndpoint || srv.oauthTokenEndpoint || "").trim();
+  const prevHasOAuth = Boolean(
+    String(prev.refreshToken || "").trim() ||
+      String(prev.tokenEndpoint || "").trim() ||
+      (existingAuthType === "oauth" && String(prev.bearerToken || "").trim()),
+  );
+  const incomingHasOAuth = Boolean(
+    incomingRefresh || incomingTokenEndpoint || (incomingAuthType === "oauth" && incomingBearer),
+  );
+  const prevApiKey =
+    String(prev.apiKey || "").trim() ||
+    (existingAuthType === "bearer" && !prevHasOAuth ? String(prev.bearerToken || "").trim() : "");
+  const isAddingApiKeyAlongsideOAuth =
+    incomingAuthType === "bearer" && Boolean(incomingBearer) && (prevHasOAuth || incomingHasOAuth);
+  const apiKey =
+    incomingApiKey || (isAddingApiKeyAlongsideOAuth ? incomingBearer : "") || prevApiKey;
+  const bearerToken = clearOAuth
+    ? incomingAuthType === "bearer"
+      ? incomingBearer
+      : ""
+    : isAddingApiKeyAlongsideOAuth
+      ? String(prev.bearerToken || incomingBearer).trim()
+      : incomingBearer || String(prev.bearerToken || "").trim();
+
+  return {
+    bearerToken,
+    apiKey,
+    refreshToken: clearOAuth ? "" : incomingRefresh || String(prev.refreshToken || "").trim(),
+    tokenExpiresAt: clearOAuth
+      ? null
+      : srv.tokenExpiresAt !== undefined && srv.tokenExpiresAt !== null
+        ? srv.tokenExpiresAt
+        : prev.tokenExpiresAt || null,
+    refreshTokenExpiresAt: clearOAuth
+      ? null
+      : srv.refreshTokenExpiresAt !== undefined && srv.refreshTokenExpiresAt !== null
+        ? srv.refreshTokenExpiresAt
+        : prev.refreshTokenExpiresAt || null,
+    clientId: clearOAuth
+      ? ""
+      : String(srv.clientId || srv.oauthClientId || prev.clientId || "").trim(),
+    clientSecret: clearOAuth
+      ? ""
+      : String(srv.clientSecret || srv.oauthClientSecret || prev.clientSecret || "").trim(),
+    tokenAuthMethod: clearOAuth
+      ? ""
+      : String(srv.tokenAuthMethod || srv.oauthTokenAuthMethod || prev.tokenAuthMethod || "").trim(),
+    oauthScope: clearOAuth ? "" : String(srv.oauthScope || prev.oauthScope || "").trim(),
+    authorizationEndpoint: clearOAuth
+      ? ""
+      : String(
+          srv.authorizationEndpoint ||
+            srv.oauthAuthorizationEndpoint ||
+            prev.authorizationEndpoint ||
+            "",
+        ).trim(),
+    tokenEndpoint: clearOAuth
+      ? ""
+      : incomingTokenEndpoint || String(prev.tokenEndpoint || "").trim(),
+    oauthResource: clearOAuth ? "" : String(srv.oauthResource || prev.oauthResource || "").trim(),
+    customHeaders: srv.customHeaders !== undefined ? srv.customHeaders : prev.customHeaders || null,
+    sessionId:
+      srv.sessionId !== undefined && srv.sessionId !== ""
+        ? String(srv.sessionId)
+        : String(prev.sessionId || ""),
+  };
+}
+
 function isGenericOAuthSavedMcp(server) {
   return Boolean(
     server &&
       !isGithubOAuthSavedMcp(server) &&
+      server.authType !== "bearer" &&
       String(server.tokenEndpoint || "").trim() &&
       String(server.refreshToken || "").trim(),
   );
@@ -3841,6 +3942,107 @@ function isGenericOAuthSavedMcp(server) {
 function getGithubTokenExpiry(value) {
   const seconds = Number(value);
   return Number.isFinite(seconds) && seconds > 0 ? Date.now() + seconds * 1000 : null;
+}
+
+export function isAuthFailureForApiKeyFallback(err) {
+  const msg = err instanceof Error ? err.message : String(err || "");
+  if (/\b402\b|quota_exceeded|out of credits/i.test(msg)) return false;
+  return /\b401\b|invalid_grant|unauthorized|revoked/i.test(msg);
+}
+
+function isTokenFreshEnough(server, initialRefreshToken, force) {
+  if (!server) return false;
+  const currentRefresh = String(server.refreshToken || "").trim();
+  const currentAccess = String(server.bearerToken || "").trim();
+  const expiresAt = Number(server.tokenExpiresAt || 0);
+  if (currentRefresh && initialRefreshToken && currentRefresh !== initialRefreshToken) {
+    return true;
+  }
+  return Boolean(!force && currentAccess && (!expiresAt || expiresAt > Date.now() + 2 * 60 * 1000));
+}
+
+export async function refreshWithCrossIsolateLease({
+  initialServer,
+  force = false,
+  acquireLease,
+  releaseLease,
+  readLatest,
+  performRefresh,
+  saveUpdated,
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  waitDelaysMs = [400, 600, 900, 1200],
+}) {
+  const initialRefreshToken = String(initialServer?.refreshToken || "").trim();
+  for (let attempt = 0; attempt <= waitDelaysMs.length; attempt++) {
+    const acquired = await acquireLease();
+    if (acquired) {
+      try {
+        const latest = (await readLatest()) || initialServer;
+        if (isTokenFreshEnough(latest, initialRefreshToken, force)) {
+          return latest;
+        }
+        const activeRefreshToken = String(latest.refreshToken || initialRefreshToken).trim();
+        const tokens = await performRefresh(latest, activeRefreshToken);
+        const updatedServer = {
+          ...latest,
+          authType: latest.authType === "oauth" ? "oauth" : latest.authType || "oauth",
+          bearerToken: tokens.accessToken,
+          refreshToken: tokens.refreshToken || activeRefreshToken,
+          tokenExpiresAt: tokens.tokenExpiresAt,
+        };
+        await saveUpdated(updatedServer);
+        return updatedServer;
+      } finally {
+        await releaseLease().catch(() => {});
+      }
+    }
+    if (attempt < waitDelaysMs.length) {
+      await sleep(waitDelaysMs[attempt]);
+    }
+    const latest = await readLatest();
+    if (isTokenFreshEnough(latest, initialRefreshToken, force)) {
+      return latest;
+    }
+  }
+  throw new Error(
+    "OAuth token refresh is already in progress on another instance. Retry in a moment.",
+  );
+}
+
+async function acquireTidbOAuthRefreshLease(env, leaseKey, ownerToken, ttlMs = 20000) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled) return true;
+  await ensureTidbSchema(env);
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  const now = Date.now();
+  const expiresAt = now + ttlMs;
+  await execTidbSql(
+    env,
+    `INSERT INTO \`${dbIdent}\`.oauth_refresh_leases (lease_key, owner_token, expires_at)
+     VALUES (${sqlVal(leaseKey)}, ${sqlVal(ownerToken)}, ${sqlVal(expiresAt)})
+     ON DUPLICATE KEY UPDATE
+       owner_token = IF(expires_at <= ${sqlVal(now)}, VALUES(owner_token), owner_token),
+       expires_at = IF(expires_at <= ${sqlVal(now)}, VALUES(expires_at), expires_at)`,
+    dbIdent,
+  );
+  const { rows } = await execTidbSql(
+    env,
+    `SELECT owner_token FROM \`${dbIdent}\`.oauth_refresh_leases WHERE lease_key = ${sqlVal(leaseKey)} LIMIT 1`,
+    dbIdent,
+  );
+  return rows[0]?.owner_token === ownerToken;
+}
+
+async function releaseTidbOAuthRefreshLease(env, leaseKey, ownerToken) {
+  const cfg = getTidbConfig(env);
+  if (!cfg.enabled) return;
+  const dbIdent = cfg.appDb.replace(/[^a-zA-Z0-9_]/g, "");
+  await execTidbSql(
+    env,
+    `DELETE FROM \`${dbIdent}\`.oauth_refresh_leases
+     WHERE lease_key = ${sqlVal(leaseKey)} AND owner_token = ${sqlVal(ownerToken)}`,
+    dbIdent,
+  );
 }
 
 async function refreshGenericOAuthSavedMcp(env, user, server, force = false) {
@@ -3859,23 +4061,46 @@ async function refreshGenericOAuthSavedMcp(env, user, server, force = false) {
   if (existingRefresh) return existingRefresh;
 
   const refreshPromise = (async () => {
-    const tokens = await refreshWorkerMcpOAuthToken({
-      tokenEndpoint,
-      clientId,
-      clientSecret: String(server.clientSecret || "").trim() || undefined,
-      tokenAuthMethod: String(server.tokenAuthMethod || "").trim() || undefined,
-      refreshToken,
-      resource: String(server.oauthResource || "").trim() || undefined,
+    if (!getTidbConfig(env).enabled) {
+      const tokens = await refreshWorkerMcpOAuthToken({
+        tokenEndpoint,
+        clientId,
+        clientSecret: String(server.clientSecret || "").trim() || undefined,
+        tokenAuthMethod: String(server.tokenAuthMethod || "").trim() || undefined,
+        refreshToken,
+        resource: String(server.oauthResource || "").trim() || undefined,
+      });
+      return {
+        ...server,
+        authType: server.authType === "oauth" ? "oauth" : server.authType || "oauth",
+        bearerToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken || refreshToken,
+        tokenExpiresAt: tokens.tokenExpiresAt,
+      };
+    }
+
+    const ownerToken = crypto.randomUUID();
+    return refreshWithCrossIsolateLease({
+      initialServer: server,
+      force,
+      acquireLease: () => acquireTidbOAuthRefreshLease(env, connectionKey, ownerToken, 20000),
+      releaseLease: () => releaseTidbOAuthRefreshLease(env, connectionKey, ownerToken),
+      readLatest: async () => {
+        const saved = await listUserSavedMcps(env, user.sub).catch(() => []);
+        return saved.find((item) => item.id === server.id) || null;
+      },
+      performRefresh: (latest, activeRefreshToken) =>
+        refreshWorkerMcpOAuthToken({
+          tokenEndpoint: String(latest.tokenEndpoint || tokenEndpoint).trim(),
+          clientId: String(latest.clientId || clientId).trim(),
+          clientSecret: String(latest.clientSecret || server.clientSecret || "").trim() || undefined,
+          tokenAuthMethod:
+            String(latest.tokenAuthMethod || server.tokenAuthMethod || "").trim() || undefined,
+          refreshToken: activeRefreshToken,
+          resource: String(latest.oauthResource || server.oauthResource || "").trim() || undefined,
+        }),
+      saveUpdated: (updatedServer) => upsertUserSavedMcp(env, user, updatedServer),
     });
-    const updatedServer = {
-      ...server,
-      authType: server.authType === "oauth" ? "oauth" : server.authType || "oauth",
-      bearerToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken || refreshToken,
-      tokenExpiresAt: tokens.tokenExpiresAt,
-    };
-    await upsertUserSavedMcp(env, user, updatedServer);
-    return updatedServer;
   })();
 
   githubRefreshInFlight.set(connectionKey, refreshPromise);
@@ -3975,24 +4200,57 @@ async function refreshGithubSavedMcp(env, user, server, force = false) {
 
 async function withGithubSavedMcp(env, userSub, server, operation) {
   const user = { sub: userSub, email: "" };
-  let currentServer = await refreshGithubSavedMcp(env, user, server);
+  let currentServer = server;
+  let refreshFailed = false;
+  try {
+    currentServer = await refreshGithubSavedMcp(env, user, server);
+  } catch (refreshErr) {
+    if (!String(server?.apiKey || "").trim() || !isAuthFailureForApiKeyFallback(refreshErr)) {
+      throw refreshErr;
+    }
+    refreshFailed = true;
+  }
+  const hasApiKeyFallback = Boolean(String(currentServer?.apiKey || "").trim());
+  const makeApiKeyServer = (srv) => ({
+    ...srv,
+    authType: "bearer",
+    bearerToken: String(srv.apiKey || "").trim(),
+  });
+  if (refreshFailed && hasApiKeyFallback) {
+    return {
+      server: currentServer,
+      result: await operation(makeApiKeyServer(currentServer)),
+    };
+  }
   try {
     return {
       server: currentServer,
       result: await operation(currentServer),
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err || "");
     const supportsOAuthRefresh =
       isGithubOAuthSavedMcp(currentServer) || isGenericOAuthSavedMcp(currentServer);
-    if (!supportsOAuthRefresh || !currentServer?.refreshToken || !/\b401\b/.test(message)) {
+    if (!isAuthFailureForApiKeyFallback(err)) {
       throw err;
     }
-    currentServer = await refreshGithubSavedMcp(env, user, currentServer, true);
-    return {
-      server: currentServer,
-      result: await operation(currentServer),
-    };
+    if (supportsOAuthRefresh && currentServer?.refreshToken) {
+      try {
+        currentServer = await refreshGithubSavedMcp(env, user, currentServer, true);
+        return {
+          server: currentServer,
+          result: await operation(currentServer),
+        };
+      } catch (retryErr) {
+        if (!hasApiKeyFallback || !isAuthFailureForApiKeyFallback(retryErr)) throw retryErr;
+      }
+    }
+    if (hasApiKeyFallback && currentServer.authType !== "bearer") {
+      return {
+        server: currentServer,
+        result: await operation(makeApiKeyServer(currentServer)),
+      };
+    }
+    throw err;
   }
 }
 
@@ -4903,6 +5161,15 @@ async function ensureTidbSchema(env) {
     )`,
     dbIdent,
   );
+  await execTidbSql(
+    env,
+    `CREATE TABLE IF NOT EXISTS \`${dbIdent}\`.oauth_refresh_leases (
+      lease_key VARCHAR(255) PRIMARY KEY,
+      owner_token VARCHAR(128) NOT NULL,
+      expires_at BIGINT NOT NULL
+    )`,
+    dbIdent,
+  );
   tidbSchemaReady = true;
   return true;
 }
@@ -5724,6 +5991,7 @@ async function listUserSavedMcps(env, userSub) {
       transport: row.transport || "streamable-http",
       authType: row.auth_type || "none",
       bearerToken: storedCreds.bearerToken || "",
+      apiKey: storedCreds.apiKey || "",
       refreshToken: storedCreds.refreshToken || "",
       tokenExpiresAt: storedCreds.tokenExpiresAt || null,
       refreshTokenExpiresAt: storedCreds.refreshTokenExpiresAt || null,
@@ -5762,32 +6030,25 @@ async function upsertUserSavedMcp(env, user, srv) {
   const serverUrl = String(srv.url || "").trim();
   const transport = String(srv.transport || "streamable-http").slice(0, 32);
   const authType = String(srv.authType || "none").slice(0, 32);
-  const { encryptedSecret, iv } = await encryptSecretJson(
-    {
-      bearerToken: srv.bearerToken || "",
-      refreshToken: srv.refreshToken || "",
-      tokenExpiresAt: srv.tokenExpiresAt || null,
-      refreshTokenExpiresAt: srv.refreshTokenExpiresAt || null,
-      clientId: srv.clientId || srv.oauthClientId || "",
-      clientSecret: srv.clientSecret || srv.oauthClientSecret || "",
-      tokenAuthMethod: srv.tokenAuthMethod || srv.oauthTokenAuthMethod || "",
-      oauthScope: srv.oauthScope || "",
-      authorizationEndpoint: srv.authorizationEndpoint || srv.oauthAuthorizationEndpoint || "",
-      tokenEndpoint: srv.tokenEndpoint || srv.oauthTokenEndpoint || "",
-      oauthResource: srv.oauthResource || "",
-      customHeaders: srv.customHeaders || null,
-      sessionId: srv.sessionId || "",
-    },
-    env,
-  );
   const existingRows = await execTidbSql(
     env,
-    `SELECT user_sub FROM \`${dbIdent}\`.user_mcp_connections WHERE id = ${sqlVal(id)} LIMIT 1`,
+    `SELECT user_sub, auth_type, encrypted_secret, iv FROM \`${dbIdent}\`.user_mcp_connections WHERE id = ${sqlVal(id)} LIMIT 1`,
     dbIdent,
   );
   if (existingRows.rows.length > 0 && existingRows.rows[0].user_sub !== user.sub) {
     throw new Error("Forbidden: saved MCP connection belongs to another user");
   }
+  const existingRow = existingRows.rows[0] || null;
+  const existingCreds =
+    existingRow && authTypeRequiresCredentials(existingRow.auth_type)
+      ? await decryptSecretJson(existingRow.encrypted_secret, existingRow.iv, env).catch(() => ({}))
+      : {};
+  const mergedCreds = mergeSavedMcpCredentials(
+    existingCreds,
+    existingRow?.auth_type || "",
+    { ...srv, authType },
+  );
+  const { encryptedSecret, iv } = await encryptSecretJson(mergedCreds, env);
   const now = Date.now();
   await execTidbSql(
     env,
@@ -7776,7 +8037,7 @@ async function handleMcpServer(request, env) {
                         url: current.url,
                         transport: current.transport,
                         authType: current.authType,
-                        bearerToken: current.bearerToken,
+                        bearerToken: resolveEffectiveBearerToken(current),
                         customHeaders: current.customHeaders,
                         sessionId: current.sessionId || undefined,
                       },
@@ -7948,14 +8209,46 @@ async function handleMcpServer(request, env) {
           if (toolName === "hub_list_saved_servers") {
             if (!authCtx.userSub) throw new Error("OAuth user session required");
             const saved = await listUserSavedMcps(env, authCtx.userSub);
-            const summary = saved.map(({ id: sid, slug, name, url, transport, authType }) => ({
-              id: sid,
-              slug,
-              name,
-              url,
-              transport,
-              authType,
-            }));
+            const summary = saved.map(
+              ({
+                id: sid,
+                slug,
+                name,
+                url,
+                transport,
+                authType,
+                bearerToken,
+                apiKey,
+                refreshToken,
+                tokenEndpoint,
+                customHeaders,
+              }) => {
+                const hasOAuth = Boolean(
+                  String(refreshToken || "").trim() ||
+                    (authType === "oauth" && String(bearerToken || "").trim()) ||
+                    (String(tokenEndpoint || "").trim() && String(bearerToken || "").trim()),
+                );
+                const hasApiKey = Boolean(
+                  String(apiKey || "").trim() ||
+                    (authType === "bearer" && String(bearerToken || "").trim()),
+                );
+                return {
+                  id: sid,
+                  slug,
+                  name,
+                  url,
+                  transport,
+                  authType,
+                  hasCredentials: Boolean(
+                    hasOAuth ||
+                      hasApiKey ||
+                      (customHeaders && Object.keys(customHeaders).length > 0),
+                  ),
+                  hasOAuth,
+                  hasApiKey,
+                };
+              },
+            );
             return jsonRpcSuccess(id, {
               content: [{ type: "text", text: JSON.stringify(summary, null, 2) }],
             });
@@ -7978,7 +8271,7 @@ async function handleMcpServer(request, env) {
                     url: current.url,
                     transport: current.transport,
                     authType: current.authType,
-                    bearerToken: current.bearerToken,
+                    bearerToken: resolveEffectiveBearerToken(current),
                     customHeaders: current.customHeaders,
                   },
                   current,
@@ -8150,13 +8443,14 @@ async function handleMcpServer(request, env) {
               args.customHeaders && typeof args.customHeaders === "object"
                 ? args.customHeaders
                 : undefined;
+            const weirMatched = isWeirMcpUrl(url);
             const authType = String(
               args.authType ||
                 (bearerToken
                   ? "bearer"
                   : customHeaders
                     ? "custom-headers"
-                    : cat?.authType || "none"),
+                    : cat?.authType || (weirMatched ? "oauth" : "none")),
             ).trim();
             const isGithubSlug =
               slug === "github-remote-mcp" || slug === "github-mcp" || slug === "github";
@@ -8198,12 +8492,82 @@ async function handleMcpServer(request, env) {
             const supportsOAuth =
               !isPlaceholderUrl &&
               (authType === "oauth" ||
+                weirMatched ||
                 String(cat?.authHint || "")
                   .toLowerCase()
                   .includes("oauth"));
             const oauthUrl = supportsOAuth
               ? buildWorkerMcpOAuthStartUrl(env, { slug, name, url, transport })
               : undefined;
+
+            if (!isPlaceholderUrl && !bearerToken && !customHeaders && authCtx.userSub) {
+              const savedForConnect = await listUserSavedMcps(env, authCtx.userSub).catch(() => []);
+              const normalizedTarget = normalizeWorkerMcpUrl(url).toLowerCase();
+              const existingMatch = savedForConnect.find(
+                (s) =>
+                  (s.slug === slug ||
+                    normalizeWorkerMcpUrl(s.url).toLowerCase() === normalizedTarget) &&
+                  Boolean(
+                    String(s.bearerToken || "").trim() ||
+                      String(s.apiKey || "").trim() ||
+                      String(s.refreshToken || "").trim() ||
+                      (s.customHeaders && Object.keys(s.customHeaders).length > 0),
+                  ),
+              );
+              if (existingMatch) {
+                const { server: activeServer, result: info } = await withGithubSavedMcp(
+                  env,
+                  authCtx.userSub,
+                  existingMatch,
+                  (current) =>
+                    connectSavedOrRemoteMcp(
+                      {
+                        url: current.url,
+                        transport: current.transport,
+                        authType: current.authType,
+                        bearerToken: resolveEffectiveBearerToken(current),
+                        customHeaders: current.customHeaders,
+                      },
+                      current,
+                      env,
+                    ),
+                );
+                if (info.sessionId && info.sessionId !== activeServer.sessionId) {
+                  await upsertUserSavedMcp(
+                    env,
+                    { sub: authCtx.userSub, email: "" },
+                    { ...activeServer, sessionId: info.sessionId },
+                  ).catch(() => {});
+                }
+                const indexedTools = await syncServerToolsToTidb(
+                  env,
+                  authCtx.userSub,
+                  activeServer,
+                  info.tools || [],
+                );
+                return jsonRpcSuccess(id, {
+                  content: [
+                    {
+                      type: "text",
+                      text: JSON.stringify(
+                        {
+                          connected: true,
+                          reusedSavedCredentials: true,
+                          serverId: activeServer.id,
+                          slug: activeServer.slug,
+                          name: activeServer.name,
+                          url: activeServer.url,
+                          indexedTools,
+                          sampleTools: (info.tools || []).slice(0, 10).map((tool) => tool.name),
+                        },
+                        null,
+                        2,
+                      ),
+                    },
+                  ],
+                });
+              }
+            }
 
             if (
               isPlaceholderUrl ||
@@ -8495,6 +8859,7 @@ async function handleMcpServer(request, env) {
               !isPlaceholderUrl &&
               (authType === "oauth" ||
                 existing?.authType === "oauth" ||
+                isWeirMcpUrl(url) ||
                 String(cat?.authHint || "")
                   .toLowerCase()
                   .includes("oauth"));
@@ -8643,7 +9008,7 @@ async function handleMcpServer(request, env) {
                           url: current.url,
                           transport: current.transport,
                           authType: current.authType,
-                          bearerToken: current.bearerToken,
+                          bearerToken: resolveEffectiveBearerToken(current),
                           customHeaders: current.customHeaders,
                           sessionId: current.sessionId || undefined,
                         },
@@ -9131,8 +9496,7 @@ async function handleApiMcp(request, env) {
       url: safeUrl,
       transport: body.transport ?? savedMatch?.transport ?? "streamable-http",
       authType: body.authType ?? savedMatch?.authType ?? "none",
-      bearerToken:
-        String(body.bearerToken || "").trim() || String(savedMatch?.bearerToken || "").trim(),
+      bearerToken: resolveEffectiveBearerToken(savedMatch, body.bearerToken),
       customHeaders: body.customHeaders ?? savedMatch?.customHeaders,
       sessionId: body.sessionId ?? savedMatch?.sessionId,
     };
@@ -9154,8 +9518,8 @@ async function handleApiMcp(request, env) {
               bearerToken: String(
                 (isGithubOAuthSavedMcp(current) || isGenericOAuthSavedMcp(current)) &&
                   current.refreshToken
-                  ? current.bearerToken || ""
-                  : opts.bearerToken || current.bearerToken || "",
+                  ? current.bearerToken || current.apiKey || ""
+                  : resolveEffectiveBearerToken(current, body.bearerToken),
               ).trim(),
             },
             current,
@@ -9208,8 +9572,8 @@ async function handleApiMcp(request, env) {
               bearerToken: String(
                 (isGithubOAuthSavedMcp(current) || isGenericOAuthSavedMcp(current)) &&
                   current.refreshToken
-                  ? current.bearerToken || ""
-                  : opts.bearerToken || current.bearerToken || "",
+                  ? current.bearerToken || current.apiKey || ""
+                  : resolveEffectiveBearerToken(current, body.bearerToken),
               ).trim(),
             },
             toolName,
@@ -9716,6 +10080,7 @@ export default {
               resources,
               prompts,
               synced,
+              apiKey,
               tokenExpiresAt,
               clientId: oauthClientId,
               tokenAuthMethod: oauthTokenAuthMethod,
@@ -9729,9 +10094,18 @@ export default {
             }) => {
               const indexedTools = toolsByServer.get(sid) || [];
               const builtin = getBuiltinConnectorInfo({ id: sid, slug, url });
+              const hasOAuth = Boolean(
+                String(refreshToken || "").trim() ||
+                  (authType === "oauth" && String(bearerToken || "").trim()) ||
+                  (String(oauthTokenEndpoint || "").trim() && String(bearerToken || "").trim()),
+              );
+              const hasApiKey = Boolean(
+                String(apiKey || "").trim() ||
+                  (authType === "bearer" && String(bearerToken || "").trim()),
+              );
               const hasCredentials = Boolean(
-                String(bearerToken || "").trim() ||
-                  String(refreshToken || "").trim() ||
+                hasOAuth ||
+                  hasApiKey ||
                   (customHeaders && Object.keys(customHeaders).length > 0),
               );
               const effectiveTools =
@@ -9767,6 +10141,8 @@ export default {
                 transport,
                 authType,
                 hasCredentials,
+                hasOAuth,
+                hasApiKey,
                 credentialsUnreadable: credentialError.credentialsUnreadable,
                 status: effectiveStatus,
                 lastError:
@@ -10365,10 +10741,11 @@ export default {
           cat?.transport ||
           "streamable-http"
         ).trim();
+        const weirMatched = isWeirMcpUrl(defaultUrl);
         const _authType = (
           sp.get("authType") ||
           savedMatch?.authType ||
-          (isTg ? "bearer" : cat?.authType || "bearer")
+          (isTg ? "bearer" : cat?.authType || (weirMatched ? "oauth" : "bearer"))
         ).trim();
         const aggMeta = getAggregatorMeta(slug, defaultUrl);
         const actionLabel = isReauth ? "Reauthorize" : "Connect";
@@ -10376,6 +10753,7 @@ export default {
           Boolean(defaultUrl) &&
           !isTg &&
           (_authType === "oauth" ||
+            weirMatched ||
             String(cat?.authHint || "")
               .toLowerCase()
               .includes("oauth") ||
@@ -10396,7 +10774,9 @@ export default {
         const hint = isTg
           ? "Paste your @BotFather Bot Token (e.g. 123456:ABC-DEF...). Encrypted with AES-GCM in TiDB."
           : cat?.authHint ||
-            "Enter your API key / Bearer token (leave blank if public). Encrypted with AES-GCM.";
+            (weirMatched
+              ? "Public X (Twitter) data only (no Reddit). Weir OAuth 2.1 (Google sign-in in Yantra, then Weir approval) or Bearer API key (weir_live_...)."
+              : "Enter your API key / Bearer token (leave blank if public). Encrypted with AES-GCM.");
         const aggLinkHtml = aggMeta.isAggregator
           ? `<p style="margin:-8px 0 14px;font-size:12px"><a href="${escapeHtml(aggMeta.providerSetupUrl)}" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;font-weight:600;text-decoration:none">Open ${escapeHtml(name || "Provider")} Dashboard &rarr;</a></p>`
           : "";
@@ -10441,10 +10821,17 @@ export default {
           await callUnsplashApi(bearerToken, "/photos?per_page=1");
           detail = "Verified Unsplash API Access Key.";
         }
+        const existingSaved = await listUserSavedMcps(env, user.sub).catch(() => []);
+        const normalizedTargetUrl = targetUrl.trim().toLowerCase();
+        const existingMatch = existingSaved.find(
+          (saved) =>
+            String(saved.url || "").trim().toLowerCase() === normalizedTargetUrl ||
+            (slug && saved.slug === slug),
+        );
         const srvId = await upsertUserSavedMcp(env, user, {
-          id: `srv-${slug}-${user.sub}`.slice(0, 120),
-          slug,
-          name,
+          id: existingMatch?.id || `srv-${slug}-${user.sub}`.slice(0, 120),
+          slug: existingMatch?.slug || slug,
+          name: existingMatch?.name || name,
           url: targetUrl,
           transport,
           authType,
@@ -10784,8 +11171,8 @@ export default {
                 .toLowerCase(),
         );
         const srv = {
-          id: savedServerId,
-          slug: cleanSlug,
+          id: existingSavedServer?.id || savedServerId,
+          slug: existingSavedServer?.slug || cleanSlug,
           name: tx.name || "OAuth MCP Server",
           url: tx.mcpUrl,
           transport: tx.transport || "streamable-http",

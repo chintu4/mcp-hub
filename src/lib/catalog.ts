@@ -65,14 +65,15 @@ const RAW_CATALOG: McpCatalogTemplate[] = [
   },
   {
     slug: "weir-x-reddit-mcp",
-    name: "X (Twitter) & Reddit MCP (Weir)",
+    name: "X (Twitter) MCP (Weir)",
     category: "Social",
     description:
-      "[Community] Read-only search and data access for X (Twitter) and Reddit posts, threads, profiles, and monitors.",
+      "[Community] Read-only search and public data access for X (Twitter) posts, threads, replies, quotes, profiles, lists, spaces, and monitors.",
     defaultUrl: "https://api.weirapp.io/mcp",
     transport: "streamable-http",
-    authType: "bearer",
-    authHint: "Weir OAuth or Bearer API key (verify permissions before connecting)",
+    authType: "oauth",
+    authHint:
+      "Weir OAuth 2.1 (Google sign-in in Yantra, then Weir approval) or Bearer API key (weir_live_...)",
   },
   {
     slug: "x-twitter-bridge",
@@ -1067,6 +1068,13 @@ Object.assign(OFFICIAL_DOCS, {
     authNote:
       "OAuth with the mcp scope, or a fine-grained PAT with the MCP tool resource. Legacy, project and group tokens are rejected.",
   },
+  "weir-x-reddit-mcp": {
+    docsUrl: "https://docs.weirapp.io/mcp",
+    authType: "oauth",
+    authModes: ["oauth", "bearer"],
+    authNote:
+      "34 X/monitor/account tools (Reddit paused since 3 Nov 2026, 503 uncharged). OAuth 2.1 (1h access, 30d rotating refresh) or Bearer API key (weir_live_.../weir_test_...).",
+  },
 } satisfies Record<string, Partial<McpCatalogTemplate>>);
 
 /**
@@ -1105,6 +1113,8 @@ const SETUP_NOTES: Record<string, string> = {
     "Create a Google Cloud OAuth client marked for AI-powered agents, enable Calendar API and Calendar MCP, add the callback URL shown here, then enter the client ID and secret under Advanced OAuth.",
   "google-maps-grounding-lite-mcp":
     "Enable the Maps Experience agent tools service and create a restricted Google Maps Platform API key. Enter it in the prefilled X-Goog-Api-Key header before connecting.",
+  "weir-x-reddit-mcp":
+    "Public X data only (not Reddit; paused since 3 Nov 2026). Use OAuth 2.1 (Google sign-in first in Yantra) or Bearer weir_live_.../weir_test_.... Test with free get_usage; start searches at limit: 10 and never retry 402.",
   "vercel-mcp":
     "This is a template for your own deployment: replace the placeholder with your app's MCP URL once you have deployed one.",
 };

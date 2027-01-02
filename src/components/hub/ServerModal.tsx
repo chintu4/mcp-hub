@@ -29,6 +29,17 @@ import type { McpAuthType, McpTransport } from "@/types/mcp";
  */
 const OAUTH_AUTH_METHOD_AUTO = "__auto__";
 
+const WEIR_AUTH_HINT =
+  "Weir OAuth 2.1 (Google sign-in in Yantra, then Weir approval) or Bearer API key (weir_live_...)";
+
+function isWeirMcpUrl(rawUrl: string): boolean {
+  try {
+    return new URL(rawUrl.trim()).hostname.toLowerCase() === "api.weirapp.io";
+  } catch {
+    return false;
+  }
+}
+
 interface ServerModalProps {
   /** Current server creation or edit form state. */
   form: ServerFormState;
@@ -77,9 +88,11 @@ export default function ServerModal({
     urlHost.endsWith(".githubcopilot.com") ||
     form.slug === "github-remote-mcp" ||
     form.slug === "github-mcp";
+  const isWeirMcp = isWeirMcpUrl(form.url);
   const oauthHinted =
     Boolean(form.authHint?.toLowerCase().includes("oauth")) ||
-    /mcp\.cloudflare\.com/i.test(form.url);
+    /mcp\.cloudflare\.com/i.test(form.url) ||
+    isWeirMcp;
   const hasCustomOAuthConfig = Boolean(
     form.oauthClientId ||
       form.oauthClientSecret ||
@@ -214,7 +227,20 @@ export default function ServerModal({
             id="server-form-url"
             type="url"
             value={form.url}
-            onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))}
+            onChange={(e) => {
+              const nextUrl = e.target.value;
+              setForm((f) => {
+                if (!f.id && f.authType === "none" && isWeirMcpUrl(nextUrl)) {
+                  return {
+                    ...f,
+                    url: nextUrl,
+                    authType: "oauth",
+                    authHint: f.authHint || WEIR_AUTH_HINT,
+                  };
+                }
+                return { ...f, url: nextUrl };
+              });
+            }}
             aria-invalid={Boolean(formError)}
             aria-describedby={errorId}
             placeholder="https://mcp.cloudflare.com/mcp"
@@ -345,6 +371,23 @@ export default function ServerModal({
                   Use GitHub PAT instead &rarr;
                 </Button>
               </div>
+            )}
+            {isWeirMcp && (
+              <p className="text-[11px] leading-relaxed text-light-on-surface-variant">
+                Weir provides public X (Twitter) data only (no Reddit). In Yantra, OAuth signs in
+                with Google first and then opens Weir approval.
+              </p>
+            )}
+            {(isWeirMcp || template?.authModes?.includes("bearer")) && (
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                onClick={() => setForm((f) => ({ ...f, authType: "bearer" }))}
+                className="h-auto p-0 text-[11px]"
+              >
+                Or use Bearer Token / API key instead &rarr;
+              </Button>
             )}
             {form.authHint && (
               <p className="text-[11px] text-light-on-surface-variant">{form.authHint}</p>
@@ -502,6 +545,12 @@ export default function ServerModal({
               placeholder="sk-..., ck_..., or scoped API token"
               className="font-mono"
             />
+            {isWeirMcp && (
+              <p className="mt-1 text-[11px] leading-relaxed text-light-on-surface-variant">
+                Weir provides public X (Twitter) data only (no Reddit). Enter your weir_live_...
+                API key below or switch to OAuth 2.1.
+              </p>
+            )}
             {form.authHint && (
               <p className="mt-1 text-[11px] text-light-on-surface-variant">{form.authHint}</p>
             )}

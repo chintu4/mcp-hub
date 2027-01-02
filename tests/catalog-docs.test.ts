@@ -17,6 +17,7 @@ const DOCUMENTED = [
   "neon-mcp",
   "figma-mcp",
   "gitlab-mcp",
+  "weir-x-reddit-mcp",
 ];
 
 test("every documented slug exists in the catalog", () => {
@@ -53,7 +54,14 @@ test("the recommended authType is one of the documented modes", () => {
 });
 
 test("OAuth-primary servers recommend OAuth, not a pasted token", () => {
-  for (const slug of ["notion-mcp", "linear-mcp", "sentry-mcp", "supabase-mcp", "zapier-mcp"]) {
+  for (const slug of [
+    "notion-mcp",
+    "linear-mcp",
+    "sentry-mcp",
+    "supabase-mcp",
+    "zapier-mcp",
+    "weir-x-reddit-mcp",
+  ]) {
     assert.equal(MCP_CATALOG.find((item) => item.slug === slug)?.authType, "oauth", slug);
   }
 });
