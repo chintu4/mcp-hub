@@ -1,6 +1,7 @@
 port = 8787
+pages_port = 8788
 
-.PHONY: check run fix push test test\:google-map
+.PHONY: check run run-pages run-next fix push test test\:google-map
 
 check:
 	py -m ruff check .
@@ -10,8 +11,13 @@ build:
 	npm run build
 
 run:
-	-powershell -NoProfile -Command "try { Get-NetTCPConnection -LocalPort $(port) -State Listen -ErrorAction Stop | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $$_ -Force -ErrorAction SilentlyContinue } } catch { }"
-	npx wrangler dev --port $(port)
+	-powershell -NoProfile -Command "foreach ($$p in @($(port), $(pages_port))) { try { Get-NetTCPConnection -LocalPort $$p -State Listen -ErrorAction Stop | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $$_ -Force -ErrorAction SilentlyContinue } } catch { } }"
+	powershell -NoProfile -Command "$$pages = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c','npx wrangler pages dev public --ip 127.0.0.1 --port $(pages_port) --persist-to .wrangler/pages-state' -NoNewWindow -PassThru; try { $$ready = $$false; for ($$i = 0; $$i -lt 60; $$i++) { if ($$pages.HasExited) { throw 'Local Pages dev server exited early.' }; Start-Sleep -Milliseconds 500; try { Invoke-WebRequest -Uri 'http://127.0.0.1:$(pages_port)/' -UseBasicParsing -TimeoutSec 2 | Out-Null; $$ready = $$true; break } catch { } }; if (-not $$ready) { throw 'Local Pages dev server did not start on port $(pages_port).' }; npx wrangler dev --port $(port) --var PAGES_ORIGIN:http://127.0.0.1:$(pages_port) } finally { try { Get-NetTCPConnection -LocalPort $(pages_port) -State Listen -ErrorAction Stop | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $$_ -Force -ErrorAction SilentlyContinue } } catch { }; if ($$pages -and -not $$pages.HasExited) { Stop-Process -Id $$pages.Id -Force -ErrorAction SilentlyContinue } }"
+
+run-pages:
+	-powershell -NoProfile -Command "try { Get-NetTCPConnection -LocalPort $(pages_port) -State Listen -ErrorAction Stop | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $$_ -Force -ErrorAction SilentlyContinue } } catch { }"
+	npx wrangler pages dev public --ip 127.0.0.1 --port $(pages_port) --persist-to .wrangler/pages-state
+
 run-next:
 	npm run dev -- --port $(port)
 fix:

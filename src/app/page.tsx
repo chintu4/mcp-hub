@@ -2117,7 +2117,7 @@ export default function McpHubPage() {
             className="-m-1 flex shrink-0 items-center gap-gutter-sm rounded-lg p-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <Image
-              src="/logo-mark.png"
+              src="/illustrations/adobe-logo-no-text-transparent-background.svg"
               alt=""
               width={56}
               height={56}

@@ -21,29 +21,29 @@
 // The icon map is generated, never hand-maintained: simple-icons is a
 // devDependency and only the path strings for slugs that are actually in
 // CATALOG are written out. Nothing from the package reaches public/.
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import path from 'node:path';
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
 
 const require = createRequire(import.meta.url);
-const run = (args) => execFileSync(process.execPath, args, { stdio: 'inherit' });
+const run = (args) => execFileSync(process.execPath, args, { stdio: "inherit" });
 const pkgDir = (name) => path.dirname(require.resolve(`${name}/package.json`));
 
-const cssOnly = process.argv.includes('--css-only');
+const cssOnly = process.argv.includes("--css-only");
 
-const ICONS_OUT = './yantra-src/bundled-icons.generated.js';
-const BUNDLED_ICONS_DECL = 'const BUNDLED_ICONS = Object.create(null);';
+const ICONS_OUT = "./yantra-src/bundled-icons.generated.js";
+const BUNDLED_ICONS_DECL = "const BUNDLED_ICONS = Object.create(null);";
 
 // Catalog slugs are named after the service plus a suffix ('-mcp',
 // '-mcp-bridge', '-bridge'), so the simple-icons slug is usually the name
 // without the suffix, or without its dashes ('google-forms' -> 'googleforms').
 // These are the three catalog names that need an explicit mapping instead.
 const ICON_ALIASES = {
-  postgres: 'postgresql',
-  gdrive: 'googledrive',
-  gcp: 'googlecloud',
+  postgres: "postgresql",
+  gdrive: "googledrive",
+  gcp: "googlecloud",
 };
 
 // simple-icons ships its paths at 3-4 decimal places, which is more precision
@@ -54,18 +54,18 @@ const ICON_ALIASES = {
 function minifyPath(d) {
   const out = [];
   let i = 0;
-  let cmd = '';
-  let last = '';
-  const isDigit = (c) => c >= '0' && c <= '9';
+  let cmd = "";
+  let last = "";
+  const isDigit = (c) => c >= "0" && c <= "9";
   const push = (token) => {
     if (last && !/[a-zA-Z]/.test(last)) {
-      const nextIsDot = token[0] === '.';
-      const nextIsSigned = token[0] === '-' || token[0] === '+';
+      const nextIsDot = token[0] === ".";
+      const nextIsSigned = token[0] === "-" || token[0] === "+";
       if (!nextIsSigned) {
         if (nextIsDot) {
-          if (!last.includes('.')) out.push(' ');
+          if (!last.includes(".")) out.push(" ");
         } else if (isDigit(token[0])) {
-          out.push(' ');
+          out.push(" ");
         }
       }
     }
@@ -73,26 +73,30 @@ function minifyPath(d) {
     last = token;
   };
   const skipSep = () => {
-    while (i < d.length && (d[i] === ' ' || d[i] === ',' || d[i] === '\n' || d[i] === '\t' || d[i] === '\r')) i++;
+    while (
+      i < d.length &&
+      (d[i] === " " || d[i] === "," || d[i] === "\n" || d[i] === "\t" || d[i] === "\r")
+    )
+      i++;
   };
   const readNumber = () => {
     skipSep();
     const start = i;
-    if (d[i] === '+' || d[i] === '-') i++;
+    if (d[i] === "+" || d[i] === "-") i++;
     while (i < d.length && isDigit(d[i])) i++;
-    if (d[i] === '.') {
+    if (d[i] === ".") {
       i++;
       while (i < d.length && isDigit(d[i])) i++;
     }
-    if (d[i] === 'e' || d[i] === 'E') return null;
+    if (d[i] === "e" || d[i] === "E") return null;
     return d.slice(start, i);
   };
   const round = (token) => {
     const n = Number(token);
     if (!Number.isFinite(n)) return token;
     let t = String(Math.round(n * 10) / 10);
-    if (t.startsWith('0.')) t = t.slice(1);
-    else if (t.startsWith('-0.')) t = `-${t.slice(2)}`;
+    if (t.startsWith("0.")) t = t.slice(1);
+    else if (t.startsWith("-0.")) t = `-${t.slice(2)}`;
     return t;
   };
 
@@ -104,11 +108,11 @@ function minifyPath(d) {
       i++;
       continue;
     }
-    if (c === ' ' || c === ',' || c === '\n' || c === '\t' || c === '\r') {
+    if (c === " " || c === "," || c === "\n" || c === "\t" || c === "\r") {
       i++;
       continue;
     }
-    if (cmd === 'a' || cmd === 'A') {
+    if (cmd === "a" || cmd === "A") {
       // rx ry x-axis-rotation large-arc-flag sweep-flag x y
       const rx = readNumber();
       const ry = rx === null ? null : readNumber();
@@ -120,7 +124,7 @@ function minifyPath(d) {
       for (let f = 0; f < 2; f++) {
         skipSep();
         const flag = d[i];
-        if (flag !== '0' && flag !== '1') return null;
+        if (flag !== "0" && flag !== "1") return null;
         push(flag);
         i++;
       }
@@ -132,41 +136,35 @@ function minifyPath(d) {
       continue;
     }
     const token = readNumber();
-    if (token === null || token === '') return null;
+    if (token === null || token === "") return null;
     push(round(token));
   }
-  return out.join('');
+  return out.join("");
 }
 
 function catalogSlugs() {
-  const src = readFileSync('./yantra-src/yantra.js', 'utf8');
-  const start = src.indexOf('let CATALOG = [');
-  if (start < 0) throw new Error('CATALOG not found in yantra-src/yantra.js');
-  const end = src.indexOf('\n    ];', start);
-  if (end < 0) throw new Error('end of CATALOG not found in yantra-src/yantra.js');
+  const src = readFileSync("./yantra-src/yantra.js", "utf8");
+  const start = src.indexOf("let CATALOG = [");
+  if (start < 0) throw new Error("CATALOG not found in yantra-src/yantra.js");
+  const end = src.indexOf("\n    ];", start);
+  if (end < 0) throw new Error("end of CATALOG not found in yantra-src/yantra.js");
   const slugs = [];
   for (const m of src.slice(start, end).matchAll(/slug:\s*'([^']+)'/g)) slugs.push(m[1]);
   return slugs;
 }
 
 function simpleIconSlugFor(catalogSlug, bySlug) {
-  const base = catalogSlug.replace(/-mcp-bridge$|-bridge$|-mcp$/, '');
-  const first = base.split('-')[0];
-  const candidates = [
-    base,
-    base.replace(/-/g, ''),
-    first,
-    ICON_ALIASES[base],
-    ICON_ALIASES[first],
-  ];
+  const base = catalogSlug.replace(/-mcp-bridge$|-bridge$|-mcp$/, "");
+  const first = base.split("-")[0];
+  const candidates = [base, base.replace(/-/g, ""), first, ICON_ALIASES[base], ICON_ALIASES[first]];
   for (const c of candidates) if (c && bySlug.has(c)) return c;
-  return '';
+  return "";
 }
 
 function generateBundledIcons() {
-  const simpleIcons = require('simple-icons');
+  const simpleIcons = require("simple-icons");
   const icons = Object.values(simpleIcons).filter(
-    (i) => i && typeof i.slug === 'string' && typeof i.path === 'string' && i.path.length > 0
+    (i) => i && typeof i.slug === "string" && typeof i.path === "string" && i.path.length > 0,
   );
   const bySlug = new Map(icons.map((i) => [i.slug, i]));
 
@@ -186,7 +184,7 @@ function generateBundledIcons() {
   // Sorted output: two builds in a row must produce byte-identical files.
   const sortedPaths = [...paths.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const sortedMapping = Object.entries(mapping).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  const indent = '    ';
+  const indent = "    ";
   const out = [
     `${indent}// GENERATED FILE - do not edit by hand.`,
     `${indent}// Written by scripts/build-yantra.mjs from the simple-icons devDependency:`,
@@ -207,13 +205,17 @@ function generateBundledIcons() {
     `${indent}  }`,
     `${indent}  return map;`,
     `${indent}})();`,
-    '',
-  ].join('\n');
+    "",
+  ].join("\n");
   writeFileSync(ICONS_OUT, out);
   console.log(
-    `bundled icons: ${sortedMapping.length}/${slugs.length} catalog slugs, ${paths.size} unique simple-icons paths -> ${ICONS_OUT}`
+    `bundled icons: ${sortedMapping.length}/${slugs.length} catalog slugs, ${paths.size} unique simple-icons paths -> ${ICONS_OUT}`,
   );
-  return { covered: sortedMapping.length, total: slugs.length, unmatched: slugs.filter((s) => !mapping[s]) };
+  return {
+    covered: sortedMapping.length,
+    total: slugs.length,
+    unmatched: slugs.filter((s) => !mapping[s]),
+  };
 }
 
 // The page CSP is enforced on the page's own inline <script> (theme,
@@ -232,73 +234,88 @@ const pageCsp = (hash) =>
     "form-action 'self'",
     `script-src 'self' ${hash}`,
     "style-src 'self' 'unsafe-inline'",
-    'img-src \'self\' data: https://www.google.com https://*.gstatic.com https://*.googleusercontent.com',
+    "img-src 'self' data: https://www.google.com https://*.gstatic.com https://*.googleusercontent.com https://unpkg.com https://raw.githubusercontent.com",
     "font-src 'self'",
     "connect-src 'self'",
     "manifest-src 'self'",
-  ].join('; ');
+  ].join("; ");
 
 function writeCspHash(html) {
   const scripts = [...html.matchAll(INLINE_SCRIPT)].map((m) => m[1]);
   if (scripts.length !== 1) {
-    throw new Error(`expected exactly one inline <script> in public/index.html, found ${scripts.length}`);
+    throw new Error(
+      `expected exactly one inline <script> in public/index.html, found ${scripts.length}`,
+    );
   }
-  const hash = `'sha256-${createHash('sha256').update(scripts[0], 'utf8').digest('base64')}'`;
+  const hash = `'sha256-${createHash("sha256").update(scripts[0], "utf8").digest("base64")}'`;
   const csp = pageCsp(hash);
 
-  const headersPath = './public/_headers';
-  const headers = readFileSync(headersPath, 'utf8');
-  const headersNext = headers.replace(/^\s{2}Content-Security-Policy: .*$/m, `  Content-Security-Policy: ${csp}`);
+  const headersPath = "./public/_headers";
+  const headers = readFileSync(headersPath, "utf8");
+  const headersNext = headers.replace(
+    /^\s{2}Content-Security-Policy: .*$/m,
+    `  Content-Security-Policy: ${csp}`,
+  );
   if (headersNext === headers && !headers.includes(csp)) {
-    throw new Error('no Content-Security-Policy line found in public/_headers');
+    throw new Error("no Content-Security-Policy line found in public/_headers");
   }
   writeFileSync(headersPath, headersNext);
 
-  const workerPath = './worker/index.js';
-  const worker = readFileSync(workerPath, 'utf8');
-  const workerNext = worker.replace(/const YANTRA_PAGE_CSP =\r?\n {2}"[^"]*";/, `const YANTRA_PAGE_CSP =\n  "${csp}";`);
+  const workerPath = "./worker/index.js";
+  const worker = readFileSync(workerPath, "utf8");
+  const workerNext = worker.replace(
+    /const YANTRA_PAGE_CSP =\r?\n {2}"[^"]*";/,
+    `const YANTRA_PAGE_CSP =\n  "${csp}";`,
+  );
   if (workerNext === worker && !worker.includes(csp)) {
-    throw new Error('no YANTRA_PAGE_CSP declaration found in worker/index.js');
+    throw new Error("no YANTRA_PAGE_CSP declaration found in worker/index.js");
   }
   writeFileSync(workerPath, workerNext);
   console.log(`page CSP script hash: ${hash}`);
 }
 
-const tailwindCli = path.join(pkgDir('@tailwindcss/cli'), require('@tailwindcss/cli/package.json').bin.tailwindcss);
-run([tailwindCli, '-i', './src/yantra-input.css', '-o', './public/yantra.css', '--minify']);
+const tailwindCli = path.join(
+  pkgDir("@tailwindcss/cli"),
+  require("@tailwindcss/cli/package.json").bin.tailwindcss,
+);
+run([tailwindCli, "-i", "./src/yantra-input.css", "-o", "./public/yantra.css", "--minify"]);
 
 if (!cssOnly) {
   generateBundledIcons();
 
-  const terser = path.join(pkgDir('terser'), 'bin/terser');
+  const terser = path.join(pkgDir("terser"), "bin/terser");
   // The generated map is substituted for the empty BUNDLED_ICONS declaration so
   // that yantra-src/yantra.js stays a readable source with an empty map (it
   // still parses and still falls through to the proxy on its own) and the
   // shipped bundle carries the generated paths. terser reads the assembled
   // source from stdin, so no half-written temp file is left in the repo.
-  const source = readFileSync('./yantra-src/yantra.js', 'utf8');
+  const source = readFileSync("./yantra-src/yantra.js", "utf8");
   const at = source.indexOf(BUNDLED_ICONS_DECL);
-  if (at < 0) throw new Error(`no "${BUNDLED_ICONS_DECL}" declaration found in yantra-src/yantra.js`);
+  if (at < 0)
+    throw new Error(`no "${BUNDLED_ICONS_DECL}" declaration found in yantra-src/yantra.js`);
   if (source.indexOf(BUNDLED_ICONS_DECL, at + 1) >= 0) {
     throw new Error(`"${BUNDLED_ICONS_DECL}" appears more than once in yantra-src/yantra.js`);
   }
-  const lineStart = source.lastIndexOf('\n', at) + 1;
-  const lineEnd = source.indexOf('\n', at);
-  const generated = readFileSync(ICONS_OUT, 'utf8').trimEnd();
+  const lineStart = source.lastIndexOf("\n", at) + 1;
+  const lineEnd = source.indexOf("\n", at);
+  const generated = readFileSync(ICONS_OUT, "utf8").trimEnd();
   const assembled = source.slice(0, lineStart) + generated + source.slice(lineEnd);
-  execFileSync(process.execPath, [terser, '-c', '-m', '--format', 'comments=false', '-o', './public/yantra.js'], {
-    input: assembled,
-    stdio: ['pipe', 'inherit', 'inherit'],
-  });
+  execFileSync(
+    process.execPath,
+    [terser, "-c", "-m", "--format", "comments=false", "-o", "./public/yantra.js"],
+    {
+      input: assembled,
+      stdio: ["pipe", "inherit", "inherit"],
+    },
+  );
 
-  const css = readFileSync('./public/yantra.css', 'utf8');
-  const html = readFileSync('./public/index.html', 'utf8');
+  const css = readFileSync("./public/yantra.css", "utf8");
+  const html = readFileSync("./public/index.html", "utf8");
   const STYLE = /<style[^>]*>[\s\S]*?<\/style>/;
-  if (!STYLE.test(html)) throw new Error('no <style> block found in public/index.html');
+  if (!STYLE.test(html)) throw new Error("no <style> block found in public/index.html");
   const next = html.replace(STYLE, () => `<style>${css}</style>`);
-  writeFileSync('./public/index.html', next);
+  writeFileSync("./public/index.html", next);
   console.log(`inlined ${css.length} bytes of CSS into public/index.html`);
 
   writeCspHash(next);
 }
-

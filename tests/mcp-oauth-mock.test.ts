@@ -399,14 +399,11 @@ test("local mock OAuth provider completes MCP discovery, PKCE exchange, state ch
       },
       targetUrl: calendarOAuthUrl,
     });
-    assert.deepEqual(
-      calendarClientConfig,
-      {
-        clientId: "calendar-agent-client",
-        clientSecret: "calendar-agent-secret",
-        tokenAuthMethod: "client_secret_post",
-      },
-    );
+    assert.deepEqual(calendarClientConfig, {
+      clientId: "calendar-agent-client",
+      clientSecret: "calendar-agent-secret",
+      tokenAuthMethod: "client_secret_post",
+    });
     const calendarCredentials = await registerWorkerOAuthClient({
       discovery: staticDiscovery,
       callbackUrl: `${staticMock.origin}/api/oauth/mcp/callback`,

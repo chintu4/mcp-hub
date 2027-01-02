@@ -1,4 +1,4 @@
-@import "tailwindcss" source(none);
+﻿@import "tailwindcss" source(none);
 
 /* Only the Next.js app is scanned. The static Yantra page under public/ builds
    its own stylesheet from tailwind.yantra.config.js and is deliberately out of

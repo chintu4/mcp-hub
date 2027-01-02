@@ -94,7 +94,7 @@ export function storeMcpOAuthResult(
 
 export function consumeMcpOAuthResult(id: string): McpOAuthPendingResult | null {
   const entry = openSealedPayload<McpOAuthPendingResult & { type?: string }>(id);
-  if (!entry || entry.type !== "mcp_oauth_result") return null;
+  if (entry?.type !== "mcp_oauth_result") return null;
   return entry;
 }
 
@@ -111,7 +111,7 @@ export function createOAuthTx(
 
 export function getOAuthTx(id: string): McpOAuthTxRecord | null {
   const entry = openSealedPayload<McpOAuthTxRecord & { type?: string }>(id);
-  if (!entry || entry.type !== "mcp_oauth_tx") return null;
+  if (entry?.type !== "mcp_oauth_tx") return null;
   return entry;
 }
 
@@ -134,7 +134,7 @@ export function createOAuthCredential(
 
 export function getOAuthCredential(id: string): McpOAuthCredentialRecord | null {
   const entry = openSealedPayload<McpOAuthCredentialRecord & { type?: string }>(id);
-  if (!entry || entry.type !== "mcp_oauth_credential") return null;
+  if (entry?.type !== "mcp_oauth_credential") return null;
   return entry;
 }
 

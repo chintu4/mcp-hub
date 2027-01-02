@@ -47,7 +47,7 @@ export function preserveWorkerOAuthRefreshToken(nextRefreshToken, existingRefres
 // always matches the HTML that ships with it. public/_headers carries the
 // same policy for the Cloudflare Pages response.
 const YANTRA_PAGE_CSP =
-  "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-dUGQ+ZJLuOY9ge5NUi2ks1wD5wIOo2jch9iR9w7Knw8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google.com https://*.gstatic.com https://*.googleusercontent.com; font-src 'self'; connect-src 'self'; manifest-src 'self'";
+  "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-4SHLUd0fRdib5dXn3BDYa0GozRH8edjQJ/xUqsl66No='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google.com https://*.gstatic.com https://*.googleusercontent.com https://unpkg.com https://raw.githubusercontent.com; font-src 'self'; connect-src 'self'; manifest-src 'self'";
 // The pricing page the worker renders itself: inline <style> only, no script
 // (its JSON-LD block is data, not executable).
 const YANTRA_PRICING_CSP =
@@ -6387,7 +6387,8 @@ export function resolveWorkerMcpOAuthClientConfig({
 
   let isGoogleCalendarMcp = false;
   try {
-    isGoogleCalendarMcp = new URL(targetUrl).hostname.toLowerCase() === "calendarmcp.googleapis.com";
+    isGoogleCalendarMcp =
+      new URL(targetUrl).hostname.toLowerCase() === "calendarmcp.googleapis.com";
   } catch {
     // The caller validates the URL before reaching this helper.
   }
@@ -10200,8 +10201,8 @@ export default {
           500,
         );
       }
-      const rawReturnTo = url.searchParams.get("return_to") || "/yantra";
-      const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra";
+      const rawReturnTo = url.searchParams.get("return_to") || "/yantra/mcp-hub";
+      const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra/mcp-hub";
       const state = await signPayload(
         {
           type: "google_oauth_state",
@@ -10311,7 +10312,7 @@ export default {
         },
         secret,
       );
-      const destination = new URL(statePayload.returnTo || "/yantra", baseOrigin);
+      const destination = new URL(statePayload.returnTo || "/yantra/mcp-hub", baseOrigin);
       return new Response(null, {
         status: 302,
         headers: {
@@ -10504,9 +10505,10 @@ export default {
       const rawReturnTo = String(
         (isPost
           ? body.returnTo || body.return_to
-          : url.searchParams.get("returnTo") || url.searchParams.get("return_to")) || "/yantra",
+          : url.searchParams.get("returnTo") || url.searchParams.get("return_to")) ||
+          "/yantra/mcp-hub",
       );
-      const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra";
+      const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra/mcp-hub";
       const failRedirect = (msg, status = 400) => {
         if (isPost) {
           return jsonResponse(
@@ -10709,7 +10711,9 @@ export default {
       const txCookie = getCookie(request, "yantra_mcp_oauth_tx");
       const tx = txCookie ? await openOAuthPayload(txCookie, env) : null;
       const returnTo =
-        tx?.returnTo && String(tx.returnTo).startsWith("/yantra") ? String(tx.returnTo) : "/yantra";
+        tx?.returnTo && String(tx.returnTo).startsWith("/yantra")
+          ? String(tx.returnTo)
+          : "/yantra/mcp-hub";
       const failRedirect = (msg) => {
         const dest = new URL(returnTo, baseOrigin);
         dest.searchParams.set("mcp_oauth_error", String(msg || "OAuth failed").slice(0, 260));
@@ -10772,7 +10776,12 @@ export default {
         const existingSavedServer = existingSavedServers.find(
           (saved) =>
             saved.id === savedServerId ||
-            String(saved.url || "").trim().toLowerCase() === String(tx.mcpUrl || "").trim().toLowerCase(),
+            String(saved.url || "")
+              .trim()
+              .toLowerCase() ===
+              String(tx.mcpUrl || "")
+                .trim()
+                .toLowerCase(),
         );
         const srv = {
           id: savedServerId,
@@ -10862,8 +10871,7 @@ export default {
         const credentialId = String(body.credentialId || "").trim();
         const credential = credentialId ? await openOAuthPayload(credentialId, env) : null;
         if (
-          !credential ||
-          credential.type !== "mcp_oauth_credential" ||
+          credential?.type !== "mcp_oauth_credential" ||
           !credential.clientId ||
           !credential.tokenEndpoint
         ) {
@@ -10909,8 +10917,8 @@ export default {
         );
       }
       const sessionUser = await getAuthenticatedUser(request, env);
-      const rawReturnTo = url.searchParams.get("return_to") || "/yantra";
-      const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra";
+      const rawReturnTo = url.searchParams.get("return_to") || "/yantra/mcp-hub";
+      const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra/mcp-hub";
       if (!sessionUser?.sub) {
         if (!googleConfigured) {
           return jsonResponse(
@@ -10962,7 +10970,7 @@ export default {
       const safeReturnTo =
         statePayload?.returnTo && String(statePayload.returnTo).startsWith("/yantra")
           ? String(statePayload.returnTo)
-          : "/yantra";
+          : "/yantra/mcp-hub";
       const ghFailRedirect = (errCode, errDetail = "") => {
         const dest = new URL(safeReturnTo, baseOrigin);
         dest.searchParams.set("gh_error", String(errCode || "oauth_failed"));
@@ -11072,9 +11080,9 @@ export default {
         info.tools?.length ? info.tools : GITHUB_TOOLS,
       ).catch(() => {});
 
-      const returnTo = String(statePayload.returnTo || "/yantra").startsWith("/yantra")
-        ? String(statePayload.returnTo || "/yantra")
-        : "/yantra";
+      const returnTo = String(statePayload.returnTo || "/yantra/mcp-hub").startsWith("/yantra")
+        ? String(statePayload.returnTo || "/yantra/mcp-hub")
+        : "/yantra/mcp-hub";
       const destination = new URL(returnTo, baseOrigin);
       destination.searchParams.set("gh_connected", ghLogin);
       const headers = new Headers({ Location: destination.toString() });
@@ -11107,8 +11115,8 @@ export default {
         );
       }
       const sessionUser = await getAuthenticatedUser(request, env);
-      const rawReturnTo = url.searchParams.get("return_to") || "/yantra";
-      const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra";
+      const rawReturnTo = url.searchParams.get("return_to") || "/yantra/mcp-hub";
+      const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra/mcp-hub";
       const state = await signPayload(
         {
           type: "blogger_oauth_state",
@@ -11159,8 +11167,8 @@ export default {
         );
       }
       const sessionUser = await getAuthenticatedUser(request, env);
-      const rawReturnTo = url.searchParams.get("return_to") || "/yantra";
-      const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra";
+      const rawReturnTo = url.searchParams.get("return_to") || "/yantra/mcp-hub";
+      const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra/mcp-hub";
       const state = await signPayload(
         {
           type: "gforms_oauth_state",
@@ -11217,8 +11225,8 @@ export default {
           );
         }
         const sessionUser = await getAuthenticatedUser(request, env);
-        const rawReturnTo = url.searchParams.get("return_to") || "/yantra";
-        const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra";
+        const rawReturnTo = url.searchParams.get("return_to") || "/yantra/mcp-hub";
+        const returnTo = rawReturnTo.startsWith("/yantra") ? rawReturnTo : "/yantra/mcp-hub";
         const state = await signPayload(
           {
             type: svcCfg.expectedStateType,
@@ -11911,17 +11919,108 @@ export default {
     }
 
     const pagesOrigin = env?.PAGES_ORIGIN || DEFAULT_PAGES_ORIGIN;
-    const assetPath = subPath === "" || subPath === "/" ? "/" : subPath;
+    const assetPath =
+      subPath === "" || subPath === "/" || subPath === "/mcp-hub" || subPath === "/mcp-hub/"
+        ? "/"
+        : subPath;
     const target = new URL(assetPath, pagesOrigin);
     target.search = url.search;
+    const wantsHtml = (request.headers.get("Accept") || "").includes("text/html");
+    const renderErrorResponse = (status, heading, message) => {
+      if (!wantsHtml) {
+        return jsonResponse({ ok: false, error: heading, status }, status, {
+          "Cache-Control": "no-store",
+        });
+      }
+      const badgeBg = status === 404 ? "#eef2ff" : "#fff1f2";
+      const badgeText = status === 404 ? "#4338ca" : "#be123c";
+      const badgeBorder = status === 404 ? "#c7d2fe" : "#fecdd3";
+      const darkBadgeBg = status === 404 ? "#1c1b3a" : "#2a1119";
+      const darkBadgeText = status === 404 ? "#c7d2fe" : "#fda4af";
+      const darkBadgeBorder = status === 404 ? "#3730a3" : "#7f2d3f";
+      const errorHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${status} &mdash; ${heading} | Vidhak Yantra</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <style>
+    :root { color-scheme: light dark; --bg: #fff; --card: #fafafa; --border: #e4e4e7; --text: #09090b; --muted: #52525b; --accent: #4f46e5; --badge-bg: ${badgeBg}; --badge-text: ${badgeText}; --badge-border: ${badgeBorder}; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #0b0b0f; --card: #14141a; --border: #2b2b33; --text: #fafafa; --muted: #bcbcc4; --badge-bg: ${darkBadgeBg}; --badge-text: ${darkBadgeText}; --badge-border: ${darkBadgeBorder}; } }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+    main { width: 100%; max-width: 480px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 36px 28px; text-align: center; }
+    .logo { width: 56px; height: 56px; object-fit: contain; margin: 0 auto 16px; display: block; }
+    .code { display: inline-block; padding: 4px 12px; border-radius: 9999px; background: var(--badge-bg); color: var(--badge-text); border: 1px solid var(--badge-border); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; margin-bottom: 14px; }
+    h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 10px; }
+    p { font-size: 14px; line-height: 1.6; color: var(--muted); margin-bottom: 24px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+    a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 10px; font-size: 14px; font-weight: 600; text-decoration: none; }
+    .primary { background: var(--accent); color: #fff; }
+    .secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/yantra/illustrations/adobe-logo-no-text-transparent-background.svg" alt="Vidhak Yantra logo" class="logo" width="56" height="56" />
+    <span class="code">ERROR ${status}</span>
+    <h1>${heading}</h1>
+    <p>${message}</p>
+    <div class="actions">
+      <a class="primary" href="/yantra">Back to Yantra</a>
+      <a class="secondary" href="/yantra/mcp-hub">Open MCP Hub</a>
+    </div>
+  </main>
+</body>
+</html>`;
+      return new Response(errorHtml, {
+        status,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+          "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+          "X-Content-Type-Options": "nosniff",
+          "X-Frame-Options": "DENY",
+          "Referrer-Policy": "strict-origin-when-cross-origin",
+          "Content-Security-Policy": YANTRA_PRICING_CSP,
+          "Cross-Origin-Opener-Policy": "same-origin",
+        },
+      });
+    };
 
-    const upstream = await fetch(target.toString(), {
-      method: request.method,
-      headers: {
-        Accept: request.headers.get("Accept") || "text/html,*/*",
-        "User-Agent": request.headers.get("User-Agent") || "vidhak-yantra-proxy",
-      },
-    });
+    let upstream;
+    try {
+      upstream = await fetch(target.toString(), {
+        method: request.method,
+        headers: {
+          Accept: request.headers.get("Accept") || "text/html,*/*",
+          "User-Agent": request.headers.get("User-Agent") || "vidhak-yantra-proxy",
+        },
+      });
+    } catch {
+      return renderErrorResponse(
+        500,
+        "Something went wrong",
+        "Unable to reach the page server right now. Please try again in a moment.",
+      );
+    }
+
+    if (upstream.status === 404 && wantsHtml) {
+      return renderErrorResponse(
+        404,
+        "Page not found",
+        "The page or asset you requested doesn't exist or may have moved.",
+      );
+    }
+    if (upstream.status >= 500 && wantsHtml) {
+      return renderErrorResponse(
+        500,
+        "Something went wrong",
+        "An unexpected server error occurred while loading this page. Please try again in a moment.",
+      );
+    }
+
     const outHeaders = new Headers(upstream.headers);
     outHeaders.delete("Content-Length");
     outHeaders.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
@@ -11929,6 +12028,9 @@ export default {
     outHeaders.set("X-Frame-Options", "DENY");
     outHeaders.set("Referrer-Policy", "strict-origin-when-cross-origin");
     outHeaders.set("Cross-Origin-Opener-Policy", "same-origin");
+    if (upstream.status >= 400) {
+      outHeaders.set("Cache-Control", "no-store");
+    }
     // Only documents carry a policy: a CSP on a script or image response has
     // nothing to enforce, and the page CSP only matches the page's own HTML.
     if ((outHeaders.get("Content-Type") || "").includes("text/html")) {

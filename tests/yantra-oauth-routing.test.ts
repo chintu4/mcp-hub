@@ -26,7 +26,7 @@ function sliceBlock(marker: string, open: string, close: string): string {
   throw new Error(`unbalanced ${open}${close} for ${marker}`);
 }
 
-const ROUTES = sliceBlock("const OAUTH_SERVICE_ROUTES = [", "[", "]") + ";";
+const ROUTES = `${sliceBlock("const OAUTH_SERVICE_ROUTES = [", "[", "]")};`;
 const URL_HOST = sliceBlock("function urlHost(raw)", "{", "}");
 const OAUTH_SERVICE_FOR = sliceBlock("function oauthServiceFor(s)", "{", "}");
 const SERVICE_LOGIN = sliceBlock("function serviceLoginRouteFor(s, opts = {})", "{", "}");
@@ -97,7 +97,7 @@ test("the return from consent connects quietly instead of bouncing back to login
 test("the login URL points at the worker's per-service route", () => {
   assert.equal(
     routing.oauthLoginUrl("gsheets"),
-    "/yantra/api/oauth/gsheets/login?return_to=%2Fyantra%2F%23mcp-hub",
+    "/yantra/api/oauth/gsheets/login?return_to=%2Fyantra%2Fmcp-hub",
   );
 });
 

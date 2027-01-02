@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>404 — Page Not Found | Vidhak Yantra</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" href="/yantra/favicon.ico" sizes="any" />
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --card: #fafafa;
+      --border: #e4e4e7;
+      --text: #09090b;
+      --muted: #52525b;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --badge-bg: #eef2ff;
+      --badge-text: #4338ca;
+      --badge-border: #c7d2fe;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0b0f;
+        --card: #14141a;
+        --border: #2b2b33;
+        --text: #fafafa;
+        --muted: #bcbcc4;
+        --accent: #4f46e5;
+        --accent-hover: #6366f1;
+        --badge-bg: #1c1b3a;
+        --badge-text: #c7d2fe;
+        --badge-border: #3730a3;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    main {
+      width: 100%;
+      max-width: 480px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 36px 28px;
+      text-align: center;
+    }
+    .logo {
+      width: 56px;
+      height: 56px;
+      object-fit: contain;
+      margin: 0 auto 16px;
+      display: block;
+    }
+    .code {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      border: 1px solid var(--badge-border);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+    p {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+    }
+    a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 18px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+    .primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .primary:hover { background: var(--accent-hover); }
+    .secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .secondary:hover { background: var(--border); }
+    a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/yantra/illustrations/adobe-logo-no-text-transparent-background.svg" alt="Vidhak Yantra logo" class="logo" width="56" height="56" />
+    <span class="code">ERROR 404</span>
+    <h1>Page not found</h1>
+    <p>The page or asset you requested doesn't exist or may have moved. Head back to the landing page or open the MCP Hub.</p>
+    <div class="actions">
+      <a class="primary" href="/yantra">Back to Yantra</a>
+      <a class="secondary" href="/yantra/mcp-hub">Open MCP Hub</a>
+    </div>
+  </main>
+</body>
+</html>
