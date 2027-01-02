@@ -55,7 +55,7 @@ export function preserveWorkerOAuthRefreshToken(nextRefreshToken, existingRefres
 // always matches the HTML that ships with it. public/_headers carries the
 // same policy for the Cloudflare Pages response.
 const YANTRA_PAGE_CSP =
-  "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-zS0eX8p76W5piVQT6Pv6OtwLCuZIV6dsn3x8DapMMUg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google.com https://*.gstatic.com https://*.googleusercontent.com https://unpkg.com https://raw.githubusercontent.com; font-src 'self'; connect-src 'self'; manifest-src 'self'";
+  "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-4SHLUd0fRdib5dXn3BDYa0GozRH8edjQJ/xUqsl66No='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google.com https://*.gstatic.com https://*.googleusercontent.com https://unpkg.com https://raw.githubusercontent.com; font-src 'self'; connect-src 'self'; manifest-src 'self'";
 // The pricing page the worker renders itself: inline <style> only, no script
 // (its JSON-LD block is data, not executable).
 const YANTRA_PRICING_CSP =
@@ -3907,7 +3907,9 @@ export function mergeSavedMcpCredentials(existingCreds = {}, existingAuthType = 
       : String(srv.clientSecret || srv.oauthClientSecret || prev.clientSecret || "").trim(),
     tokenAuthMethod: clearOAuth
       ? ""
-      : String(srv.tokenAuthMethod || srv.oauthTokenAuthMethod || prev.tokenAuthMethod || "").trim(),
+      : String(
+          srv.tokenAuthMethod || srv.oauthTokenAuthMethod || prev.tokenAuthMethod || "",
+        ).trim(),
     oauthScope: clearOAuth ? "" : String(srv.oauthScope || prev.oauthScope || "").trim(),
     authorizationEndpoint: clearOAuth
       ? ""
@@ -4093,7 +4095,8 @@ async function refreshGenericOAuthSavedMcp(env, user, server, force = false) {
         refreshWorkerMcpOAuthToken({
           tokenEndpoint: String(latest.tokenEndpoint || tokenEndpoint).trim(),
           clientId: String(latest.clientId || clientId).trim(),
-          clientSecret: String(latest.clientSecret || server.clientSecret || "").trim() || undefined,
+          clientSecret:
+            String(latest.clientSecret || server.clientSecret || "").trim() || undefined,
           tokenAuthMethod:
             String(latest.tokenAuthMethod || server.tokenAuthMethod || "").trim() || undefined,
           refreshToken: activeRefreshToken,
@@ -6043,11 +6046,10 @@ async function upsertUserSavedMcp(env, user, srv) {
     existingRow && authTypeRequiresCredentials(existingRow.auth_type)
       ? await decryptSecretJson(existingRow.encrypted_secret, existingRow.iv, env).catch(() => ({}))
       : {};
-  const mergedCreds = mergeSavedMcpCredentials(
-    existingCreds,
-    existingRow?.auth_type || "",
-    { ...srv, authType },
-  );
+  const mergedCreds = mergeSavedMcpCredentials(existingCreds, existingRow?.auth_type || "", {
+    ...srv,
+    authType,
+  });
   const { encryptedSecret, iv } = await encryptSecretJson(mergedCreds, env);
   const now = Date.now();
   await execTidbSql(
@@ -10104,9 +10106,7 @@ export default {
                   (authType === "bearer" && String(bearerToken || "").trim()),
               );
               const hasCredentials = Boolean(
-                hasOAuth ||
-                  hasApiKey ||
-                  (customHeaders && Object.keys(customHeaders).length > 0),
+                hasOAuth || hasApiKey || (customHeaders && Object.keys(customHeaders).length > 0),
               );
               const effectiveTools =
                 indexedTools.length > 0
@@ -10825,7 +10825,9 @@ export default {
         const normalizedTargetUrl = targetUrl.trim().toLowerCase();
         const existingMatch = existingSaved.find(
           (saved) =>
-            String(saved.url || "").trim().toLowerCase() === normalizedTargetUrl ||
+            String(saved.url || "")
+              .trim()
+              .toLowerCase() === normalizedTargetUrl ||
             (slug && saved.slug === slug),
         );
         const srvId = await upsertUserSavedMcp(env, user, {
@@ -12067,6 +12069,10 @@ export default {
         "Allow: /yantra",
         "Allow: /yantra/pricing",
         "Allow: /pricing",
+        "Allow: /yantra/privacy",
+        "Allow: /privacy",
+        "Allow: /yantra/terms",
+        "Allow: /terms",
         "",
         "Disallow: /api/",
         "Disallow: /yantra/api/",
@@ -12101,6 +12107,18 @@ export default {
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
+  <url>
+    <loc>${baseOrigin}/privacy</loc>
+    <lastmod>2027-01-02</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>${baseOrigin}/terms</loc>
+    <lastmod>2027-01-02</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.4</priority>
+  </url>
 </urlset>`;
       return new Response(sitemapXml, {
         status: 200,
@@ -12110,6 +12128,163 @@ export default {
           "X-Content-Type-Options": "nosniff",
         },
       });
+    }
+
+    const renderLegalPage = (title, description, canonicalPath, bodyHtml) => {
+      const canonicalUrl = `${baseOrigin}${canonicalPath}`;
+      const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${title} · Vidhak Yantra MCP Hub</title>
+  <meta name="description" content="${description}" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="${canonicalUrl}" />
+  <style>
+    * { box-sizing: border-box; }
+    :root { color-scheme: light; accent-color: #00288e; }
+    :where(a):focus-visible { outline: 2px solid #00288e; outline-offset: 2px; }
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #fff; color: #18181b; margin: 0; line-height: 1.65; }
+    header { border-bottom: 1px solid #e4e4e7; background: #fff; }
+    .nav { max-width: 820px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #09090b; font-weight: 600; font-size: 14px; }
+    .brand span { color: #71717a; font-weight: 500; font-size: 12px; }
+    .nav-links { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 13px; }
+    .nav-links a { color: #52525b; text-decoration: none; font-weight: 500; }
+    .nav-links a:hover { color: #09090b; }
+    main { max-width: 780px; margin: 0 auto; padding: 48px 24px 72px; }
+    h1 { font-size: 32px; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 8px; color: #09090b; }
+    .updated { font-size: 13px; color: #71717a; margin: 0 0 32px; }
+    h2 { font-size: 18px; margin: 28px 0 10px; color: #09090b; letter-spacing: -0.01em; }
+    p, li { font-size: 14px; color: #3f3f46; }
+    p { margin: 0 0 14px; }
+    ul { margin: 0 0 16px; padding-left: 20px; display: grid; gap: 6px; }
+    a { color: #00288e; }
+    .callout { border: 1px solid #e4e4e7; background: #fafafa; border-radius: 12px; padding: 14px 16px; margin: 16px 0; font-size: 14px; color: #18181b; }
+    footer { border-top: 1px solid #e4e4e7; padding: 20px 24px; }
+    .foot { max-width: 820px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 12px; color: #71717a; }
+    .foot a { color: #52525b; text-decoration: none; }
+    .foot a:hover { color: #09090b; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav">
+      <a class="brand" href="${baseOrigin}">
+        <img src="${baseOrigin}/logo-mark-72.webp" alt="Vidhak Yantra logo" width="28" height="28" />
+        <strong>Yantra</strong><span>by Vidhak</span>
+      </a>
+      <nav class="nav-links" aria-label="Legal navigation">
+        <a href="${baseOrigin}">Home</a>
+        <a href="${baseOrigin}/mcp-hub">Dashboard</a>
+        <a href="${baseOrigin}/pricing">Pricing</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <h1>${title}</h1>
+    <p class="updated">Effective date: January 2, 2027 &middot; Vidhak Yantra MCP Hub</p>
+    ${bodyHtml}
+  </main>
+  <footer>
+    <div class="foot">
+      <span>Yantra MCP Hub &middot; Vidhak</span>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;">
+        <a href="${baseOrigin}/privacy">Privacy</a>
+        <a href="${baseOrigin}/terms">Terms</a>
+        <a href="mailto:connect@vidhak.com">connect@vidhak.com</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>`;
+      return new Response(html, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=3600",
+          "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+          "X-Content-Type-Options": "nosniff",
+          "X-Frame-Options": "DENY",
+          "Referrer-Policy": "strict-origin-when-cross-origin",
+          "Content-Security-Policy": YANTRA_PRICING_CSP,
+          "Cross-Origin-Opener-Policy": "same-origin",
+        },
+      });
+    };
+
+    if ((subPath === "/privacy" || subPath === "/privacy/") && request.method === "GET") {
+      return renderLegalPage(
+        "Privacy Policy",
+        "How Vidhak Yantra MCP Hub accesses, uses, encrypts, stores, and protects Google user data and connected MCP credentials.",
+        "/privacy",
+        `<p>Vidhak (&ldquo;we&rdquo;, &ldquo;our&rdquo;, &ldquo;us&rdquo;) operates the <strong>Yantra MCP Hub</strong> at <a href="${baseOrigin}">${baseOrigin}</a>. This Privacy Policy explains how we collect, use, store, and protect information when you sign in and connect Model Context Protocol (MCP) servers.</p>
+    <h2>1. Information We Collect</h2>
+    <ul>
+      <li><strong>Google Sign-In profile:</strong> When you sign in with Google, we request <code>openid</code>, <code>email</code>, and <code>profile</code> to identify your account (Google subject ID, email, name, and avatar).</li>
+      <li><strong>Connected MCP &amp; Google service credentials:</strong> Only when you explicitly connect a third-party MCP server or Google service (such as Gmail, Google Calendar, Sheets, Docs, Forms, Slides, Apps Script, Blogger, or GitHub), we store the OAuth tokens or API keys you authorize so Yantra can proxy your tool calls.</li>
+      <li><strong>Workspace data:</strong> MCP server configurations, tool indexes, custom skills, and any project environment files you choose to save in the Env tab.</li>
+      <li><strong>Operational metadata:</strong> Basic request and error logs needed to keep the gateway reliable and secure. We do not log plaintext credential values.</li>
+    </ul>
+    <h2>2. How We Use Information</h2>
+    <ul>
+      <li>To authenticate your session and isolate your workspace data to your account.</li>
+      <li>To forward MCP tool calls only to the servers you configure and authorize.</li>
+      <li>To refresh OAuth tokens automatically so your connected AI clients keep working.</li>
+      <li>To stream public skill instructions from <code>skills.sh</code> on demand without saving them to your local disk.</li>
+    </ul>
+    <div class="callout">
+      <strong>Google API Services User Data Policy &mdash; Limited Use:</strong> Yantra MCP Hub&rsquo;s use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.
+    </div>
+    <h2>3. Storage, Encryption &amp; Security</h2>
+    <ul>
+      <li>Connected OAuth tokens, API keys, and saved Env file contents are encrypted at rest using <strong>AES-256-GCM</strong> in our database (TiDB Cloud) and scoped to your user account.</li>
+      <li>Session cookies use <code>HttpOnly</code>, <code>Secure</code>, and <code>SameSite=Lax</code> flags.</li>
+      <li>All traffic is served over HTTPS with HSTS, strict Content-Security-Policy headers, and SSRF validation on outbound remote MCP URLs.</li>
+    </ul>
+    <h2>4. Data Sharing</h2>
+    <p>We do <strong>not</strong> sell your personal or Google user data, and we do <strong>not</strong> use it for advertising or profiling. Data is transmitted only to:</p>
+    <ul>
+      <li>The remote MCP servers and Google APIs you explicitly authorize.</li>
+      <li>Our infrastructure providers (Cloudflare Workers/Pages and TiDB Cloud) strictly to host and operate the service.</li>
+    </ul>
+    <h2>5. Retention, Revocation &amp; Deletion</h2>
+    <p>You can disconnect any MCP server or delete saved Env files and skills inside the dashboard at any time. You can also revoke Yantra&rsquo;s Google access anytime from your <a href="https://myaccount.google.com/permissions">Google Account Permissions</a> page. To request full account and data deletion, email <a href="mailto:connect@vidhak.com">connect@vidhak.com</a>.</p>
+    <h2>6. Contact</h2>
+    <p>Questions about privacy or your data? Email <a href="mailto:connect@vidhak.com">connect@vidhak.com</a>.</p>`,
+      );
+    }
+
+    if ((subPath === "/terms" || subPath === "/terms/") && request.method === "GET") {
+      return renderLegalPage(
+        "Terms of Service",
+        "Terms of Service governing the use of Vidhak Yantra MCP Hub, connected MCP servers, and paid plans.",
+        "/terms",
+        `<p>By accessing or using <strong>Vidhak Yantra MCP Hub</strong> (<a href="${baseOrigin}">${baseOrigin}</a>), you agree to these Terms of Service. If you do not agree, please do not use the service.</p>
+    <h2>1. The Service</h2>
+    <p>Yantra MCP Hub provides a hosted Streamable HTTP gateway that lets you connect, manage, and invoke remote Model Context Protocol (MCP) servers and on-demand agent skills from compatible AI clients.</p>
+    <h2>2. Accounts &amp; Security</h2>
+    <ul>
+      <li>You are responsible for maintaining the security of your Google account and any API tokens issued for your Yantra workspace.</li>
+      <li>You must not share personal gateway access tokens with untrusted parties. You can revoke issued tokens anytime in the dashboard.</li>
+    </ul>
+    <h2>3. Acceptable Use</h2>
+    <ul>
+      <li>Use Yantra only for lawful purposes and in compliance with the terms of every third-party MCP server or Google API you connect.</li>
+      <li>Do not attempt to probe, overload, bypass authentication, or use the gateway to attack internal or third-party networks.</li>
+    </ul>
+    <h2>4. Plans &amp; Billing</h2>
+    <p>Yantra offers a free Starter plan (with usage limits), an Individual plan (&#8377;1/month), and custom Business plans as listed on <a href="${baseOrigin}/pricing">Pricing</a>. We may update plan limits or pricing with reasonable advance notice.</p>
+    <h2>5. Third-Party Services</h2>
+    <p>Connected MCP servers, Google APIs, and public skills from <code>skills.sh</code> are operated by third parties and governed by their own terms and privacy policies. Vidhak is not responsible for the availability, accuracy, or behavior of third-party tools or outputs produced by your AI clients.</p>
+    <h2>6. Disclaimer &amp; Limitation of Liability</h2>
+    <p>The service is provided &ldquo;as is&rdquo; and &ldquo;as available&rdquo; without warranties of any kind. To the maximum extent permitted by law, Vidhak will not be liable for indirect, incidental, or consequential damages arising from your use of Yantra or connected third-party services.</p>
+    <h2>7. Termination</h2>
+    <p>You may stop using Yantra and revoke connected permissions at any time. We may suspend accounts that violate these terms or threaten the security of the service.</p>
+    <h2>8. Contact</h2>
+    <p>For questions regarding these terms, email <a href="mailto:connect@vidhak.com">connect@vidhak.com</a>.</p>`,
+      );
     }
 
     if ((subPath === "/pricing" || subPath === "/pricing/") && request.method === "GET") {

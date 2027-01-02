@@ -268,6 +268,19 @@
     --radius-lg: 0.75rem; /* rounded-xl */
     --radius-xl: 1rem; /* rounded-2xl */
 
+    /* brand (Vidhak Yantra emblem palette — matches logo-mark.png) */
+    --brand: #00288e;
+    --brand-hover: #001f6e;
+    --brand-link: #00288e;
+    --brand-on: #ffffff;
+    --brand-gold-glow: rgba(229, 195, 133, 0.32);
+    --brand-gold-glow-sm: rgba(229, 195, 133, 0.28);
+
+    /* fluid display typography (WCAG-safe rem + vw terms) */
+    --text-display: clamp(2.25rem, 1.5rem + 2.5vw, 3.25rem);
+    --text-section: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+    --text-lead: clamp(1rem, 0.92rem + 0.35vw, 1.125rem);
+
     /* misc */
     --skeleton-base: #f4f4f5;
     --skeleton-shine: rgba(255, 255, 255, 0.7);
@@ -340,6 +353,8 @@
       --warning-soft-hover: #3a2a08;
       --warning-border: #6b4e12;
       --warning-border-strong: #8a6414;
+
+      --brand-link: #93b4ff;
 
       --skeleton-base: #1b1b22;
       --skeleton-shine: rgba(255, 255, 255, 0.06);
@@ -670,9 +685,46 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+  @font-face {
+    font-family: "Plus Jakarta Sans";
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url("/yantra/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+  }
+  .btn-brand {
+    background-color: var(--brand);
+    color: var(--brand-on);
+  }
+  .btn-brand:hover {
+    background-color: var(--brand-hover);
+  }
+  .link-brand {
+    color: var(--brand-link);
+  }
+  .t-display {
+    font-size: var(--text-display);
+    line-height: 1.08;
+  }
+  .t-section {
+    font-size: var(--text-section);
+    line-height: 1.2;
+  }
+  .t-lead {
+    font-size: var(--text-lead);
+  }
+  @variant dark {
+    .logo-mark-hero {
+      filter: brightness(1.1) drop-shadow(0 0 12px var(--brand-gold-glow));
+    }
+    .logo-mark-topbar {
+      filter: brightness(1.1) drop-shadow(0 0 6px var(--brand-gold-glow-sm));
+    }
+  }
   body {
     font-family:
-      ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+      Roboto, sans-serif;
   }
   pre {
     scrollbar-width: thin;

@@ -4889,11 +4889,10 @@ document.addEventListener("click", (e) => {
       const active = b.getAttribute("data-promo-tab") === tabId;
       b.setAttribute("aria-selected", active ? "true" : "false");
       b.setAttribute("tabindex", active ? "0" : "-1");
-      // The selected tab is a filled pill and a heavier weight, so the
-      // state reads without relying on hue in either theme.
+      // Neutral segmented pill so the primary accent stays reserved for CTAs.
       b.className = active
-        ? "inline-flex min-h-11 items-center rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white shadow-xs transition"
-        : "inline-flex min-h-11 items-center rounded-lg px-3 text-xs font-medium text-zinc-600 transition hover:bg-zinc-200/70 hover:text-zinc-900";
+        ? "inline-flex min-h-11 items-center rounded-lg bg-white px-3 text-xs font-semibold text-zinc-950 shadow-xs ring-1 ring-zinc-200 transition"
+        : "inline-flex min-h-11 items-center rounded-lg px-3 text-xs font-medium text-zinc-600 transition hover:text-zinc-950";
     });
     document.querySelectorAll("[data-promo-panel]").forEach((p) => {
       p.classList.toggle("hidden", p.getAttribute("data-promo-panel") !== tabId);

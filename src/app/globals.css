@@ -52,7 +52,11 @@
 
   --color-light-primary: #00288e;
   --color-light-on-primary: #ffffff;
-  --color-light-primary-container: #1e40af;
+  --color-light-primary-container: #001f6e;
+
+  --text-display: clamp(2.25rem, 1.5rem + 2.5vw, 3.25rem);
+  --text-section: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+  --text-lead: clamp(1rem, 0.92rem + 0.35vw, 1.125rem);
   --color-light-on-primary-container: #ffffff;
   --color-light-secondary: #525c87;
   --color-light-on-secondary: #ffffff;

@@ -249,7 +249,9 @@ function writeCspHash(html) {
       `expected exactly one inline <script> in public/index.html, found ${scripts.length}`,
     );
   }
-  const hash = `'sha256-${createHash("sha256").update(scripts[0], "utf8").digest("base64")}'`;
+  // HTML parsers normalize CRLF/CR to LF before computing script CSP hashes.
+  const normalizedScript = scripts[0].replace(/\r\n?/g, "\n");
+  const hash = `'sha256-${createHash("sha256").update(normalizedScript, "utf8").digest("base64")}'`;
   const csp = pageCsp(hash);
 
   const headersPath = "./public/_headers";
