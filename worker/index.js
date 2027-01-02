@@ -47,7 +47,7 @@ export function preserveWorkerOAuthRefreshToken(nextRefreshToken, existingRefres
 // always matches the HTML that ships with it. public/_headers carries the
 // same policy for the Cloudflare Pages response.
 const YANTRA_PAGE_CSP =
-  "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-4SHLUd0fRdib5dXn3BDYa0GozRH8edjQJ/xUqsl66No='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google.com https://*.gstatic.com https://*.googleusercontent.com https://unpkg.com https://raw.githubusercontent.com; font-src 'self'; connect-src 'self'; manifest-src 'self'";
+  "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-VLwC38qtHVWtAun4LiCPyDo9r3o0Nr0iVkpMwwfyRKc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google.com https://*.gstatic.com https://*.googleusercontent.com https://unpkg.com https://raw.githubusercontent.com; font-src 'self'; connect-src 'self'; manifest-src 'self'";
 // The pricing page the worker renders itself: inline <style> only, no script
 // (its JSON-LD block is data, not executable).
 const YANTRA_PRICING_CSP =

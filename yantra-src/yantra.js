@@ -4863,7 +4863,7 @@ document.addEventListener("click", (e) => {
       sessionStorage.removeItem("yantra_entered_hub");
     } catch {}
     setHubRoute(false);
-    if (isHubRoute() || window.location.hash === "#mcp-hub") {
+    if (isHubRoute()) {
       history.pushState(null, "", `/yantra${window.location.search}`);
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -5063,10 +5063,9 @@ document.addEventListener("click", (e) => {
   try {
     sessionStorage.removeItem("yantra_entered_hub");
   } catch {}
-  const hasHubHash = window.location.hash === "#mcp-hub";
   if (isHubRoute()) {
     setHubRoute(true);
-  } else if (hasOAuthReturn || hasHubHash) {
+  } else if (hasOAuthReturn) {
     history.replaceState(null, "", `/yantra/mcp-hub${window.location.search}`);
     setHubRoute(true);
   } else {
@@ -5074,12 +5073,6 @@ document.addEventListener("click", (e) => {
   }
   window.addEventListener("popstate", () => {
     setHubRoute(isHubRoute());
-  });
-  window.addEventListener("hashchange", () => {
-    if (window.location.hash === "#mcp-hub") {
-      history.replaceState(null, "", `/yantra/mcp-hub${window.location.search}`);
-      setHubRoute(true);
-    }
   });
   const loadedFromCloud = await syncCloudData();
   if (!loadedFromCloud) loadState();

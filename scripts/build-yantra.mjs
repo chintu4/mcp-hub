@@ -146,10 +146,12 @@ function catalogSlugs() {
   const src = readFileSync("./yantra-src/yantra.js", "utf8");
   const start = src.indexOf("let CATALOG = [");
   if (start < 0) throw new Error("CATALOG not found in yantra-src/yantra.js");
-  const end = src.indexOf("\n    ];", start);
-  if (end < 0) throw new Error("end of CATALOG not found in yantra-src/yantra.js");
+  const endMatch = src.slice(start).match(/\n\s*\];/);
+  if (!endMatch || endMatch.index === undefined)
+    throw new Error("end of CATALOG not found in yantra-src/yantra.js");
+  const end = start + endMatch.index;
   const slugs = [];
-  for (const m of src.slice(start, end).matchAll(/slug:\s*'([^']+)'/g)) slugs.push(m[1]);
+  for (const m of src.slice(start, end).matchAll(/slug:\s*['"]([^'"]+)['"]/g)) slugs.push(m[1]);
   return slugs;
 }
 
