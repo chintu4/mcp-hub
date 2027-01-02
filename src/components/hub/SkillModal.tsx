@@ -1,6 +1,7 @@
 "use client";
 
 import type React from "react";
+import { useEffect } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -36,6 +37,10 @@ interface SkillModalProps {
   skillAttachedToolsMap: Record<string, string>;
   setSkillAttachedToolsMap: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   skillFormError: string | null;
+  skillFormErrorField?: "name" | "instructions" | null;
+  onClearFieldError?: (field: "name" | "instructions") => void;
+  /** True while the skill save request is in flight (prevents double submits). */
+  saving?: boolean;
   servers: McpServerConfig[];
   onClose: () => void;
   onSubmit: (e: React.FormEvent) => void;
@@ -62,11 +67,23 @@ export default function SkillModal({
   skillAttachedToolsMap,
   setSkillAttachedToolsMap,
   skillFormError,
+  skillFormErrorField = null,
+  onClearFieldError,
+  saving = false,
   servers,
   onClose,
   onSubmit,
 }: SkillModalProps) {
   const errorId = skillFormError ? "skill-form-error" : undefined;
+
+  useEffect(() => {
+    if (!skillFormErrorField) return;
+    const idMap = {
+      name: "skill-name-input",
+      instructions: "skill-instructions-input",
+    };
+    document.getElementById(idMap[skillFormErrorField])?.focus();
+  }, [skillFormErrorField]);
 
   return (
     <Modal title={skillFormId ? "Edit Agent Skill" : "Teach AI a New Skill"} onClose={onClose}>
@@ -84,9 +101,12 @@ export default function SkillModal({
             type="text"
             autoFocus
             value={skillName}
-            onChange={(e) => setSkillName(e.target.value)}
-            aria-invalid={Boolean(skillFormError)}
-            aria-describedby={errorId}
+            onChange={(e) => {
+              setSkillName(e.target.value);
+              if (skillFormErrorField === "name") onClearFieldError?.("name");
+            }}
+            aria-invalid={skillFormErrorField === "name"}
+            aria-describedby={skillFormErrorField === "name" ? errorId : undefined}
             placeholder="e.g. Polite Customer Reply, Safe DB Check"
           />
         </div>
@@ -110,9 +130,12 @@ export default function SkillModal({
             id="skill-instructions-input"
             rows={4}
             value={skillInstructions}
-            onChange={(e) => setSkillInstructions(e.target.value)}
-            aria-invalid={Boolean(skillFormError)}
-            aria-describedby={errorId}
+            onChange={(e) => {
+              setSkillInstructions(e.target.value);
+              if (skillFormErrorField === "instructions") onClearFieldError?.("instructions");
+            }}
+            aria-invalid={skillFormErrorField === "instructions"}
+            aria-describedby={skillFormErrorField === "instructions" ? errorId : undefined}
             placeholder="Tell the AI what rules, checks, or steps to follow..."
           />
         </div>
@@ -150,7 +173,7 @@ export default function SkillModal({
               )}
             >
               <p className="font-semibold">Independent Skill</p>
-              <p className="text-[11px] opacity-80">Works on its own without any MCP</p>
+              <p className="text-xs opacity-80">Works on its own without any MCP</p>
             </Button>
             <Button
               type="button"
@@ -165,7 +188,7 @@ export default function SkillModal({
               )}
             >
               <p className="font-semibold">Attach to MCP / Tools</p>
-              <p className="text-[11px] opacity-80">Auto-suggested when called</p>
+              <p className="text-xs opacity-80">Auto-suggested when called</p>
             </Button>
           </div>
 
@@ -214,7 +237,7 @@ export default function SkillModal({
                             }))
                           }
                           placeholder="Optional specific tool names (comma-separated, blank = whole MCP)"
-                          className="py-1 text-[11px]"
+                          className="py-1 text-xs"
                         />
                       )}
                     </div>
@@ -229,8 +252,8 @@ export default function SkillModal({
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" size="sm">
-            {skillFormId ? "Save Skill" : "Create Skill"}
+          <Button type="submit" size="sm" disabled={saving} aria-busy={saving}>
+            {saving ? "Saving..." : skillFormId ? "Save Skill" : "Create Skill"}
           </Button>
         </div>
       </form>

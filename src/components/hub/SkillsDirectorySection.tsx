@@ -412,7 +412,7 @@ export default function SkillsDirectorySection({
                 {previewSkill.description}
               </p>
             )}
-            <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded border border-border bg-muted/50 p-3 font-mono text-[11px] text-foreground">
+            <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded border border-border bg-muted/50 p-3 font-mono text-xs text-foreground">
               {previewSkill.markdown}
             </pre>
             <div className="flex justify-end gap-2 border-t border-border pt-3">

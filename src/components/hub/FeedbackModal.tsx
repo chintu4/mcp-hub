@@ -180,7 +180,7 @@ export default function FeedbackModal({ apiBase, accountEmail, onClose }: Feedba
                       />
                       <span>{opt.label}</span>
                     </div>
-                    <p className="mt-0.5 text-[11px] font-normal text-muted-foreground">
+                    <p className="mt-0.5 text-xs font-normal text-muted-foreground">
                       {opt.hint}
                     </p>
                   </Button>

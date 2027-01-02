@@ -33,7 +33,7 @@ import SkillsDirectorySection from "@/components/hub/SkillsDirectorySection";
 import SkillsSection from "@/components/hub/SkillsSection";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -161,6 +161,8 @@ export default function McpHubPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [form, setForm] = useState<ServerFormState>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
+  const [formErrorField, setFormErrorField] = useState<"name" | "url" | "headers" | null>(null);
+  const [serverSaving, setServerSaving] = useState(false);
 
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
@@ -214,6 +216,10 @@ export default function McpHubPage() {
   const [skillAttachedServerIds, setSkillAttachedServerIds] = useState<string[]>([]);
   const [skillAttachedToolsMap, setSkillAttachedToolsMap] = useState<Record<string, string>>({});
   const [skillFormError, setSkillFormError] = useState<string | null>(null);
+  const [skillFormErrorField, setSkillFormErrorField] = useState<"name" | "instructions" | null>(
+    null,
+  );
+  const [skillSaving, setSkillSaving] = useState(false);
 
   const [authState, setAuthState] = useState<AuthState | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -496,18 +502,24 @@ export default function McpHubPage() {
       try {
         const parsed = new URL(cleanUrl);
         if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-          setFormError("URL must start with http:// or https://");
+          setFormErrorField("url");
+          setFormError(
+            "URL must start with http:// or https:// (e.g. https://mcp.example.com/mcp).",
+          );
           setWorkspaceError("URL must start with http:// or https://");
           return;
         }
       } catch {
-        const msg = "Please enter a valid MCP server URL before connecting with OAuth.";
+        const msg =
+          "Enter a valid MCP server URL starting with http:// or https:// before connecting with OAuth.";
+        setFormErrorField("url");
         setFormError(msg);
         setWorkspaceError(msg);
         return;
       }
 
       setFormError(null);
+    setFormErrorField(null);
       setWorkspaceError(null);
       setOauthStarting(true);
       try {
@@ -1260,6 +1272,7 @@ export default function McpHubPage() {
 
   function openNewModal(template?: McpCatalogTemplate) {
     setFormError(null);
+    setFormErrorField(null);
     if (template) {
       setForm({
         slug: template.slug,
@@ -1292,6 +1305,7 @@ export default function McpHubPage() {
 
   function openEditModal(server: McpServerConfig) {
     setFormError(null);
+    setFormErrorField(null);
     const matchedTemplate = MCP_CATALOG.find((c) => {
       try {
         return new URL(c.defaultUrl).hostname === new URL(server.url).hostname;
@@ -1327,20 +1341,29 @@ export default function McpHubPage() {
   async function handleSaveServer(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
+    setFormErrorField(null);
+    setFormErrorField(null);
 
     if (!form.name.trim()) {
-      setFormError("Server name is required.");
+      setFormErrorField("name");
+      setFormError("Server name is required. Enter a short label (e.g. GitHub or Notion).");
       return;
     }
 
     try {
       const parsedUrl = new URL(form.url.trim());
       if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
-        setFormError("URL must start with http:// or https://");
+        setFormErrorField("url");
+        setFormError(
+          "URL must start with http:// or https:// (e.g. https://mcp.example.com/mcp). Your other fields are preserved.",
+        );
         return;
       }
     } catch {
-      setFormError("Please enter a valid MCP server URL.");
+      setFormErrorField("url");
+      setFormError(
+        "Enter a valid MCP server URL including the scheme (e.g. https://mcp.example.com/mcp). Your other fields are preserved.",
+      );
       return;
     }
 
@@ -1349,7 +1372,10 @@ export default function McpHubPage() {
       try {
         parsedHeaders = JSON.parse(form.customHeadersJson || "{}") as Record<string, string>;
       } catch {
-        setFormError("Custom headers must be valid JSON.");
+        setFormErrorField("headers");
+        setFormError(
+          'Custom headers must be valid JSON (e.g. { "x-api-key": "..." }). Check for missing quotes or trailing commas.',
+        );
         return;
       }
     }
@@ -1394,7 +1420,9 @@ export default function McpHubPage() {
       prompts: [],
     };
 
+    if (serverSaving) return;
     if (activeOrgId) {
+      setServerSaving(true);
       try {
         const res = await fetch(
           `${getApiBase()}/servers?orgId=${encodeURIComponent(activeOrgId)}`,
@@ -1414,6 +1442,8 @@ export default function McpHubPage() {
           err instanceof Error ? err.message : "Failed to save MCP server to workspace.",
         );
         return;
+      } finally {
+        setServerSaving(false);
       }
     }
 
@@ -1772,6 +1802,7 @@ export default function McpHubPage() {
 
   function openNewSkillModal(existing?: AgentSkillItem) {
     setSkillFormError(null);
+    setSkillFormErrorField(null);
     if (existing) {
       setSkillFormId(existing.id);
       setSkillName(existing.name);
@@ -1806,8 +1837,18 @@ export default function McpHubPage() {
   async function handleSaveSkill(e: React.FormEvent) {
     e.preventDefault();
     setSkillFormError(null);
-    if (!skillName.trim() || !skillInstructions.trim()) {
-      setSkillFormError("Please enter a skill name and what the AI should do.");
+    setSkillFormErrorField(null);
+    setSkillFormErrorField(null);
+    if (!skillName.trim()) {
+      setSkillFormErrorField("name");
+      setSkillFormError("Skill name is required (e.g. Safe SQL Migrations). Your draft is preserved.");
+      return;
+    }
+    if (!skillInstructions.trim()) {
+      setSkillFormErrorField("instructions");
+      setSkillFormError(
+        "Add step-by-step instructions telling the AI what rules or checks to follow. Your draft is preserved.",
+      );
       return;
     }
 
@@ -1848,6 +1889,8 @@ export default function McpHubPage() {
       attachedMcps,
     };
 
+    if (skillSaving) return;
+    setSkillSaving(true);
     try {
       const res = await fetch(`${getApiBase()}/skills`, {
         method: "POST",
@@ -1870,6 +1913,8 @@ export default function McpHubPage() {
       }
     } catch {
       // fall through to local skill persistence when offline/unauthenticated
+    } finally {
+      setSkillSaving(false);
     }
 
     const now = Date.now();
@@ -2086,7 +2131,9 @@ export default function McpHubPage() {
       setImportError(null);
       setIsExportOpen(false);
     } catch {
-      setImportError("Invalid JSON format.");
+      setImportError(
+        "Invalid JSON format — check for missing quotes, braces, or trailing commas. Your pasted text is preserved.",
+      );
     }
   }
 
@@ -2110,43 +2157,29 @@ export default function McpHubPage() {
         Skip to main content
       </a>
       <header className="sticky top-0 z-30 border-b border-border bg-card">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-gutter-md px-gutter-xl py-gutter-sm lg:flex-nowrap">
-          <Link
-            href="/"
-            aria-label="Yantra MCP Hub home"
-            className="-m-1 flex shrink-0 items-center gap-gutter-sm rounded-lg p-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          >
-            <Image
-              src="/illustrations/adobe-logo-no-text-transparent-background.svg"
-              alt=""
-              width={56}
-              height={56}
-              unoptimized
-              className="h-14 w-14 shrink-0 object-contain"
-            />
-            <div className="flex flex-col">
-              <div className="flex items-center gap-gutter-sm">
-                <span className="whitespace-nowrap font-headline text-title-md text-foreground">
-                  Yantra MCP Hub
-                </span>
-                <Badge
-                  variant="secondary"
-                  className="shrink-0 rounded px-gutter-sm py-gutter-xs font-label text-label-sm"
-                >
-                  VIDHAK
-                </Badge>
-              </div>
-              <p className="whitespace-nowrap font-body text-body-sm text-muted-foreground">
-                Unified MCP Gateway &amp; Agent Skills
-              </p>
-            </div>
-          </Link>
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-gutter-md px-gutter-xl">
+          <div className="flex min-w-0 items-center gap-gutter-md">
+            <Link
+              href="/"
+              aria-label="Yantra MCP Hub home"
+              className="-m-1 flex shrink-0 items-center gap-gutter-sm rounded-lg p-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <Image
+                src="/logo-mark-72.webp"
+                alt=""
+                width={36}
+                height={36}
+                unoptimized
+                className="h-9 w-9 shrink-0 object-contain dark:brightness-110"
+              />
+              <span className="hidden whitespace-nowrap font-headline text-title-md text-foreground sm:inline">
+                Yantra MCP Hub
+              </span>
+            </Link>
 
-          <nav
-            aria-label="Primary"
-            className="flex flex-wrap items-center gap-gutter-sm lg:flex-nowrap"
-          >
-            <div className="flex items-center gap-gutter-xs rounded border border-border bg-muted/50 px-gutter-sm py-gutter-xs">
+            <span aria-hidden="true" className="hidden h-5 w-px shrink-0 bg-border sm:block" />
+
+            <div className="flex min-w-0 items-center gap-gutter-xs rounded border border-border bg-muted/50 px-gutter-sm py-1">
               <Building2
                 className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
                 aria-hidden="true"
@@ -2159,7 +2192,7 @@ export default function McpHubPage() {
               >
                 <SelectTrigger
                   aria-label="Workspace"
-                  className="h-auto w-auto gap-1 border-0 bg-transparent py-0 pl-0 pr-1 font-label text-label-sm text-foreground shadow-none focus-visible:ring-0"
+                  className="h-auto w-auto max-w-[140px] gap-1 truncate border-0 bg-transparent py-0 pl-0 pr-1 font-label text-label-sm text-foreground shadow-none focus-visible:ring-0 sm:max-w-[200px]"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -2173,82 +2206,36 @@ export default function McpHubPage() {
                 </SelectContent>
               </Select>
             </div>
+          </div>
 
+          <nav aria-label="Primary" className="flex shrink-0 items-center gap-gutter-sm">
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="icon"
               aria-label="Search apps and skills"
               title="Search apps &amp; skills (Ctrl/Cmd+K)"
               onClick={focusQuickGoal}
-              className="h-8 w-8 shrink-0 bg-muted/50"
+              className="h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
             >
               <Search className="h-4 w-4" aria-hidden="true" />
             </Button>
 
             <Button
               type="button"
-              variant="outline"
-              size="icon"
-              aria-label="API keys and client config"
-              title="API Keys &amp; Client Setup"
-              onClick={() => {
-                setSettingsTab("tokens");
-                setIsSettingsOpen(true);
-                setCreatedAccessToken(null);
-                setCreatedAccessCommand(null);
-                loadAccessTokens();
-              }}
-              className="h-8 w-8 shrink-0 bg-muted/50"
-            >
-              <KeyRound className="h-4 w-4" aria-hidden="true" />
-            </Button>
-
-            <Link
-              href="/pricing"
-              className="whitespace-nowrap rounded px-gutter-sm py-gutter-xs font-label text-label-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            >
-              Pricing
-            </Link>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsFeedbackOpen(true)}
-              title="Feedback — typically responds within 1 hour"
-              aria-label="Feedback (Responds within 1 hour)"
-              className="gap-gutter-xs whitespace-nowrap px-gutter-sm py-gutter-xs text-label-lg"
-            >
-              <MessageCircle className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-              <span className="font-label text-label-lg">Feedback</span>
-              <Badge
-                variant="success"
-                className="gap-1 rounded px-gutter-xs py-gutter-xs text-label-sm tabular-nums"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
-                ~1h
-              </Badge>
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
+              variant="ghost"
               size="sm"
               onClick={() => {
                 setImportError(null);
                 setCopyError(null);
                 setIsExportOpen(true);
               }}
-              className="whitespace-nowrap px-gutter-sm py-gutter-xs text-label-lg"
+              className="hidden h-9 whitespace-nowrap px-gutter-sm font-label text-label-lg text-muted-foreground hover:text-foreground md:inline-flex"
             >
               Import / Export
             </Button>
 
-            <div
-              ref={accountWrapperRef}
-              className="relative flex items-center border-l border-border pl-gutter-sm"
-            >
+            <div ref={accountWrapperRef} className="relative flex items-center">
               <Button
                 ref={accountTriggerRef}
                 id="account-trigger"
@@ -2265,15 +2252,15 @@ export default function McpHubPage() {
                 }}
                 onKeyDown={handleAccountTriggerKeyDown}
                 onClick={() => setAccountMenuOpen((v) => !v)}
-                className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-muted/50 p-0 text-primary"
+                className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-muted/50 p-0 text-primary"
               >
                 {authState?.user?.picture && avatarFailedUrl !== authState.user.picture ? (
                   // biome-ignore lint/performance/noImgElement: Google OAuth profile avatar is an external URL
                   <img
                     src={authState.user.picture}
                     alt=""
-                    width={32}
-                    height={32}
+                    width={36}
+                    height={36}
                     referrerPolicy="no-referrer"
                     onError={() => setAvatarFailedUrl(authState.user?.picture ?? null)}
                     className="h-full w-full object-cover"
@@ -2289,9 +2276,9 @@ export default function McpHubPage() {
                   role="menu"
                   aria-labelledby="account-trigger"
                   onKeyDown={handleAccountMenuKeyDown}
-                  className="absolute right-0 top-full z-40 mt-gutter-xs flex w-64 flex-col gap-gutter-sm rounded-lg border border-border bg-popover p-gutter-md text-popover-foreground shadow-md"
+                  className="absolute right-0 top-full z-40 mt-gutter-xs flex w-64 flex-col gap-gutter-xs rounded-lg border border-border bg-popover p-gutter-sm text-popover-foreground shadow-md"
                 >
-                  <div className="border-b border-border pb-gutter-sm">
+                  <div className="border-b border-border px-gutter-sm pb-gutter-sm pt-gutter-xs">
                     <p className="font-label text-label-sm text-muted-foreground">Signed in as</p>
                     {authState?.user?.name && (
                       <p className="truncate font-label text-label-lg text-foreground">
@@ -2337,9 +2324,58 @@ export default function McpHubPage() {
                     <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                     API Tokens
                   </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      setImportError(null);
+                      setCopyError(null);
+                      setIsExportOpen(true);
+                    }}
+                    className="w-full justify-start gap-gutter-sm px-gutter-sm py-gutter-xs font-label text-label-lg md:hidden"
+                  >
+                    Import / Export
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      setIsFeedbackOpen(true);
+                    }}
+                    title="Feedback — typically responds within 1 hour"
+                    aria-label="Feedback (Responds within 1 hour)"
+                    className="w-full justify-between gap-gutter-sm px-gutter-sm py-gutter-xs font-label text-label-lg"
+                  >
+                    <span className="inline-flex items-center gap-gutter-sm">
+                      <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                      Feedback
+                    </span>
+                    <Badge
+                      variant="success"
+                      className="gap-1 rounded px-gutter-xs py-0.5 text-label-sm tabular-nums"
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
+                      ~1h
+                    </Badge>
+                  </Button>
+                  <Link
+                    href="/pricing"
+                    role="menuitem"
+                    onClick={() => setAccountMenuOpen(false)}
+                    className={cn(
+                      buttonVariants({ variant: "ghost" }),
+                      "w-full justify-start px-gutter-sm py-gutter-xs font-label text-label-lg",
+                    )}
+                  >
+                    Pricing
+                  </Link>
                   {authState?.workerGateway && (
                     <>
-                      <hr className="border-border" />
+                      <hr className="my-gutter-xs border-border" />
                       <Button
                         type="button"
                         variant="ghost"
@@ -2361,10 +2397,11 @@ export default function McpHubPage() {
             <Button
               type="button"
               onClick={() => openNewModal()}
-              className="shrink-0 gap-gutter-xs whitespace-nowrap px-gutter-md py-gutter-sm font-label text-label-lg"
+              aria-label="Add MCP Server"
+              className="h-9 shrink-0 gap-gutter-xs whitespace-nowrap px-gutter-md font-label text-label-lg"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Add MCP Server
+              <span className="hidden sm:inline">Add MCP Server</span>
             </Button>
           </nav>
         </div>
@@ -2432,7 +2469,9 @@ export default function McpHubPage() {
               >
                 <Layers className="h-4 w-4" />
               </span>
-              <h1 className="font-title text-title-md text-foreground">Unified MCP Endpoint</h1>
+              <h2 className="text-balance font-headline text-headline-md text-foreground">
+                Unified MCP Endpoint
+              </h2>
             </div>
             <div className="relative flex min-h-10 items-center justify-center rounded border border-border bg-muted/50 px-24 py-gutter-xs">
               <code className="truncate text-center font-mono text-mono-sm text-primary select-all">
@@ -2459,27 +2498,47 @@ export default function McpHubPage() {
               </p>
             )}
           </div>
-          <div className="grid grid-cols-2 items-center gap-gutter-sm bg-muted/50 px-gutter-xl py-gutter-lg tabular-nums sm:grid-cols-4 lg:col-span-5">
+          <div className="@container grid grid-cols-2 items-center gap-gutter-sm bg-muted/50 px-gutter-xl py-gutter-lg tabular-nums @md:grid-cols-4 lg:col-span-5">
             <Card className="flex flex-col gap-0.5 rounded px-gutter-md py-gutter-sm shadow-none">
-              <span className="font-headline text-headline-md leading-tight text-foreground">
+              <span
+                className={cn(
+                  "font-headline text-headline-md leading-tight",
+                  stats.total > 0 ? "text-foreground" : "text-muted-foreground",
+                )}
+              >
                 {stats.total}
               </span>
               <span className="font-label text-label-sm text-muted-foreground">MCPs</span>
             </Card>
             <Card className="flex flex-col gap-0.5 rounded px-gutter-md py-gutter-sm shadow-none">
-              <span className="font-headline text-headline-md leading-tight text-success">
+              <span
+                className={cn(
+                  "font-headline text-headline-md leading-tight",
+                  stats.connected > 0 ? "text-success" : "text-muted-foreground",
+                )}
+              >
                 {stats.connected}
               </span>
               <span className="font-label text-label-sm text-muted-foreground">Connected</span>
             </Card>
             <Card className="flex flex-col gap-0.5 rounded px-gutter-md py-gutter-sm shadow-none">
-              <span className="font-headline text-headline-md leading-tight text-primary">
+              <span
+                className={cn(
+                  "font-headline text-headline-md leading-tight",
+                  stats.totalTools > 0 ? "text-primary" : "text-muted-foreground",
+                )}
+              >
                 {stats.totalTools}
               </span>
               <span className="font-label text-label-sm text-muted-foreground">Tools</span>
             </Card>
             <Card className="flex flex-col gap-0.5 rounded px-gutter-md py-gutter-sm shadow-none">
-              <span className="font-headline text-headline-md leading-tight text-foreground">
+              <span
+                className={cn(
+                  "font-headline text-headline-md leading-tight",
+                  skills.length > 0 ? "text-foreground" : "text-muted-foreground",
+                )}
+              >
                 {skills.length}
               </span>
               <span className="whitespace-nowrap font-label text-label-sm text-muted-foreground">
@@ -2494,10 +2553,10 @@ export default function McpHubPage() {
           className="grid grid-cols-1 items-start gap-gutter-xl lg:grid-cols-12"
         >
           <div className="flex items-center justify-between lg:col-span-12">
-            <h2 className="font-headline text-headline-md text-foreground tabular-nums">
+            <h1 className="text-balance font-headline text-headline-lg text-foreground tabular-nums">
               {activeOrg ? `${activeOrg.name} MCP Servers` : "Your MCP Servers"} (
               {filteredServers.length})
-            </h2>
+            </h1>
             <span className="font-label text-label-sm text-muted-foreground">
               {activeOrg ? `Role: ${activeOrg.role}` : "Saved locally"}
             </span>
@@ -2902,7 +2961,7 @@ export default function McpHubPage() {
                     </span>
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <div className="flex flex-wrap items-center gap-gutter-sm">
-                        <h3 className="truncate font-headline text-headline-md text-foreground">
+                        <h3 className="truncate font-title text-title-md text-foreground">
                           {selectedServer.name}
                         </h3>
                         <Badge
@@ -3109,7 +3168,7 @@ export default function McpHubPage() {
                                       <Badge
                                         variant="destructive"
                                         title="This tool changes or removes data. Check the arguments before running it."
-                                        className="rounded px-1.5 py-0.5 font-sans text-[10px] font-medium"
+                                        className="rounded px-1.5 py-0.5 font-sans text-xs font-medium"
                                       >
                                         Destructive
                                       </Badge>
@@ -3162,7 +3221,7 @@ export default function McpHubPage() {
                                       variant="link"
                                       size="sm"
                                       onClick={() => setUseAdvancedJsonArgs((v) => !v)}
-                                      className="h-auto p-0 text-[11px]"
+                                      className="h-auto p-0 text-xs"
                                     >
                                       {useAdvancedJsonArgs ? "Simple Form" : "Advanced JSON"}
                                     </Button>
@@ -3181,7 +3240,7 @@ export default function McpHubPage() {
                               </div>
 
                               {matchingSkillsForSelection.length > 0 && (
-                                <div className="rounded border border-primary/20 bg-primary/5 p-2 text-[11px] text-primary">
+                                <div className="rounded border border-primary/20 bg-primary/5 p-2 text-xs text-primary">
                                   <p className="font-semibold">
                                     Suggested Skills for this MCP / Tool:
                                   </p>
@@ -3191,7 +3250,7 @@ export default function McpHubPage() {
                                         <span className="font-medium">{sk.name}</span>{" "}
                                         <Badge
                                           variant="outline"
-                                          className="rounded px-1 py-0.5 text-[10px] uppercase"
+                                          className="rounded px-1 py-0.5 text-xs uppercase"
                                         >
                                           {sk.tier}
                                         </Badge>
@@ -3208,7 +3267,7 @@ export default function McpHubPage() {
                               )}
 
                               {selectedTool.inputSchema && (
-                                <details className="rounded border border-border bg-card p-2 text-[11px]">
+                                <details className="rounded border border-border bg-card p-2 text-xs">
                                   <summary className="cursor-pointer font-medium text-foreground">
                                     Technical Input Schema
                                   </summary>
@@ -3226,7 +3285,7 @@ export default function McpHubPage() {
                                       <div key={field.key}>
                                         <Label
                                           htmlFor={`tool-arg-${field.key}`}
-                                          className="mb-1 block text-[11px]"
+                                          className="mb-1 block text-xs"
                                         >
                                           {field.key}
                                           {field.required && (
@@ -3314,7 +3373,7 @@ export default function McpHubPage() {
                                           />
                                         )}
                                         {field.description && field.type !== "boolean" && (
-                                          <p className="mt-0.5 text-[10px] text-muted-foreground">
+                                          <p className="mt-0.5 text-xs text-muted-foreground">
                                             {field.description}
                                           </p>
                                         )}
@@ -3326,7 +3385,7 @@ export default function McpHubPage() {
                                 <div>
                                   <Label
                                     htmlFor="tool-args-json"
-                                    className="mb-1 block text-[11px] text-muted-foreground"
+                                    className="mb-1 block text-xs text-muted-foreground"
                                   >
                                     Arguments (JSON)
                                   </Label>
@@ -3342,10 +3401,10 @@ export default function McpHubPage() {
 
                               {toolOutput && (
                                 <div role="status" aria-live="polite">
-                                  <p className="mb-1 block text-[11px] font-medium text-muted-foreground">
+                                  <p className="mb-1 block text-xs font-medium text-muted-foreground">
                                     Result
                                   </p>
-                                  <pre className="max-h-44 overflow-auto rounded border border-border bg-card p-2 font-mono text-[11px] text-on-success-container">
+                                  <pre className="max-h-44 overflow-auto rounded border border-border bg-card p-2 font-mono text-xs text-on-success-container">
                                     {toolOutput}
                                   </pre>
                                 </div>
@@ -3364,7 +3423,7 @@ export default function McpHubPage() {
                           selectedServer.resources.map((res) => (
                             <div key={res.uri} className="rounded border border-border bg-card p-3">
                               <p className="text-xs font-semibold text-foreground">{res.name}</p>
-                              <p className="mt-0.5 font-mono text-[11px] text-primary">{res.uri}</p>
+                              <p className="mt-0.5 font-mono text-xs text-primary">{res.uri}</p>
                               {res.description && (
                                 <p className="mt-1 text-xs text-muted-foreground">
                                   {res.description}
@@ -3453,7 +3512,7 @@ export default function McpHubPage() {
                 role="tab"
                 aria-selected={activeDiscoveryTab === "discover"}
                 onClick={() => setActiveDiscoveryTab("discover")}
-                className={`border-b-2 pb-gutter-md font-headline text-headline-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                className={`border-b-2 pb-gutter-md font-title text-title-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                   activeDiscoveryTab === "discover"
                     ? "border-primary text-primary"
                     : "border-transparent text-muted-foreground hover:text-foreground"
@@ -3466,7 +3525,7 @@ export default function McpHubPage() {
                 role="tab"
                 aria-selected={activeDiscoveryTab === "catalog"}
                 onClick={() => setActiveDiscoveryTab("catalog")}
-                className={`border-b-2 pb-gutter-md font-headline text-headline-md tabular-nums transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                className={`border-b-2 pb-gutter-md font-title text-title-md tabular-nums transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                   activeDiscoveryTab === "catalog"
                     ? "border-primary text-primary"
                     : "border-transparent text-muted-foreground hover:text-foreground"
@@ -3479,7 +3538,7 @@ export default function McpHubPage() {
                 role="tab"
                 aria-selected={activeDiscoveryTab === "playbooks"}
                 onClick={() => setActiveDiscoveryTab("playbooks")}
-                className={`border-b-2 pb-gutter-md font-headline text-headline-md tabular-nums transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                className={`border-b-2 pb-gutter-md font-title text-title-md tabular-nums transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                   activeDiscoveryTab === "playbooks"
                     ? "border-primary text-primary"
                     : "border-transparent text-muted-foreground hover:text-foreground"
@@ -3665,6 +3724,14 @@ export default function McpHubPage() {
           form={form}
           setForm={setForm}
           formError={formError}
+          formErrorField={formErrorField}
+          onClearFieldError={(field) => {
+            if (formErrorField === field) {
+              setFormErrorField(null);
+              setFormError(null);
+    setFormErrorField(null);
+            }
+          }}
           activeOrgId={activeOrgId}
           onClose={() => setIsModalOpen(false)}
           onSubmit={handleSaveServer}
@@ -3687,6 +3754,7 @@ export default function McpHubPage() {
               : undefined
           }
           oauthStarting={oauthStarting}
+          saving={serverSaving}
         />
       )}
 
@@ -3708,6 +3776,15 @@ export default function McpHubPage() {
           skillAttachedToolsMap={skillAttachedToolsMap}
           setSkillAttachedToolsMap={setSkillAttachedToolsMap}
           skillFormError={skillFormError}
+          skillFormErrorField={skillFormErrorField}
+          saving={skillSaving}
+          onClearFieldError={(field) => {
+            if (skillFormErrorField === field) {
+              setSkillFormErrorField(null);
+              setSkillFormError(null);
+    setSkillFormErrorField(null);
+            }
+          }}
           servers={servers}
           onClose={() => setIsSkillModalOpen(false)}
           onSubmit={handleSaveSkill}

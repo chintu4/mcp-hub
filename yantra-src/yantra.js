@@ -4,7 +4,6 @@ const SKILLS_STORAGE_KEY = "yantra_mcp_skills_v1";
 const gatewayEl = document.getElementById("gatewayUrl");
 gatewayEl.textContent = `${window.location.origin}/yantra/mcp`;
 gatewayEl.title = gatewayEl.textContent;
-setText("shellEndpoint", `${window.location.origin}/yantra/mcp`);
 
 let CATALOG = [
   {
@@ -810,7 +809,6 @@ let selectedServerId = null;
 // Which server card is showing its back face. One at a time, and never a
 // second source of truth for the selection: flipping a card says nothing
 // about which server the inspector is showing.
-let flippedServerId = null;
 let selectedTool = null;
 let activeInspectorTab = "tools";
 let toolSearchQuery = "";
@@ -1329,9 +1327,7 @@ function loadState() {
   } catch {
     servers = [];
   }
-  // No seeded server: a new user starts with an empty list and the empty
-  // state's "Add MCP Server" CTA, not with someone else's demo entry.
-  if (!selectedServerId && servers.length > 0) selectedServerId = servers[0].id;
+  // UI1: MCP inspector stays hidden until a server tile's three-dots button opens it.
 }
 
 function saveState() {
@@ -1394,21 +1390,29 @@ function skeletonCards(count) {
 }
 
 function renderStats() {
-  const connected = servers.filter((s) => s.status === "connected");
-  const totalTools = connected.reduce((acc, s) => acc + (s.tools?.length || 0), 0);
   if (serversLoading) {
     setText("statTotal", "\u2026");
-    setText("statConnected", "\u2026");
-    setText("statTools", "\u2026");
+    setText("statEnv", String(envFiles.length));
+    setText("statCatalog", String(CATALOG.length));
     setText("statSkills", "\u2026");
     return;
   }
   setText("statTotal", String(servers.length));
-  setText("statConnected", String(connected.length));
-  setText("statTools", String(totalTools));
+  setText("statEnv", String(envFiles.length));
+  setText("statCatalog", String(CATALOG.length));
   setText("statSkills", String(skills.length));
   setText("statTotalWord", servers.length === 1 ? "MCP" : "MCPs");
-  setText("statToolsWord", totalTools === 1 ? "tool" : "tools");
+  setText("statCatalogWord", "MCP Catalog");
+  const tone = (id, active, activeClass) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove("text-zinc-500", "text-zinc-900", "text-emerald-700", "text-indigo-700");
+    el.classList.add(active ? activeClass : "text-zinc-500");
+  };
+  tone("statTotal", servers.length > 0, "text-zinc-900");
+  tone("statEnv", envFiles.length > 0, "text-emerald-700");
+  tone("statCatalog", CATALOG.length > 0, "text-indigo-700");
+  tone("statSkills", skills.length > 0, "text-zinc-900");
 }
 
 function statusBadgeClass(status) {
@@ -1475,12 +1479,37 @@ const ICON_MISS_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 // asset rather than an upscale of a 16px one. The hostname is always
 // percent-encoded and always validated by iconHostOf() first, so an
 // unusable URL never turns into a request.
-const ICON_PROXY_URL = "https://www.google.com/s2/favicons?domain=";
-const ICON_PROXY_SIZE = "&sz=64";
+const ICON_PROXY_URL = "https://s2.googleusercontent.com/s2/favicons?domain=";
+const ICON_PROXY_SIZE = "&sz=128";
+const ICON_SUBDOMAIN_PREFIX_RE = /^(?:api|mcp|auth|app)\./;
 const ICON_DOMAIN_OVERRIDES = Object.freeze({
+  "agents.cloudflare.com": "cloudflare.com",
   "api.githubcopilot.com": "github.com",
+  "blogger.googleapis.com": "blogger.com",
   "calendarmcp.googleapis.com": "calendar.google.com",
+  "docs.googleapis.com": "docs.google.com",
+  "forms.googleapis.com": "forms.google.com",
+  "gmailmcp.googleapis.com": "mail.google.com",
+  "mapstools.googleapis.com": "maps.google.com",
+  "netlify-mcp.netlify.app": "netlify.com",
+  "script.googleapis.com": "script.google.com",
+  "sheets.googleapis.com": "sheets.google.com",
+  "slides.googleapis.com": "slides.google.com",
 });
+const ICON_SUFFIX_OVERRIDES = Object.freeze([
+  [".microsoft", "microsoft.com"],
+  [".mcp.cloudflare.com", "cloudflare.com"],
+  [".googleapis.com", "google.com"],
+]);
+const ICON_SKIP_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+const ICON_SKIP_SUFFIXES = Object.freeze([
+  ".trycloudflare.com",
+  ".ngrok-free.app",
+  ".ngrok.io",
+  ".loca.lt",
+  ".example.com",
+  ".workers.dev",
+]);
 // Slug -> simple-icons path data for the catalog services that have a
 // brand mark. scripts/build-yantra.mjs generates this map at build time
 // from the simple-icons devDependency and substitutes it for the empty map
@@ -1531,10 +1560,24 @@ function recordIconMiss(host) {
 // The proxy is keyed on the hostname, so an unusable URL must resolve to no
 // candidate at all rather than to a request for "null" or for a relative
 // path on our own origin.
+function normalizeIconHost(hostname) {
+  const host = String(hostname ?? "").toLowerCase();
+  if (!host) return "";
+  if (ICON_DOMAIN_OVERRIDES[host]) return ICON_DOMAIN_OVERRIDES[host];
+  if (ICON_SKIP_HOSTS.has(host) || ICON_SKIP_SUFFIXES.some((s) => host.endsWith(s))) {
+    return "";
+  }
+  for (const [suffix, target] of ICON_SUFFIX_OVERRIDES) {
+    if (host.endsWith(suffix)) return target;
+  }
+  const stripped = host.replace(ICON_SUBDOMAIN_PREFIX_RE, "");
+  return stripped.split(".").length >= 2 ? stripped : host;
+}
+
 function iconHostOf(url) {
   try {
     const host = new URL(String(url ?? "")).hostname.toLowerCase();
-    const iconHost = ICON_DOMAIN_OVERRIDES[host] || host;
+    const iconHost = normalizeIconHost(host);
     return iconHost.includes(".") ? iconHost : "";
   } catch {
     return "";
@@ -1670,32 +1713,14 @@ function runStatTileAction(name) {
     revealStatTarget(document.getElementById("serversList"));
     return;
   }
-  if (name === "connected") {
-    serverStatusFilter = "connected";
-    render();
-    revealStatTarget(document.getElementById("serversList"));
+  if (name === "env") {
+    activateDiscoveryTab("env", { focus: true });
+    revealStatTarget(document.getElementById("discovery-section"));
     return;
   }
-  if (name === "tools") {
-    // Tools: open the inspector on its Tools tab, keeping the server that
-    // is already selected, or taking the first connected one.
-    activeInspectorTab = "tools";
-    selectedTool = null;
-    if (!selectedServerId || !servers.some((s) => s.id === selectedServerId)) {
-      const first = servers.find((s) => s.status === "connected") || servers[0];
-      selectedServerId = first ? first.id : null;
-    }
-    render();
-    revealStatTarget(
-      document.getElementById("inspectorPanel") || document.getElementById("inspectorEmpty"),
-    );
-    const toolsTab = document.getElementById("inspTab-tools");
-    if (selectedServerId && toolsTab) {
-      toolsTab.focus();
-    } else {
-      // Nothing to inspect yet: land on the way to add the first server.
-      document.querySelector('#serversList [data-action="open-modal"]')?.focus();
-    }
+  if (name === "catalog") {
+    activateDiscoveryTab("catalog", { focus: true });
+    revealStatTarget(document.getElementById("discovery-section"));
     return;
   }
   if (name === "skills") {
@@ -1734,11 +1759,7 @@ function render() {
   }
   listEl.removeAttribute("aria-busy");
 
-  // Master-detail opens on a server at desktop width, where both panes fit;
-  // on a phone the list is the screen, so nothing is selected for you.
-  if (!selectedServerId && servers.length && window.matchMedia("(min-width: 1024px)").matches) {
-    selectedServerId = servers[0].id;
-  }
+  // UI1: do not auto-select a server on load; inspector opens only from a tile's three-dots button.
 
   if (!servers.length) {
     listEl.innerHTML = emptyStateHtml({
@@ -1746,7 +1767,7 @@ function render() {
       title: "No MCP servers yet",
       body: "Add your first server to see its tools here, or add one from the catalog below. Whatever you connect, your AI clients reach all of it through one unified endpoint, /yantra/mcp.",
       action:
-        '<button type="button" data-action="open-modal" class="btn-primary mt-1">+ Add MCP Server</button>',
+        '<button type="button" data-action="open-modal" class="btn-secondary mt-1">+ Add MCP Server</button>',
     });
     renderInspector();
     renderSkills();
@@ -1754,9 +1775,6 @@ function render() {
   }
 
   const visible = getVisibleServers();
-  // A filter, a removal or a reload can take the open card off the list; the
-  // flip state must not outlive the card it belongs to.
-  if (flippedServerId && !visible.some((s) => s.id === flippedServerId)) flippedServerId = null;
   if (!visible.length) {
     const filterLabel = serverFilterQuery.trim()
       ? `\u201c${escapeHtml(serverFilterQuery.trim())}\u201d`
@@ -1777,7 +1795,6 @@ function render() {
   for (const s of visible) {
     const isSelected = s.id === selectedServerId;
     const sid = escapeHtml(s.id);
-    const backId = `srv-back-${String(s.id).replace(/[^A-Za-z0-9_-]/g, "-")}`;
     const connecting = s.status === "connecting";
     const connectLabel = connecting
       ? "Connecting\u2026"
@@ -1786,77 +1803,32 @@ function render() {
         : "Connect";
     const _connectAttrs = connecting ? ' disabled aria-busy="true"' : "";
     const card = document.createElement("article");
-    card.className = "server-card p-2.5";
+    card.className = "server-card p-3";
     card.setAttribute("data-selected", isSelected ? "true" : "false");
     card.setAttribute("data-server-card", s.id);
     card.innerHTML = `
-          <button type="button" data-flip-server="${sid}" class="card-flip-btn" aria-expanded="false" aria-controls="${backId}" aria-label="More details and actions for ${escapeHtml(s.name)}">
+          <button type="button" data-inspect-server="${sid}" class="card-flip-btn" aria-expanded="${isSelected ? "true" : "false"}" aria-controls="inspectorPanel" aria-label="${isSelected ? "Close" : "Open"} inspector for ${escapeHtml(s.name)}" title="${isSelected ? "Close inspector" : "Inspect MCP"}">
             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>
           </button>
-          <div class="card-stage">
-            <div class="card-face card-face-front" data-face="front">
-              <button type="button" data-select-server="${sid}" aria-pressed="${isSelected ? "true" : "false"}" class="flex min-h-11 w-full items-start gap-2 pr-12 text-left">
-                <span class="server-logo server-logo--icon" aria-hidden="true" data-icon-tile></span>
-                <span class="min-w-0 flex-1">
-                  <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span class="line-clamp-2 t-subtitle text-zinc-900">${escapeHtml(s.name)}</span>
-                    <span class="badge">${escapeHtml(authLabel(s))}</span>
-                  </span>
-                  <span class="mt-0.5 block truncate font-mono text-[12px] leading-snug text-zinc-500" title="${escapeHtml(s.url)}">${escapeHtml(s.url)}</span>
+          <div class="card-face-front" data-face="front">
+            <button type="button" data-select-server="${sid}" aria-pressed="${isSelected ? "true" : "false"}" class="flex min-h-11 w-full items-start gap-2 pr-12 text-left">
+              <span class="server-logo server-logo--icon" aria-hidden="true" data-icon-tile></span>
+              <span class="min-w-0 flex-1">
+                <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span class="line-clamp-2 t-subtitle text-zinc-900">${escapeHtml(s.name)}</span>
+                  <span class="badge">${escapeHtml(authLabel(s))}</span>
                 </span>
-                <span class="badge ${statusBadgeClass(s.status)}">${escapeHtml(s.status)}</span>
-              </button>
-              ${s.lastError ? `<p class="mt-1.5 break-words rounded bg-rose-50 px-2 py-1 text-[12px] text-rose-700" title="${escapeHtml(s.lastError)}">${escapeHtml(s.lastError)}</p>` : ""}
-              <div class="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-1.5">
-                <span class="t-label tabular-nums text-zinc-500">${toolCountLabel((s.tools || []).length)}</span>
-                <!-- Front face: the one action that belongs to the card. Edit and
-                     Remove are not repeated here - they live on the back face
-                     behind the ⋯ flip, which is where the record already is. -->
-                <button type="button" data-toggle-server="${sid}" class="btn-secondary ml-auto">${connectLabel}</button>
-              </div>
-            </div>
-            <div class="card-face card-face-back" data-face="back" id="${backId}">
-              <div class="card-back-head pr-12">
-                <span class="t-subtitle min-w-0 break-words text-zinc-900">${escapeHtml(s.name)}</span>
-                <span class="badge ${statusBadgeClass(s.status)}">${escapeHtml(s.status)}</span>
-              </div>
-              <dl class="card-detail">
-                <div class="card-detail-row card-detail-row--wide">
-                  <dt class="t-label">Endpoint</dt>
-                  <dd class="card-detail-url">${breakableUrl(s.url)}</dd>
-                </div>
-                <div class="card-detail-row">
-                  <dt class="t-label">Transport</dt>
-                  <dd>${escapeHtml(s.transport || "not set")}</dd>
-                </div>
-                <div class="card-detail-row">
-                  <dt class="t-label">Auth</dt>
-                  <dd>${escapeHtml(authLabel(s))}</dd>
-                </div>
-                <div class="card-detail-row card-detail-row--wide">
-                  <dt class="t-label">Capabilities</dt>
-                  <dd class="tabular-nums">${(s.tools || []).length} tools \u00b7 ${(s.resources || []).length} resources \u00b7 ${(s.prompts || []).length} prompts</dd>
-                </div>
-                ${
-                  s.lastError
-                    ? `<div class="card-detail-row card-detail-row--wide">
-                  <dt class="t-label">Last error</dt>
-                  <dd class="card-detail-error">${escapeHtml(s.lastError)}</dd>
-                </div>`
-                    : ""
-                }
-              </dl>
-              ${
-                /* Read-only: Edit, Remove and Connect live in the inspector, once.
-                   The back face repeats the record, never the controls. */ ""
-              }
-              <div class="card-back-actions">
-                <button type="button" data-flip-back="${sid}" class="btn-secondary">Back</button>
-              </div>
+                <span class="mt-0.5 block truncate font-mono text-[12px] leading-snug text-zinc-500" title="${escapeHtml(s.url)}">${escapeHtml(s.url)}</span>
+              </span>
+              <span class="badge ${statusBadgeClass(s.status)}">${escapeHtml(s.status)}</span>
+            </button>
+            ${s.lastError ? `<p class="mt-1.5 break-words rounded bg-rose-50 px-2 py-1 text-[12px] text-rose-700" title="${escapeHtml(s.lastError)}">${escapeHtml(s.lastError)}</p>` : ""}
+            <div class="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-1.5">
+              <span class="t-label tabular-nums text-zinc-500">${toolCountLabel((s.tools || []).length)}</span>
+              <button type="button" data-toggle-server="${sid}" class="btn-secondary ml-auto">${connectLabel}</button>
             </div>
           </div>
         `;
-    syncCardFlip(card, s.id === flippedServerId);
     hydrateIcon(
       card,
       { slug: s.slug, url: s.url, iconUrl: s.iconUrl },
@@ -1892,15 +1864,27 @@ function getMatchingSkills(server, tool) {
 
 function renderInspector() {
   const s = servers.find((x) => x.id === selectedServerId);
+  const colEl = document.getElementById("inspectorColumn");
+  const serversColEl = document.getElementById("serversColumn");
   const emptyEl = document.getElementById("inspectorEmpty");
   const panelEl = document.getElementById("inspectorPanel");
   if (!s) {
-    emptyEl.classList.remove("hidden");
-    panelEl.classList.add("hidden");
+    if (colEl) colEl.hidden = true;
+    if (serversColEl) {
+      serversColEl.classList.remove("lg:col-span-5");
+      serversColEl.classList.add("lg:col-span-12");
+    }
+    emptyEl?.classList.add("hidden");
+    panelEl?.classList.add("hidden");
     return;
   }
-  emptyEl.classList.add("hidden");
-  panelEl.classList.remove("hidden");
+  if (colEl) colEl.hidden = false;
+  if (serversColEl) {
+    serversColEl.classList.remove("lg:col-span-12");
+    serversColEl.classList.add("lg:col-span-5");
+  }
+  emptyEl?.classList.add("hidden");
+  panelEl?.classList.remove("hidden");
 
   document.getElementById("inspName").textContent = s.name;
   const badgeEl = document.getElementById("inspAuthBadge");
@@ -2122,6 +2106,21 @@ let envLoaded = false;
 let envEditingId = null; // null while the form is creating a new file
 const envRevealed = new Map(); // id -> plaintext, only while revealed
 
+function markFieldInvalid(el, describedById) {
+  if (!el) return;
+  el.setAttribute("aria-invalid", "true");
+  if (describedById) el.setAttribute("aria-describedby", describedById);
+  el.focus();
+}
+
+function clearFieldInvalid(...els) {
+  for (const el of els) {
+    if (!el) continue;
+    el.removeAttribute("aria-invalid");
+    el.removeAttribute("aria-describedby");
+  }
+}
+
 function setEnvError(msg) {
   const box = document.getElementById("envError");
   if (!box) return;
@@ -2132,6 +2131,22 @@ function setEnvError(msg) {
   }
   box.textContent = msg;
   box.classList.remove("hidden");
+}
+
+for (const fieldId of [
+  "fName",
+  "fUrl",
+  "skName",
+  "skInstructions",
+  "envProjectInput",
+  "envFilenameInput",
+  "envContentInput",
+]) {
+  document.getElementById(fieldId)?.addEventListener("input", (e) => {
+    if (e.currentTarget.getAttribute("aria-invalid") === "true") {
+      clearFieldInvalid(e.currentTarget);
+    }
+  });
 }
 
 function setEnvStatus(msg) {
@@ -2192,6 +2207,7 @@ function envFileRow(f) {
 }
 
 function renderEnvList() {
+  renderStats();
   const listEl = document.getElementById("envList");
   if (!listEl) return;
   const signedOut = document.getElementById("envSignedOut");
@@ -2283,6 +2299,7 @@ function openEnvForm({ id = null, project = "", filename = "", content = "" } = 
   if (contentEl) contentEl.value = content;
   if (saveBtn) saveBtn.textContent = id ? "Save changes" : "Save";
   form.classList.remove("hidden");
+  clearFieldInvalid(projectEl, filenameEl, contentEl);
   setEnvError("");
   (projectEl && !id ? projectEl : contentEl)?.focus();
 }
@@ -2290,6 +2307,11 @@ function openEnvForm({ id = null, project = "", filename = "", content = "" } = 
 function closeEnvForm() {
   const form = document.getElementById("envForm");
   envEditingId = null;
+  clearFieldInvalid(
+    document.getElementById("envProjectInput"),
+    document.getElementById("envFilenameInput"),
+    document.getElementById("envContentInput"),
+  );
   form?.classList.add("hidden");
   document.getElementById("envForm")?.reset();
 }
@@ -2302,17 +2324,26 @@ async function saveEnvForm() {
   const project = String(projectEl?.value || "").trim();
   const filename = String(filenameEl?.value || "").trim();
   const content = String(contentEl?.value || "");
-  if (!project || !filename) {
-    setEnvError("Project and filename are both required.");
+  clearFieldInvalid(projectEl, filenameEl, contentEl);
+  if (!project) {
+    setEnvError("Project name is required (e.g. my-app). Your draft is preserved.");
+    markFieldInvalid(projectEl, "envError");
+    return;
+  }
+  if (!filename) {
+    setEnvError("Filename is required (e.g. .env.local). Your draft is preserved.");
+    markFieldInvalid(filenameEl, "envError");
     return;
   }
   if (new TextEncoder().encode(content).length > ENV_MAX_BYTES) {
-    setEnvError("Env file is too large (max 64 KB).");
+    setEnvError("Env file exceeds 64 KB. Trim unused entries and save again.");
+    markFieldInvalid(contentEl, "envError");
     return;
   }
   setEnvError("");
   if (saveBtn) {
     saveBtn.disabled = true;
+    saveBtn.setAttribute("aria-busy", "true");
     saveBtn.textContent = "Saving…";
   }
   try {
@@ -2338,6 +2369,7 @@ async function saveEnvForm() {
     setEnvError(err.message || "Could not save the env file.");
     if (saveBtn) {
       saveBtn.disabled = false;
+      saveBtn.removeAttribute("aria-busy");
       saveBtn.textContent = envEditingId ? "Save changes" : "Save";
     }
   }
@@ -2481,9 +2513,16 @@ function renderSkills() {
   document.getElementById("skillsCount").textContent = String(skills.length);
   const grid = document.getElementById("skillsGrid");
   grid.replaceChildren();
+  const addSkillBtn = document.getElementById("addSkillBtn");
+  if (addSkillBtn) addSkillBtn.hidden = !skills.length;
   if (!skills.length) {
-    grid.innerHTML =
-      '<div class="col-span-full rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center t-body-sm text-zinc-500">No custom skills yet. Create a playbook to guide your agent across tools.</div>';
+    grid.innerHTML = `<div class="col-span-full">${emptyStateHtml({
+      icon: EMPTY_ICONS.list,
+      title: "No custom skills yet",
+      body: "Create a reusable playbook to guide your agent across tools and MCP servers.",
+      action:
+        '<button type="button" data-action="open-skill-modal" class="btn-secondary mt-1">+ Add Skill</button>',
+    })}</div>`;
     renderGridPagination("skillsPagination", {
       total: 0,
       visible: 0,
@@ -2565,66 +2604,6 @@ function selectServer(id) {
   render();
 }
 
-// --- Card flip ------------------------------------------------------------
-// The flip is a per-card disclosure: it shows the full record for that one
-// server without moving the page. Because render() rebuilds the list, the
-// open card lives in flippedServerId and every rebuild re-applies it.
-function serverCardEl(id) {
-  for (const el of document.querySelectorAll("[data-server-card]")) {
-    if (el.getAttribute("data-server-card") === id) return el;
-  }
-  return null;
-}
-
-// The face that is turned away is aria-hidden AND inert, so a screen reader
-// and the Tab ring both skip it: a card has one face at a time, in every
-// sense. The ⋯ toggle sits outside the faces, so it never goes inert itself.
-function syncCardFlip(card, flipped) {
-  if (!card) return;
-  card.setAttribute("data-flipped", flipped ? "true" : "false");
-  const toggle = card.querySelector("[data-flip-server]");
-  if (toggle) toggle.setAttribute("aria-expanded", flipped ? "true" : "false");
-  const faces = [
-    [card.querySelector('[data-face="front"]'), flipped],
-    [card.querySelector('[data-face="back"]'), !flipped],
-  ];
-  for (const [face, hidden] of faces) {
-    if (!face) continue;
-    if (hidden) {
-      face.setAttribute("aria-hidden", "true");
-      face.setAttribute("inert", "");
-    } else {
-      face.removeAttribute("aria-hidden");
-      face.removeAttribute("inert");
-    }
-  }
-}
-
-function openCardFlip(id, { focus = true } = {}) {
-  if (flippedServerId && flippedServerId !== id) syncCardFlip(serverCardEl(flippedServerId), false);
-  const card = serverCardEl(id);
-  if (!card) {
-    flippedServerId = null;
-    return;
-  }
-  flippedServerId = id;
-  syncCardFlip(card, true);
-  // Focus lands on the back face's first control, which is Back: the way out
-  // is the first thing you reach, not the last.
-  if (focus) card.querySelector("[data-flip-back]")?.focus();
-}
-
-function closeCardFlip(id, { focus = true } = {}) {
-  const card = serverCardEl(id);
-  syncCardFlip(card, false);
-  if (flippedServerId === id) flippedServerId = null;
-  if (focus) card?.querySelector("[data-flip-server]")?.focus();
-}
-
-// The back face is read-only, so it holds no action that re-renders the list:
-// the only control on it is Back, which closes the flip and hands focus to
-// the ⋯ toggle.
-
 function selectTool(tool) {
   selectedTool = tool;
   const sample = {};
@@ -2700,7 +2679,7 @@ function requestDeleteSkill(id) {
 
 async function deleteServerById(delId) {
   servers = servers.filter((x) => x.id !== delId);
-  if (selectedServerId === delId) selectedServerId = servers[0]?.id || null;
+  if (selectedServerId === delId) selectedServerId = null;
   selectedTool = null;
   saveState();
   render();
@@ -3097,7 +3076,10 @@ function renderCategoryFilter(catsEl, categories) {
   sel.value = selectedCatalogCategory;
 }
 
+let catalogReqId = 0;
+
 async function loadCatalog() {
+  const reqId = ++catalogReqId;
   catalogLoading = true;
   catalogFailed = false;
   renderCatalog();
@@ -3105,12 +3087,17 @@ async function loadCatalog() {
     const cRes = await fetch(`${API_PREFIX}/catalog`, { cache: "no-store" });
     if (!cRes.ok) throw new Error(`HTTP ${cRes.status}`);
     const cData = await cRes.json();
+    if (reqId !== catalogReqId) return;
     if (Array.isArray(cData.catalog) && cData.catalog.length > 0) CATALOG = cData.catalog;
   } catch {
+    if (reqId !== catalogReqId) return;
     catalogFailed = true;
   } finally {
-    catalogLoading = false;
-    renderCatalog();
+    if (reqId === catalogReqId) {
+      catalogLoading = false;
+      renderStats();
+      renderCatalog();
+    }
   }
 }
 
@@ -3257,6 +3244,7 @@ function openModal(server) {
     ? "Edit MCP Server"
     : "Add MCP Server";
   document.getElementById("serverModalError").classList.add("hidden");
+  clearFieldInvalid(document.getElementById("fName"), document.getElementById("fUrl"));
   document.getElementById("fName").value = server ? server.name : "";
   document.getElementById("fUrl").value = server ? server.url : "";
   document.getElementById("fTransport").value = server ? server.transport : "streamable-http";
@@ -3277,6 +3265,7 @@ function openModalWithTemplate(slug) {
   pendingTemplateSlug = slug;
   document.getElementById("serverModalTitle").textContent = "Add MCP Server";
   document.getElementById("serverModalError").classList.add("hidden");
+  clearFieldInvalid(document.getElementById("fName"), document.getElementById("fUrl"));
   document.getElementById("fName").value = tpl.name;
   document.getElementById("fUrl").value = tpl.defaultUrl;
   document.getElementById("fTransport").value = tpl.transport;
@@ -3340,15 +3329,19 @@ function toggleBearerInput() {
 
 async function reconnectServerOAuth() {
   const errBox = document.getElementById("serverModalError");
+  const urlEl = document.getElementById("fUrl");
   const btn = document.getElementById("fReconnectOAuthBtn");
   errBox.classList.add("hidden");
-  const url = document.getElementById("fUrl").value.trim();
+  clearFieldInvalid(urlEl);
+  const url = urlEl.value.trim();
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("Protocol");
   } catch {
-    errBox.textContent = "Please enter a valid http:// or https:// MCP endpoint URL.";
+    errBox.textContent =
+      "Enter a valid MCP endpoint URL starting with http:// or https:// (e.g. https://mcp.example.com/mcp). Your other fields are preserved.";
     errBox.classList.remove("hidden");
+    markFieldInvalid(urlEl, "serverModalError");
     return;
   }
   const existing = editingServerId ? servers.find((x) => x.id === editingServerId) : null;
@@ -3400,15 +3393,19 @@ async function reconnectServerOAuth() {
 
 async function saveServer() {
   const errBox = document.getElementById("serverModalError");
+  const urlEl = document.getElementById("fUrl");
   errBox.classList.add("hidden");
+  clearFieldInvalid(urlEl);
   const name = document.getElementById("fName").value.trim() || "MCP Server";
-  const url = document.getElementById("fUrl").value.trim();
+  const url = urlEl.value.trim();
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("Protocol");
   } catch {
-    errBox.textContent = "Please enter a valid http:// or https:// MCP endpoint URL.";
+    errBox.textContent =
+      "Enter a valid MCP endpoint URL starting with http:// or https:// (e.g. https://mcp.example.com/mcp). Your other fields are preserved.";
     errBox.classList.remove("hidden");
+    markFieldInvalid(urlEl, "serverModalError");
     return;
   }
   const nextSrv = {
@@ -3454,21 +3451,35 @@ async function saveServer() {
     );
   } else {
     servers.unshift(nextSrv);
-    selectedServerId = nextSrv.id;
   }
   saveState();
-  if (currentUser && dbConfigured) {
-    try {
-      await fetch(`${API_PREFIX}/servers`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify(nextSrv),
-      });
-    } catch {}
+  const saveBtn = document.querySelector('#serverModal [data-action="save-server"]');
+  const prevLabel = saveBtn?.textContent || "Save & Connect";
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.setAttribute("aria-busy", "true");
+    saveBtn.textContent = "Saving…";
   }
-  closeModal();
-  await connectServer(nextSrv.id);
+  try {
+    if (currentUser && dbConfigured) {
+      try {
+        await fetch(`${API_PREFIX}/servers`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify(nextSrv),
+        });
+      } catch {}
+    }
+    closeModal();
+    await connectServer(nextSrv.id);
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.removeAttribute("aria-busy");
+      saveBtn.textContent = prevLabel;
+    }
+  }
 }
 
 function setSkillAttachmentMode(mode, precheckedIds = [], toolsMap = {}) {
@@ -3509,6 +3520,7 @@ function openSkillModal(existing) {
     : "Add Agent Skill";
   document.getElementById("skSubmitBtn").textContent = existing ? "Save Skill" : "Add Skill";
   document.getElementById("skillFormError").classList.add("hidden");
+  clearFieldInvalid(document.getElementById("skName"), document.getElementById("skInstructions"));
   document.getElementById("skName").value = existing ? existing.name : "";
   document.getElementById("skDesc").value = existing ? existing.description || "" : "";
   document.getElementById("skInstructions").value = existing ? existing.instructions || "" : "";
@@ -3531,14 +3543,26 @@ function closeSkillModal() {
 async function saveSkill(e) {
   e.preventDefault();
   const errEl = document.getElementById("skillFormError");
+  const nameEl = document.getElementById("skName");
+  const instructionsEl = document.getElementById("skInstructions");
+  const submitBtn = document.getElementById("skSubmitBtn");
   errEl.classList.add("hidden");
-  const name = document.getElementById("skName").value.trim();
+  clearFieldInvalid(nameEl, instructionsEl);
+  const name = nameEl.value.trim();
   const description = document.getElementById("skDesc").value.trim();
-  const instructions = document.getElementById("skInstructions").value.trim();
+  const instructions = instructionsEl.value.trim();
   const tier = document.getElementById("skTier").value;
-  if (!name || !instructions) {
-    errEl.textContent = "Please enter a skill name and instructions.";
+  if (!name) {
+    errEl.textContent = "Skill name is required (e.g. Safe SQL Migrations). Your draft is preserved.";
     errEl.classList.remove("hidden");
+    markFieldInvalid(nameEl, "skillFormError");
+    return;
+  }
+  if (!instructions) {
+    errEl.textContent =
+      "Add step-by-step instructions telling the AI what to do. Your draft is preserved.";
+    errEl.classList.remove("hidden");
+    markFieldInvalid(instructionsEl, "skillFormError");
     return;
   }
   const attachedMcps = [];
@@ -3573,39 +3597,53 @@ async function saveSkill(e) {
     tier,
     attachedMcps,
   };
-  if (currentUser && dbConfigured) {
-    try {
-      const res = await fetch(`${API_PREFIX}/skills`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.skill) {
-        const idx = skills.findIndex((s) => s.id === data.skill.id);
-        if (idx >= 0) skills[idx] = data.skill;
-        else skills.unshift(data.skill);
-        saveLocalSkills();
-        closeSkillModal();
-        render();
-        return;
-      }
-    } catch {}
+  const prevSubmitLabel = submitBtn?.textContent || "Create Skill";
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.setAttribute("aria-busy", "true");
+    submitBtn.textContent = "Saving…";
   }
-  const now = Date.now();
-  const localSkill = {
-    ...payload,
-    id: editingSkillId || `skill-${now}-${Math.random().toString(36).slice(2, 6)}`,
-    createdAt: now,
-    updatedAt: now,
-  };
-  const idx = skills.findIndex((s) => s.id === localSkill.id);
-  if (idx >= 0) skills[idx] = localSkill;
-  else skills.unshift(localSkill);
-  saveLocalSkills();
-  closeSkillModal();
-  render();
+  try {
+    if (currentUser && dbConfigured) {
+      try {
+        const res = await fetch(`${API_PREFIX}/skills`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.skill) {
+          const idx = skills.findIndex((s) => s.id === data.skill.id);
+          if (idx >= 0) skills[idx] = data.skill;
+          else skills.unshift(data.skill);
+          saveLocalSkills();
+          closeSkillModal();
+          render();
+          return;
+        }
+      } catch {}
+    }
+    const now = Date.now();
+    const localSkill = {
+      ...payload,
+      id: editingSkillId || `skill-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const idx = skills.findIndex((s) => s.id === localSkill.id);
+    if (idx >= 0) skills[idx] = localSkill;
+    else skills.unshift(localSkill);
+    saveLocalSkills();
+    closeSkillModal();
+    render();
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.removeAttribute("aria-busy");
+      submitBtn.textContent = prevSubmitLabel;
+    }
+  }
 }
 
 async function deleteSkillById(id) {
@@ -3768,7 +3806,7 @@ async function syncCloudData() {
         }
         return srv;
       });
-      if (!selectedServerId) selectedServerId = servers[0].id;
+      // Keep inspector hidden until the user clicks a tile's three-dots button (UI1).
       saveState();
       loadedServers = true;
     }
@@ -3793,16 +3831,28 @@ async function initGoogleAuth() {
     if (data.authenticated && data.user) {
       currentUser = data.user;
       const avatarHtml = data.user.picture
-        ? `<img src="${escapeHtml(data.user.picture)}" alt="" class="h-6 w-6 rounded-full border border-zinc-300" referrerpolicy="no-referrer" />`
-        : `<span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">${escapeHtml((data.user.name || "G")[0].toUpperCase())}</span>`;
-      authArea.innerHTML = `
-            <div class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-zinc-300 bg-white px-1.5 text-xs text-zinc-800 sm:px-3">
-              ${avatarHtml}
-              <span class="hidden max-w-[150px] truncate xl:inline" title="${escapeHtml(data.user.email)}">${escapeHtml(data.user.email || data.user.name)}</span>
-              <button type="button" data-action="logout-google" class="ml-1 hidden text-zinc-600 underline hover:text-zinc-900 xl:inline">Sign out</button>
-            </div>
-          `;
-      // Signed-in users on a phone reach Sign out through the overflow menu.
+        ? `<img src="${escapeHtml(data.user.picture)}" alt="" class="h-7 w-7 rounded-full border border-zinc-200 object-cover" referrerpolicy="no-referrer" />`
+        : `<span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">${escapeHtml((data.user.name || "G")[0].toUpperCase())}</span>`;
+      if (authArea) {
+        authArea.classList.remove("sm:flex");
+        authArea.classList.add("hidden");
+      }
+      const moreSummary = document.getElementById("hubMoreSummary");
+      if (moreSummary) {
+        const accountLabel = data.user.email || data.user.name || "Account";
+        moreSummary.innerHTML = `${avatarHtml}<svg class="h-3.5 w-3.5 shrink-0 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>`;
+        moreSummary.setAttribute("aria-label", `Account menu (${accountLabel})`);
+        moreSummary.setAttribute("title", accountLabel);
+      }
+      const moreUserHeader = document.getElementById("moreUserHeader");
+      if (moreUserHeader) moreUserHeader.classList.remove("hidden");
+      const moreUserName = document.getElementById("moreUserName");
+      if (moreUserName && data.user.name) {
+        moreUserName.textContent = data.user.name;
+        moreUserName.classList.remove("hidden");
+      }
+      const moreUserEmail = document.getElementById("moreUserEmail");
+      if (moreUserEmail) moreUserEmail.textContent = data.user.email || data.user.name || "";
       const moreSignIn = document.getElementById("moreSignIn");
       if (moreSignIn) moreSignIn.classList.add("hidden");
       const moreSignOut = document.getElementById("moreSignOut");
@@ -3910,6 +3960,16 @@ if (hubMoreMenu) {
     e.preventDefault();
     hubMoreMenu.removeAttribute("open");
     hubMoreMenu.querySelector("summary")?.focus();
+  });
+  hubMoreMenu.addEventListener("click", (e) => {
+    const item = e.target.closest(".more-panel button, .more-panel a");
+    if (!item || item.hasAttribute("data-theme-value")) return;
+    hubMoreMenu.removeAttribute("open");
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (hubMoreMenu.open && !hubMoreMenu.contains(e.target)) {
+      hubMoreMenu.removeAttribute("open");
+    }
   });
   // The theme rows are a radio group, so arrow keys move between them and
   // carry the selection with them (menuitemradio contract).
@@ -4411,6 +4471,12 @@ function renderAccessTokens() {
 }
 async function loadAccessTokens() {
   setTokensError("");
+  const listEl = document.getElementById("tokensList");
+  if (listEl) {
+    listEl.setAttribute("aria-busy", "true");
+    listEl.innerHTML =
+      '<div class="skeleton h-16" aria-hidden="true"></div><div class="skeleton h-16" aria-hidden="true"></div>';
+  }
   try {
     const res = await fetch(`${API_PREFIX}/tokens`, {
       credentials: "same-origin",
@@ -4425,6 +4491,8 @@ async function loadAccessTokens() {
   } catch (err) {
     setTokensError(err.message || "Failed to load access tokens");
     renderAccessTokens();
+  } finally {
+    if (listEl) listEl.removeAttribute("aria-busy");
   }
 }
 async function revokeAccessToken(id, btn) {
@@ -4479,6 +4547,7 @@ document.getElementById("createTokenForm")?.addEventListener("submit", async (e)
   const name = String(inputEl?.value || "").trim() || "Agent Token";
   if (btn) {
     btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
     btn.textContent = "Generating...";
   }
   try {
@@ -4515,6 +4584,7 @@ document.getElementById("createTokenForm")?.addEventListener("submit", async (e)
   } finally {
     if (btn) {
       btn.disabled = false;
+      btn.removeAttribute("aria-busy");
       btn.textContent = "Generate Token";
     }
   }
@@ -4670,17 +4740,16 @@ function wireTablist(list, activate) {
 // back on the ⋯ that opened it. A dialog on top keeps its own Escape; this
 // only fires when the card owns focus (or focus is loose on the page).
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || !flippedServerId) return;
+  if (e.key !== "Escape") return;
   if (document.querySelector("dialog[open]")) return;
-  const card = serverCardEl(flippedServerId);
-  if (!card) {
-    flippedServerId = null;
-    return;
+  if (selectedServerId) {
+    const prevId = selectedServerId;
+    e.preventDefault();
+    selectedServerId = null;
+    selectedTool = null;
+    render();
+    document.querySelector(`[data-inspect-server="${CSS.escape(prevId)}"]`)?.focus();
   }
-  const active = document.activeElement;
-  if (active && active !== document.body && !card.contains(active)) return;
-  e.preventDefault();
-  closeCardFlip(flippedServerId);
 });
 
 document.addEventListener("click", (e) => {
@@ -4693,17 +4762,21 @@ document.addEventListener("click", (e) => {
     return;
   }
 
-  const flipBtn = e.target.closest("[data-flip-server]");
-  if (flipBtn) {
-    const flipId = flipBtn.getAttribute("data-flip-server");
-    if (flippedServerId === flipId) closeCardFlip(flipId);
-    else openCardFlip(flipId);
-    return;
-  }
-
-  const flipBackBtn = e.target.closest("[data-flip-back]");
-  if (flipBackBtn) {
-    closeCardFlip(flipBackBtn.getAttribute("data-flip-back"));
+  const inspectBtn = e.target.closest("[data-inspect-server]");
+  if (inspectBtn) {
+    const targetId = inspectBtn.getAttribute("data-inspect-server");
+    if (selectedServerId === targetId) {
+      selectedServerId = null;
+      selectedTool = null;
+      render();
+    } else {
+      selectedServerId = targetId;
+      selectedTool = null;
+      render();
+      if (!window.matchMedia("(min-width: 1024px)").matches) {
+        revealStatTarget(document.getElementById("inspectorPanel"));
+      }
+    }
     return;
   }
 
@@ -5058,6 +5131,14 @@ document.addEventListener("click", (e) => {
     setTimeout(() => {
       actionBtn.textContent = "Copy Command";
     }, 1600);
+  } else if (action === "close-inspector") {
+    const prevId = selectedServerId;
+    selectedServerId = null;
+    selectedTool = null;
+    render();
+    if (prevId) {
+      document.querySelector(`[data-inspect-server="${CSS.escape(prevId)}"]`)?.focus();
+    }
   } else if (action === "close-preview-modal") document.getElementById("skillPreviewModal").close();
   else if (action === "toggle-json") toggleJsonPanel();
   else if (action === "copy-gateway-url") copyGatewayUrl(actionBtn);

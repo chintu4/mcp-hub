@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import McpIcon from "@/components/hub/McpIcon";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,9 @@ interface ServerModalProps {
   setForm: React.Dispatch<React.SetStateAction<ServerFormState>>;
   /** Validation or persistence error message displayed inside the form. */
   formError: string | null;
+  /** Exact field that failed validation, when known. */
+  formErrorField?: "name" | "url" | "headers" | null;
+  onClearFieldError?: (field: "name" | "url" | "headers") => void;
   /** Active organization ID; empty string indicates local Personal (B2C) storage. */
   activeOrgId: string;
   onClose: () => void;
@@ -56,6 +59,8 @@ interface ServerModalProps {
   onStartGithubOAuth?: () => void;
   /** True while initializing OAuth discovery/redirect. */
   oauthStarting?: boolean;
+  /** True while the server save request is in flight (prevents double submits). */
+  saving?: boolean;
 }
 
 /**
@@ -66,14 +71,27 @@ export default function ServerModal({
   form,
   setForm,
   formError,
+  formErrorField = null,
+  onClearFieldError,
   activeOrgId,
   onClose,
   onSubmit,
   onStartOAuth,
   onStartGithubOAuth,
   oauthStarting = false,
+  saving = false,
 }: ServerModalProps) {
   const errorId = formError ? "server-form-error" : undefined;
+
+  useEffect(() => {
+    if (!formErrorField) return;
+    const idMap = {
+      name: "server-form-name",
+      url: "server-form-url",
+      headers: "server-form-headers",
+    };
+    document.getElementById(idMap[formErrorField])?.focus();
+  }, [formErrorField]);
   const hasValidHttpUrl = /^https?:\/\/[^/\s]+/i.test(form.url.trim());
   let urlHost = "";
   try {
@@ -203,9 +221,12 @@ export default function ServerModal({
               type="text"
               autoFocus
               value={form.name}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              aria-invalid={Boolean(formError)}
-              aria-describedby={errorId}
+              onChange={(e) => {
+                setForm((f) => ({ ...f, name: e.target.value }));
+                if (formErrorField === "name") onClearFieldError?.("name");
+              }}
+              aria-invalid={formErrorField === "name"}
+              aria-describedby={formErrorField === "name" ? errorId : undefined}
               placeholder="e.g. Cloudflare API MCP"
             />
           </div>
@@ -240,9 +261,10 @@ export default function ServerModal({
                 }
                 return { ...f, url: nextUrl };
               });
+              if (formErrorField === "url") onClearFieldError?.("url");
             }}
-            aria-invalid={Boolean(formError)}
-            aria-describedby={errorId}
+            aria-invalid={formErrorField === "url"}
+            aria-describedby={formErrorField === "url" ? errorId : undefined}
             placeholder="https://mcp.cloudflare.com/mcp"
             className="font-mono"
           />
@@ -298,13 +320,13 @@ export default function ServerModal({
                 href={templateDocsUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[11px] font-medium text-light-primary underline-offset-2 hover:underline"
+                className="text-xs font-medium text-light-primary underline-offset-2 hover:underline"
               >
                 Official docs for {form.name || "this server"} &rarr;
               </a>
             )}
             {form.bearerToken ? (
-              <p className="text-[11px] font-medium text-on-success-container">
+              <p className="text-xs font-medium text-on-success-container">
                 OAuth access token saved. Click Save or Reconnect OAuth to re-authorize.
               </p>
             ) : null}
@@ -333,13 +355,13 @@ export default function ServerModal({
                     : "Connect with OAuth"}
               </Button>
               {!hasValidHttpUrl && (
-                <span className="text-[11px] text-light-on-surface">
+                <span className="text-xs text-light-on-surface">
                   Enter a valid https:// MCP endpoint URL first.
                 </span>
               )}
             </div>
             {isGithubMcp && (
-              <div className="flex flex-wrap items-center gap-3 text-[11px] text-light-on-surface">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-light-on-surface">
                 <span>
                   GitHub does not support Dynamic Client Registration. Prefill GitHub App endpoints
                   or use a Personal Access Token:
@@ -357,7 +379,7 @@ export default function ServerModal({
                     }));
                     setAdvancedOAuthOpen(true);
                   }}
-                  className="h-auto p-0 text-[11px]"
+                  className="h-auto p-0 text-xs"
                 >
                   Prefill GitHub OAuth endpoints
                 </Button>
@@ -366,14 +388,14 @@ export default function ServerModal({
                   variant="link"
                   size="sm"
                   onClick={() => setForm((f) => ({ ...f, authType: "bearer" }))}
-                  className="h-auto p-0 text-[11px]"
+                  className="h-auto p-0 text-xs"
                 >
                   Use GitHub PAT instead &rarr;
                 </Button>
               </div>
             )}
             {isWeirMcp && (
-              <p className="text-[11px] leading-relaxed text-light-on-surface-variant">
+              <p className="text-xs leading-relaxed text-light-on-surface-variant">
                 Weir provides public X (Twitter) data only (no Reddit). In Yantra, OAuth signs in
                 with Google first and then opens Weir approval.
               </p>
@@ -384,13 +406,13 @@ export default function ServerModal({
                 variant="link"
                 size="sm"
                 onClick={() => setForm((f) => ({ ...f, authType: "bearer" }))}
-                className="h-auto p-0 text-[11px]"
+                className="h-auto p-0 text-xs"
               >
                 Or use Bearer Token / API key instead &rarr;
               </Button>
             )}
             {form.authHint && (
-              <p className="text-[11px] text-light-on-surface-variant">{form.authHint}</p>
+              <p className="text-xs text-light-on-surface-variant">{form.authHint}</p>
             )}
 
             <details
@@ -398,12 +420,12 @@ export default function ServerModal({
               onToggle={(e) => setAdvancedOAuthOpen(e.currentTarget.open)}
               className="rounded-md border border-light-outline-variant bg-light-surface-container-lowest/80 px-2.5 py-2"
             >
-              <summary className="cursor-pointer select-none text-[11px] font-semibold text-light-on-surface">
+              <summary className="cursor-pointer select-none text-xs font-semibold text-light-on-surface">
                 Advanced OAuth settings (static Client ID, Secret, Scopes, Endpoints)
               </summary>
               <div className="mt-2.5 space-y-2.5">
                 <div>
-                  <span className="mb-1 block text-[11px] font-medium text-light-on-surface-variant">
+                  <span className="mb-1 block text-xs font-medium text-light-on-surface-variant">
                     Redirect / Callback URI (for pre-registered OAuth apps)
                   </span>
                   <Input
@@ -411,12 +433,12 @@ export default function ServerModal({
                     readOnly
                     value={callbackUrl}
                     onFocus={(e) => e.currentTarget.select()}
-                    className="bg-light-surface-container font-mono text-[11px] text-light-on-surface-variant"
+                    className="bg-light-surface-container font-mono text-xs text-light-on-surface-variant"
                   />
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div>
-                    <Label htmlFor="server-form-oauth-client-id" className="text-[11px]">
+                    <Label htmlFor="server-form-oauth-client-id" className="text-xs">
                       Client ID (optional)
                     </Label>
                     <Input
@@ -429,7 +451,7 @@ export default function ServerModal({
                     />
                   </div>
                   <div>
-                    <Label htmlFor="server-form-oauth-client-secret" className="text-[11px]">
+                    <Label htmlFor="server-form-oauth-client-secret" className="text-xs">
                       Client Secret (optional)
                     </Label>
                     <Input
@@ -447,7 +469,7 @@ export default function ServerModal({
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div>
-                    <Label htmlFor="server-form-oauth-scope" className="text-[11px]">
+                    <Label htmlFor="server-form-oauth-scope" className="text-xs">
                       Scopes (optional)
                     </Label>
                     <Input
@@ -460,7 +482,7 @@ export default function ServerModal({
                     />
                   </div>
                   <div>
-                    <Label htmlFor="server-form-oauth-auth-method" className="text-[11px]">
+                    <Label htmlFor="server-form-oauth-auth-method" className="text-xs">
                       Token Auth Method
                     </Label>
                     <Select
@@ -486,7 +508,7 @@ export default function ServerModal({
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div>
-                    <Label htmlFor="server-form-oauth-auth-endpoint" className="text-[11px]">
+                    <Label htmlFor="server-form-oauth-auth-endpoint" className="text-xs">
                       Authorization Endpoint (optional)
                     </Label>
                     <Input
@@ -501,7 +523,7 @@ export default function ServerModal({
                     />
                   </div>
                   <div>
-                    <Label htmlFor="server-form-oauth-token-endpoint" className="text-[11px]">
+                    <Label htmlFor="server-form-oauth-token-endpoint" className="text-xs">
                       Token Endpoint (optional)
                     </Label>
                     <Input
@@ -517,7 +539,7 @@ export default function ServerModal({
                   </div>
                 </div>
                 <div>
-                  <Label htmlFor="server-form-oauth-resource" className="text-[11px]">
+                  <Label htmlFor="server-form-oauth-resource" className="text-xs">
                     OAuth Resource / Audience (optional)
                   </Label>
                   <Input
@@ -546,13 +568,13 @@ export default function ServerModal({
               className="font-mono"
             />
             {isWeirMcp && (
-              <p className="mt-1 text-[11px] leading-relaxed text-light-on-surface-variant">
+              <p className="mt-1 text-xs leading-relaxed text-light-on-surface-variant">
                 Weir provides public X (Twitter) data only (no Reddit). Enter your weir_live_...
                 API key below or switch to OAuth 2.1.
               </p>
             )}
             {form.authHint && (
-              <p className="mt-1 text-[11px] text-light-on-surface-variant">{form.authHint}</p>
+              <p className="mt-1 text-xs text-light-on-surface-variant">{form.authHint}</p>
             )}
             {isGithubMcp && onStartGithubOAuth ? (
               <Button
@@ -560,7 +582,7 @@ export default function ServerModal({
                 variant="link"
                 size="sm"
                 onClick={() => onStartGithubOAuth()}
-                className="mt-1.5 h-auto p-0 text-[11px]"
+                className="mt-1.5 h-auto p-0 text-xs"
               >
                 Or connect via 1-click GitHub OAuth instead &rarr;
               </Button>
@@ -573,7 +595,7 @@ export default function ServerModal({
                   size="sm"
                   disabled={!hasValidHttpUrl}
                   onClick={() => onStartOAuth()}
-                  className="mt-1.5 h-auto p-0 text-[11px]"
+                  className="mt-1.5 h-auto p-0 text-xs"
                 >
                   Or connect via one-click OAuth 2.1 instead &rarr;
                 </Button>
@@ -589,14 +611,19 @@ export default function ServerModal({
               id="server-form-headers"
               rows={3}
               value={form.customHeadersJson}
-              onChange={(e) => setForm((f) => ({ ...f, customHeadersJson: e.target.value }))}
+              onChange={(e) => {
+                setForm((f) => ({ ...f, customHeadersJson: e.target.value }));
+                if (formErrorField === "headers") onClearFieldError?.("headers");
+              }}
+              aria-invalid={formErrorField === "headers"}
+              aria-describedby={formErrorField === "headers" ? errorId : undefined}
               className="font-mono"
             />
           </div>
         )}
 
         {template?.setupNote && (
-          <div className="rounded-lg border border-light-outline-variant bg-light-surface-container px-3 py-2 text-[11px] leading-relaxed text-light-on-surface">
+          <div className="rounded-lg border border-light-outline-variant bg-light-surface-container px-3 py-2 text-xs leading-relaxed text-light-on-surface">
             <span className="font-semibold">Before you connect: </span>
             {template.setupNote}
           </div>
@@ -604,7 +631,7 @@ export default function ServerModal({
 
         <div className="rounded-lg border border-light-outline-variant bg-light-surface-container px-3 py-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] text-light-on-surface-variant">
+            <p className="text-xs text-light-on-surface-variant">
               Opens a session and lists the tools without saving anything, so a wrong URL or token
               shows up now instead of after the next step.
             </p>
@@ -621,7 +648,7 @@ export default function ServerModal({
           {(preflight.state === "ok" || preflight.state === "error") && (
             <p
               role="status"
-              className={`mt-1.5 text-[11px] ${preflight.state === "ok" ? "text-on-success-container" : "text-light-on-error-container"}`}
+              className={`mt-1.5 text-xs ${preflight.state === "ok" ? "text-on-success-container" : "text-light-on-error-container"}`}
             >
               {preflight.message}
             </p>
@@ -629,7 +656,7 @@ export default function ServerModal({
         </div>
 
         {!activeOrgId && form.authType !== "none" && (
-          <p className="rounded border border-warning/30 bg-warning-container px-3 py-2 text-[11px] text-on-warning-container">
+          <p className="rounded border border-warning/30 bg-warning-container px-3 py-2 text-xs text-on-warning-container">
             In Personal (local) mode, credentials are stored unencrypted in browser localStorage.
             Sign in and select a cloud workspace for AES-256-GCM encrypted storage.
           </p>
@@ -639,8 +666,8 @@ export default function ServerModal({
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" size="sm">
-            {form.id ? "Save Changes" : "Save MCP Server"}
+          <Button type="submit" size="sm" disabled={saving} aria-busy={saving}>
+            {saving ? "Saving..." : form.id ? "Save Changes" : "Save MCP Server"}
           </Button>
         </div>
       </form>

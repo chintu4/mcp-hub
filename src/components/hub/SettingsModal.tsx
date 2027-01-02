@@ -305,7 +305,7 @@ export default function SettingsModal(props: SettingsModalProps) {
               </div>
             </div>
             <div className="mt-3 flex items-center justify-between gap-2 rounded border border-light-outline-variant bg-light-inverse-surface px-3 py-2 text-light-inverse-on-surface">
-              <code className="select-all overflow-x-auto whitespace-nowrap font-mono text-[11px] text-light-inverse-primary">
+              <code className="select-all overflow-x-auto whitespace-nowrap font-mono text-xs text-light-inverse-primary">
                 {templateCommand}
               </code>
               <Button
@@ -313,7 +313,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                 variant="outline"
                 size="sm"
                 onClick={() => copyText(templateCommand, "template")}
-                className="h-6 shrink-0 border-light-outline bg-light-inverse-surface px-2 text-[11px] text-light-inverse-on-surface hover:bg-light-inverse-surface/80 hover:text-light-inverse-on-surface"
+                className="h-6 shrink-0 border-light-outline bg-light-inverse-surface px-2 text-xs text-light-inverse-on-surface hover:bg-light-inverse-surface/80 hover:text-light-inverse-on-surface"
               >
                 {copiedTarget === "template" ? (
                   <>
@@ -365,7 +365,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                 Token generated — copy it now (shown once for security):
               </p>
               <div className="flex items-center justify-between gap-2 rounded border border-success/30 bg-card px-3 py-2">
-                <code className="select-all break-all font-mono text-[11px] text-foreground">
+                <code className="select-all break-all font-mono text-xs text-foreground">
                   {createdAccessToken}
                 </code>
                 <Button
@@ -373,7 +373,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                   variant="outline"
                   size="sm"
                   onClick={() => copyText(createdAccessToken, "token")}
-                  className="h-auto shrink-0 border-success/30 bg-success-container px-2.5 py-1 text-[11px] text-on-success-container hover:bg-success-container hover:text-on-success-container"
+                  className="h-auto shrink-0 border-success/30 bg-success-container px-2.5 py-1 text-xs text-on-success-container hover:bg-success-container hover:text-on-success-container"
                 >
                   {copiedTarget === "token" ? (
                     <>
@@ -389,11 +389,11 @@ export default function SettingsModal(props: SettingsModalProps) {
                 </Button>
               </div>
               <div className="space-y-1.5">
-                <p className="text-[11px] font-medium text-on-success-container">
+                <p className="text-xs font-medium text-on-success-container">
                   Run this command to add Yantra to agy:
                 </p>
                 <div className="flex items-center justify-between gap-2 rounded border border-light-outline bg-light-inverse-surface px-3 py-2 text-light-inverse-on-surface">
-                  <code className="select-all break-all font-mono text-[11px] text-success">
+                  <code className="select-all break-all font-mono text-xs text-success">
                     {resolvedCommand}
                   </code>
                   <Button
@@ -401,7 +401,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                     variant="outline"
                     size="sm"
                     onClick={() => copyText(resolvedCommand, "command")}
-                    className="h-auto shrink-0 border-light-outline bg-light-inverse-surface px-2.5 py-1 text-[11px] text-light-inverse-on-surface hover:bg-light-inverse-surface/80 hover:text-light-inverse-on-surface"
+                    className="h-auto shrink-0 border-light-outline bg-light-inverse-surface px-2.5 py-1 text-xs text-light-inverse-on-surface hover:bg-light-inverse-surface/80 hover:text-light-inverse-on-surface"
                   >
                     {copiedTarget === "command" ? (
                       <>
@@ -459,20 +459,20 @@ export default function SettingsModal(props: SettingsModalProps) {
                         <span className="font-semibold text-foreground">
                           {tok.name || "Agent Token"}
                         </span>
-                        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                           {tok.tokenPrefix}...
                         </code>
                         {tok.revokedAt ? (
-                          <Badge variant="destructive" className="px-2 py-0.5 text-[10px]">
+                          <Badge variant="destructive" className="px-2 py-0.5 text-xs">
                             Revoked
                           </Badge>
                         ) : (
-                          <Badge variant="success" className="px-2 py-0.5 text-[10px]">
+                          <Badge variant="success" className="px-2 py-0.5 text-xs">
                             Active
                           </Badge>
                         )}
                       </div>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         Created {formatTimestamp(tok.createdAt)} &middot; Last used:{" "}
                         {formatTimestamp(tok.lastUsedAt)}
                         {tok.revokedAt ? ` · Revoked ${formatTimestamp(tok.revokedAt)}` : ""}
@@ -548,19 +548,19 @@ export default function SettingsModal(props: SettingsModalProps) {
           {auditSummary && (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Card className="p-3 shadow-none">
-                <p className="text-[11px] text-muted-foreground">Total Calls</p>
+                <p className="text-xs text-muted-foreground">Total Calls</p>
                 <p className="text-lg font-semibold text-foreground">{auditSummary.totalCalls}</p>
               </Card>
               <Card className="p-3 shadow-none">
-                <p className="text-[11px] text-muted-foreground">Success</p>
+                <p className="text-xs text-muted-foreground">Success</p>
                 <p className="text-lg font-semibold text-success">{auditSummary.successCount}</p>
               </Card>
               <Card className="p-3 shadow-none">
-                <p className="text-[11px] text-muted-foreground">Auth Errors</p>
+                <p className="text-xs text-muted-foreground">Auth Errors</p>
                 <p className="text-lg font-semibold text-warning">{auditSummary.authErrorCount}</p>
               </Card>
               <Card className="p-3 shadow-none">
-                <p className="text-[11px] text-muted-foreground">Avg Latency</p>
+                <p className="text-xs text-muted-foreground">Avg Latency</p>
                 <p className="text-lg font-semibold text-primary">{auditSummary.avgLatencyMs} ms</p>
               </Card>
             </div>
@@ -601,7 +601,7 @@ export default function SettingsModal(props: SettingsModalProps) {
               <div className="max-h-60 overflow-auto rounded border border-border bg-card">
                 <table className="w-full text-left text-xs">
                   <caption className="sr-only">Recent MCP tool call audit logs</caption>
-                  <thead className="border-b border-border bg-muted/50 text-[11px] text-muted-foreground">
+                  <thead className="border-b border-border bg-muted/50 text-xs text-muted-foreground">
                     <tr>
                       <th scope="col" className="px-3 py-2 font-medium">
                         Tool
@@ -620,7 +620,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                   <tbody className="divide-y divide-border">
                     {auditLogs.map((log) => (
                       <tr key={log.id}>
-                        <td className="px-3 py-2 font-mono text-[11px] text-foreground">
+                        <td className="px-3 py-2 font-mono text-xs text-foreground">
                           {log.remoteTool ? `${log.toolName} → ${log.remoteTool}` : log.toolName}
                         </td>
                         <td className="px-3 py-2 text-muted-foreground">{log.serverKey || "—"}</td>
@@ -633,7 +633,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                                   ? "warning"
                                   : "destructive"
                             }
-                            className="px-2 py-0.5 text-[10px]"
+                            className="px-2 py-0.5 text-xs"
                           >
                             {log.status}
                           </Badge>
@@ -730,7 +730,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                 {createdRawKey && (
                   <Alert role="status" variant="success" className="p-3">
                     <p className="font-semibold">Copy your new Org API key now (shown once):</p>
-                    <code className="mt-1 block break-all font-mono text-[11px]">
+                    <code className="mt-1 block break-all font-mono text-xs">
                       {createdRawKey}
                     </code>
                   </Alert>
@@ -744,18 +744,18 @@ export default function SettingsModal(props: SettingsModalProps) {
                     >
                       <div>
                         <span className="font-medium text-foreground">{k.name}</span>
-                        <span className="ml-2 font-mono text-[11px] text-muted-foreground">
+                        <span className="ml-2 font-mono text-xs text-muted-foreground">
                           {k.keyPrefix}...
                         </span>
                         <Badge
                           variant="secondary"
-                          className="ml-2 rounded px-1.5 py-0.5 text-[10px]"
+                          className="ml-2 rounded px-1.5 py-0.5 text-xs"
                         >
                           {k.role}
                         </Badge>
                       </div>
                       {k.revokedAt ? (
-                        <span className="text-[11px] text-destructive">Revoked</span>
+                        <span className="text-xs text-destructive">Revoked</span>
                       ) : (
                         <Button
                           type="button"
@@ -763,7 +763,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                           size="sm"
                           onClick={() => onRevokeKey(k.id)}
                           aria-label={`Revoke API key ${k.name}`}
-                          className="h-auto p-0 text-[11px] text-destructive hover:text-destructive/80"
+                          className="h-auto p-0 text-xs text-destructive hover:text-destructive/80"
                         >
                           Revoke
                         </Button>
@@ -821,7 +821,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                       className="flex items-center justify-between rounded border border-border px-3 py-2 text-xs"
                     >
                       <span className="text-foreground">{m.userEmail || m.userSub}</span>
-                      <Badge variant="secondary" className="rounded px-2 py-0.5 text-[10px]">
+                      <Badge variant="secondary" className="rounded px-2 py-0.5 text-xs">
                         {m.role}
                       </Badge>
                     </div>

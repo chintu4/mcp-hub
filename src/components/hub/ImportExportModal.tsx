@@ -54,7 +54,7 @@ export default function ImportExportModal({
             <div className="flex items-center gap-3">
               <label
                 htmlFor="include-secrets-export"
-                className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground"
+                className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground"
               >
                 <Checkbox
                   id="include-secrets-export"
@@ -83,7 +83,7 @@ export default function ImportExportModal({
               {copyError}
             </Alert>
           )}
-          <pre className="max-h-44 overflow-auto rounded border border-border bg-muted/50 p-3 font-mono text-[11px] text-foreground">
+          <pre className="max-h-44 overflow-auto rounded border border-border bg-muted/50 p-3 font-mono text-xs text-foreground">
             {exportedJson}
           </pre>
         </div>

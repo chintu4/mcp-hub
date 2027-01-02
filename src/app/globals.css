@@ -152,33 +152,34 @@
   --text-display-md-mobile--line-height: 34px;
   --text-display-md-mobile--letter-spacing: -0.25px;
   --text-display-md-mobile--font-weight: 700;
+  /* 5-step Operate modular scale (~1.14–1.25x): 12 / 14 / 16 / 20 / 24 */
   --text-headline-lg: 24px;
-  --text-headline-lg--line-height: 32px;
-  --text-headline-lg--letter-spacing: -0.25px;
-  --text-headline-lg--font-weight: 600;
-  --text-headline-md: 18px;
+  --text-headline-lg--line-height: 30px;
+  --text-headline-lg--letter-spacing: -0.02em;
+  --text-headline-lg--font-weight: 700;
+  --text-headline-md: 20px;
   --text-headline-md--line-height: 26px;
-  --text-headline-md--letter-spacing: -0.15px;
+  --text-headline-md--letter-spacing: -0.015em;
   --text-headline-md--font-weight: 600;
-  --text-title-md: 15px;
+  --text-title-md: 16px;
   --text-title-md--line-height: 22px;
-  --text-title-md--letter-spacing: 0px;
+  --text-title-md--letter-spacing: -0.005em;
   --text-title-md--font-weight: 600;
   --text-body-md: 14px;
   --text-body-md--line-height: 22px;
   --text-body-md--letter-spacing: 0px;
   --text-body-md--font-weight: 400;
-  --text-body-sm: 13px;
-  --text-body-sm--line-height: 19px;
+  --text-body-sm: 14px;
+  --text-body-sm--line-height: 21px;
   --text-body-sm--letter-spacing: 0px;
   --text-body-sm--font-weight: 400;
-  --text-label-lg: 13px;
-  --text-label-lg--line-height: 18px;
-  --text-label-lg--letter-spacing: 0.1px;
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--letter-spacing: 0px;
   --text-label-lg--font-weight: 600;
-  --text-label-sm: 11px;
+  --text-label-sm: 12px;
   --text-label-sm--line-height: 16px;
-  --text-label-sm--letter-spacing: 0.2px;
+  --text-label-sm--letter-spacing: 0.01em;
   --text-label-sm--font-weight: 600;
   --text-mono-sm: 12px;
   --text-mono-sm--line-height: 18px;
@@ -288,6 +289,16 @@
   body {
     @apply bg-background text-foreground font-body;
     accent-color: hsl(var(--primary));
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 
   ::selection {

@@ -126,9 +126,9 @@
   /* v4 writes the type scale's line-height as a ratio
      (--text-base--line-height: calc(1.5 / 1)), so the line box is rescaled when
      a font-size utility is overridden on the same element; v3 wrote an absolute
-     length. The form controls on this page do exactly that — `text-base` with
-     `sm:text-[13px]` — and their line-height would drop from 24px to 19.5px.
-     Restored to v3's absolute values. */
+     length. Mobile form fields pair `text-base` with desktop `sm:text-sm` /
+     `sm:text-[13px]` so iOS does not zoom on focus; restoring v3's absolute
+     lengths keeps those line boxes consistent. */
   --text-xs--line-height: 1rem;
   --text-sm--line-height: 1.25rem;
   --text-base--line-height: 1.5rem;
@@ -198,6 +198,7 @@
     accent-color: #4f46e5;
 
     /* surfaces */
+    --hub-canvas: #f4f6fa;
     --surface: #ffffff;
     --surface-muted: #fafafa; /* zinc-50  */
     --surface-sunken: #f4f4f5; /* zinc-100 */
@@ -297,6 +298,8 @@
       color-scheme: dark;
       accent-color: #a5b4fc;
 
+      /* surfaces */
+      --hub-canvas: #0b0b0f;
       --surface: #0b0b0f;
       --surface-muted: #14141a;
       --surface-sunken: #1b1b22;
@@ -462,6 +465,12 @@
   }
   html .focus\:border-indigo-500:focus {
     border-color: var(--accent-border);
+  }
+  html [aria-invalid="true"],
+  html [aria-invalid="true"]:focus {
+    border-color: var(--danger-600);
+    outline-color: var(--danger-600);
+    box-shadow: 0 0 0 1px var(--danger-600);
   }
 
   /* text */
@@ -1136,7 +1145,7 @@
    size on the page and sits under the readable floor at 360), and its 36/28
    display steps are dropped — a dashboard has no display type, and shipping
    unused steps is how a ramp rots.
-   Sizes: 24 / 18 / 15 / 14 / 13 / 12, plus 12 for mono.
+   Sizes: 24 / 20 / 16 / 14 / 12 (plus 12 for mono) — ~1.14–1.25x Operate modular scale.
    ========================================================================== */
   :root {
     --space-1: 4px;
@@ -1148,16 +1157,16 @@
     --space-8: 32px;
 
     --type-headline-size: 1.5rem; /* 24 */
-    --type-headline-lh: 2rem; /* 32 */
-    --type-title-size: 1.125rem; /* 18 */
+    --type-headline-lh: 1.875rem; /* 30 */
+    --type-title-size: 1.25rem; /* 20 */
     --type-title-lh: 1.625rem; /* 26 */
-    --type-subtitle-size: 0.9375rem; /* 15 */
-    --type-subtitle-lh: 1.375rem; /* 22 */
+    --type-subtitle-size: 1rem; /* 16 */
+    --type-subtitle-lh: 1.375rem; /* 22 — 1.375x for tighter multi-line card titles */
     --type-body-size: 0.875rem; /* 14 */
     --type-body-lh: 1.375rem; /* 22 */
-    --type-body-sm-size: 0.8125rem; /* 13 */
-    --type-body-sm-lh: 1.1875rem; /* 19 */
-    --type-label-size: 0.75rem; /* 12 — the prototype's 11px step, raised */
+    --type-body-sm-size: 0.875rem; /* 14 — merged 13px micro-step into body step */
+    --type-body-sm-lh: 1.3125rem; /* 21 */
+    --type-label-size: 0.75rem; /* 12 — readable floor */
     --type-label-lh: 1rem; /* 16 */
     --type-mono-size: 0.75rem; /* 12 */
     --type-mono-lh: 1.125rem; /* 18 */
@@ -1168,28 +1177,32 @@
     line-height: var(--type-headline-lh);
     font-weight: 700;
     letter-spacing: -0.02em;
+    text-wrap: balance;
   }
   .t-title {
     font-size: var(--type-title-size);
     line-height: var(--type-title-lh);
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
   }
   .t-subtitle {
     font-size: var(--type-subtitle-size);
     line-height: var(--type-subtitle-lh);
     font-weight: 600;
-    letter-spacing: 0;
+    letter-spacing: -0.005em;
   }
   .t-body {
     font-size: var(--type-body-size);
     line-height: var(--type-body-lh);
     font-weight: 400;
+    text-wrap: pretty;
   }
   .t-body-sm {
     font-size: var(--type-body-sm-size);
     line-height: var(--type-body-sm-lh);
     font-weight: 400;
+    text-wrap: pretty;
   }
   .t-label {
     font-size: var(--type-label-size);
@@ -1438,10 +1451,13 @@
   }
   /* "alpha" marks a surface as new, not a connection status, so it takes the
    accent instead of the success/warning/danger colours the server badges use. */
+  .hub-canvas {
+    background-color: var(--hub-canvas);
+  }
   .badge--alpha {
-    border-color: var(--accent-soft-border);
-    background-color: var(--accent-soft);
-    color: var(--accent-on-soft);
+    border-color: var(--border);
+    background-color: var(--surface-sunken);
+    color: var(--text-muted);
   }
   /* The discovery strip sets gap: 0 so the tabs sit flush on their underline;
    a badge inside one carries its own gap. */
@@ -1491,32 +1507,40 @@
    workspace. The endpoint explanation now lives below Discovery, so this
    strip remains a compact, keyboard-accessible status row near the top. */
   .hub-status-strip {
-    display: flex;
-    width: fit-content;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
     max-width: 100%;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
     gap: var(--space-2);
-    margin: 0 auto;
-    padding: var(--space-1) var(--space-3);
+    margin: 0;
+    padding: 0;
+  }
+  @media (min-width: 640px) {
+    .hub-status-strip {
+      display: flex;
+      width: fit-content;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-start;
+    }
   }
   .hub-status-strip .stat-tile {
     flex-direction: row;
     align-items: baseline;
-    gap: var(--space-1);
-    padding: 2px 8px;
-    border-color: transparent;
-    background-color: transparent;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background-color: var(--surface);
   }
   .hub-status-strip .stat-tile--action {
     min-width: 0;
-    min-height: 0;
+    min-height: 40px;
     font-size: var(--type-label-size);
     line-height: 1.2;
   }
   .hub-status-strip .stat-tile--action:hover {
-    border-color: var(--border);
+    border-color: var(--border-strong);
     background-color: var(--surface-muted);
   }
   .endpoint-section {
@@ -1566,6 +1590,55 @@
   .catalog-logo {
     width: 24px;
     height: 24px;
+  }
+
+  /* Container-query workspace: adapts to #serversColumn's own width so it
+     switches cleanly between 1 column (inspector open / mobile), 2 columns
+     (inspector closed on laptop), and 3 columns (wide desktop), without JS. */
+  .servers-col {
+    container-type: inline-size;
+    container-name: servers-pane;
+  }
+  .servers-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .servers-toolbar__search {
+    min-width: 0;
+    width: 100%;
+  }
+  .servers-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+  }
+  .servers-grid > .empty-state,
+  .servers-grid > .skeleton {
+    grid-column: 1 / -1;
+  }
+  @container servers-pane (min-width: 640px) {
+    .servers-toolbar {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+    .servers-toolbar__search {
+      flex: 1 1 18rem;
+      width: auto;
+    }
+  }
+  @container servers-pane (min-width: 720px) {
+    .servers-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @container servers-pane (min-width: 1120px) {
+    .servers-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
 
   .server-card {
@@ -1627,101 +1700,9 @@
     outline-offset: 2px;
   }
 
-  .card-stage {
-    display: grid;
-    perspective: 1600px;
-    transform-style: preserve-3d;
-  }
-  .card-face {
-    grid-area: 1 / 1;
+  /* Each server card renders only its compact summary face; inspection lives in #inspectorPanel (UI1). */
+  .card-face-front {
     min-width: 0;
-    transform: rotateY(0deg);
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-    transition: transform 420ms cubic-bezier(0.2, 0.7, 0.3, 1);
-  }
-  .card-face-back {
-    transform: rotateY(180deg);
-  }
-  .server-card[data-flipped="true"] .card-face-front {
-    transform: rotateY(-180deg);
-  }
-  .server-card[data-flipped="true"] .card-face-back {
-    transform: rotateY(0deg);
-  }
-
-  .card-back-head {
-    display: flex;
-    min-width: 0;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
-  .card-detail {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 4px var(--space-3);
-    margin-top: 6px;
-    padding-top: 6px;
-    border-top: 1px solid var(--border);
-  }
-  /* Label and value sit on one line: the record reads as a dense key/value
-   list rather than three stacked blocks, which is most of the card's height
-   saving. Long values wrap under the label (flex-wrap) instead of clipping. */
-  .card-detail-row {
-    display: flex;
-    min-width: 0;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 var(--space-2);
-  }
-  .card-detail-row dt {
-    flex: 0 0 auto;
-  }
-  .card-detail-row--wide {
-    grid-column: 1 / -1;
-  }
-  .card-detail-row dt {
-    color: var(--text-muted);
-    font-size: var(--type-label-size);
-    line-height: var(--type-body-sm-lh);
-  }
-  .card-detail-row dd {
-    margin: 0;
-    min-width: 0;
-    color: var(--text);
-    font-size: var(--type-body-sm-size);
-    line-height: var(--type-body-sm-lh);
-    overflow-wrap: anywhere;
-  }
-  .card-detail-url {
-    font-family: ui-monospace, SFMono-Regular, "Source Code Pro", Menlo, monospace;
-    overflow-wrap: break-word;
-    word-break: normal;
-    -webkit-user-select: text;
-    user-select: text;
-  }
-  .card-detail-error {
-    color: var(--danger);
-  }
-  /* The back face is a read-only record: this footer holds Back and nothing else.
-   Edit, Remove and Connect live in the inspector, so they are not repeated here. */
-  .card-back-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-1);
-    margin-top: 6px;
-    padding-top: 6px;
-    border-top: 1px solid var(--border);
-  }
-
-  /* Reduced motion: the faces swap instantly to the same end state. */
-  @media (prefers-reduced-motion: reduce) {
-    .card-face {
-      transition: none;
-    }
   }
 
   /* --- Discovery drawer ------------------------------------------------------
@@ -1862,6 +1843,8 @@
     counter-reset: endpoint-step;
     display: grid;
     gap: var(--space-2);
+    max-width: 55ch;
+    font-size: var(--type-body-sm-size);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -1875,6 +1858,7 @@
     color: var(--text-muted);
     font-size: var(--type-body-sm-size);
     line-height: var(--type-body-sm-lh);
+    text-wrap: pretty;
   }
   .endpoint-steps li::before {
     content: counter(endpoint-step);
@@ -1901,7 +1885,7 @@
     padding: var(--space-6) var(--space-4);
     border-radius: var(--radius-lg);
     border: 1px dashed var(--border-strong);
-    background-color: var(--surface-muted);
+    background-color: var(--surface);
     text-align: center;
   }
   .empty-state__icon {
@@ -1922,10 +1906,11 @@
     color: var(--text-800);
   }
   .empty-state__body {
-    max-width: 34ch;
+    max-width: 42ch;
     font-size: var(--type-body-sm-size);
     line-height: var(--type-body-sm-lh);
     color: var(--text-muted);
+    text-wrap: pretty;
   }
 
   /* ============================================================================

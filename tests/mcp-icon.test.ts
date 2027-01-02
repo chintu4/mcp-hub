@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { iconCandidates } from "../src/lib/mcp-icon.ts";
+import { iconCandidates, normalizeIconHost } from "../src/lib/mcp-icon.ts";
 
 test("server-published icons come first, and safe formats before svg", () => {
   const out = iconCandidates({
@@ -16,12 +16,39 @@ test("server-published icons come first, and safe formats before svg", () => {
   ]);
 });
 
-test("host icons follow, apple-touch-icon before favicon", () => {
+test("host icons follow on the normalized root domain, apple-touch-icon before favicon", () => {
   const out = iconCandidates({ url: "https://mcp.notion.com/mcp" });
   assert.deepEqual(out, [
-    "https://mcp.notion.com/apple-touch-icon.png",
-    "https://mcp.notion.com/favicon.ico",
+    "https://notion.com/apple-touch-icon.png",
+    "https://notion.com/favicon.ico",
   ]);
+  assert.deepEqual(iconCandidates({ url: "https://api.weirapp.io/mcp" }), [
+    "https://weirapp.io/apple-touch-icon.png",
+    "https://weirapp.io/favicon.ico",
+  ]);
+});
+
+test("normalizeIconHost preserves overrides and avoids stripping down to a bare TLD", () => {
+  assert.equal(normalizeIconHost("api.githubcopilot.com"), "github.com");
+  assert.equal(normalizeIconHost("calendarmcp.googleapis.com"), "calendar.google.com");
+  assert.equal(normalizeIconHost("gmailmcp.googleapis.com"), "mail.google.com");
+  assert.equal(normalizeIconHost("mapstools.googleapis.com"), "maps.google.com");
+  assert.equal(normalizeIconHost("unknown.googleapis.com"), "google.com");
+  assert.equal(normalizeIconHost("mcp.svc.cloud.microsoft"), "microsoft.com");
+  assert.equal(normalizeIconHost("browser.mcp.cloudflare.com"), "cloudflare.com");
+  assert.equal(normalizeIconHost("netlify-mcp.netlify.app"), "netlify.com");
+  assert.equal(normalizeIconHost("api.weirapp.io"), "weirapp.io");
+  assert.equal(normalizeIconHost("auth.acme.dev"), "acme.dev");
+  assert.equal(normalizeIconHost("app.acme.dev"), "acme.dev");
+  assert.equal(normalizeIconHost("api.io"), "api.io");
+  assert.equal(normalizeIconHost("your-aws-tunnel.trycloudflare.com"), "");
+  assert.equal(normalizeIconHost("abc.ngrok-free.app"), "");
+  assert.equal(normalizeIconHost("demo.loca.lt"), "");
+  assert.equal(normalizeIconHost("your-tidb-mcp-proxy.example.com"), "");
+  assert.equal(normalizeIconHost("your-worker.workers.dev"), "");
+  assert.equal(normalizeIconHost("localhost"), "");
+  assert.equal(normalizeIconHost("127.0.0.1"), "");
+  assert.deepEqual(iconCandidates({ url: "https://your-aws-tunnel.trycloudflare.com/sse" }), []);
 });
 
 test("an explicit catalog logo takes priority over server and host icons", () => {

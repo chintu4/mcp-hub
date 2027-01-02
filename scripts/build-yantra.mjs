@@ -314,12 +314,22 @@ if (!cssOnly) {
   );
 
   const css = readFileSync("./public/yantra.css", "utf8");
+  const jsHash = createHash("sha256")
+    .update(readFileSync("./public/yantra.js"))
+    .digest("hex")
+    .slice(0, 8);
   const html = readFileSync("./public/index.html", "utf8");
   const STYLE = /<style[^>]*>[\s\S]*?<\/style>/;
   if (!STYLE.test(html)) throw new Error("no <style> block found in public/index.html");
-  const next = html.replace(STYLE, () => `<style>${css}</style>`);
+  let next = html.replace(STYLE, () => `<style>${css}</style>`);
+  const SCRIPT_TAG = /<script src="\/yantra\/yantra\.js(?:\?v=[a-f0-9]+)?" defer><\/script>/;
+  if (!SCRIPT_TAG.test(next)) {
+    throw new Error('no <script src="/yantra/yantra.js" defer></script> found in public/index.html');
+  }
+  next = next.replace(SCRIPT_TAG, `<script src="/yantra/yantra.js?v=${jsHash}" defer></script>`);
   writeFileSync("./public/index.html", next);
   console.log(`inlined ${css.length} bytes of CSS into public/index.html`);
+  console.log(`versioned yantra.js?v=${jsHash}`);
 
   writeCspHash(next);
 }
